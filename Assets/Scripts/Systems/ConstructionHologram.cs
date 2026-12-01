@@ -48,6 +48,9 @@ namespace ProjectName.Systems
         private static readonly Color ValidColor = new Color(0.35f, 0.9f, 1f);
         private static readonly Color InvalidColor = new Color(1f, 0.25f, 0.25f);
 
+        // [후속] 고스트 초기 스폰 전방 거리(m) — 첫 지면 히트 전 원점 고정 체감 완화용 선배치 거리.
+        private const float GhostInitialSpawnForwardDistance = 3f;
+
         /// <summary>
         /// Initializes the hologram placement mode. Creates a ghost root if it doesn't exist.
         /// </summary>
@@ -101,6 +104,15 @@ namespace ProjectName.Systems
 
             // [105차 A] 결함4 — 고스트 콜라이더 전부 비활성화(Following/Confirmed 공통, 생성 직후 1회면 충분).
             DisableGhostColliders();
+
+            // [후속] 고스트 초기 스폰 — 첫 지면 히트 전 위치를 카메라 전방로 선배치(원점 고정 체감 완화).
+            // 커서가 화면 한가운데 있지 않은 동안에도 고스트가 시야 앞 육안 확인 가능. Camera.main 부재 시
+            // 기존 원점 유지(무카메라 LateUpdate 추적도 정지 — 원점이 유일한 합리 기본값).
+            if (_ghostRoot != null && Camera.main != null)
+            {
+                Transform camT = Camera.main.transform;
+                _ghostRoot.transform.position = camT.position + camT.forward * GhostInitialSpawnForwardDistance;
+            }
         }
 
         private void BuildHologramPrimitives(BlueprintData.BlueprintDef def)
@@ -242,8 +254,10 @@ namespace ProjectName.Systems
             // [106차 B 수리] 결함1 — 전역 무마스크 레이캐스트(Physics.Raycast(ray, hit, 1000f))는 커서가
             // 건물/플레이어/NPC 위를 지날 때 그 콜라이더 표면으로 마커를 순간이동시켰다(마을씬 테스트 15
             // 영상 43~44s 실측). 마을씬 물리 레이어는 Default(0) 단일 체계(VillageNpcSpawner.GroundSnapMask
-            // 동일 근거)라 마스크로 지면/건물 분리 불가 → RaycastAll 후 '지면류'(Ground/Terrain) 히트를
+            // 동일 근거)라 마스크로 지면/건물 분리 불가 → RaycastAll 후 '지면류'(Ground/Terrain/Floor) 히트를
             // 선호하고, 지면류가 없으면(커서가 건물/플레이어 위) 마커를 현재 위치에 유지한다(점프 방지).
+            // [후속 수리] 실내 바닥(IndoorBuilder CreateQuad "Floor" — Default 레이어 MeshCollider, 마스크 통과)도
+            // 지면류에 포함한다. 미포함 시 실내에서 지면류 히트가 전부 스킵 → 고스트가 원점 고정(커서 추적 안 됨).
             // 결함2 — Y 하드코딩(Plains+42) 폴백: 지면류 히트가 절차 지형(Terrain)이면 기존 GetHeightAt
             // 경로를 유지하고, 메시 지면(Ground_Inner 등)이면 히트 지표면 + 1f 오프셋으로 정확 접지.
             var hits = Physics.RaycastAll(ray, 1000f, VillageNpcSpawner.GroundSnapMask, QueryTriggerInteraction.Ignore);
@@ -254,7 +268,8 @@ namespace ProjectName.Systems
                 if (_ghostRoot != null && h.transform.IsChildOf(_ghostRoot.transform)) continue;
                 string n = h.transform.name;
                 if (n.IndexOf("Ground", System.StringComparison.OrdinalIgnoreCase) < 0
-                    && n.IndexOf("Terrain", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    && n.IndexOf("Terrain", System.StringComparison.OrdinalIgnoreCase) < 0
+                    && n.IndexOf("Floor", System.StringComparison.OrdinalIgnoreCase) < 0) continue;   // [후속 수리] 실내 바닥명 포함
                 if (!hasGroundHit || h.distance < groundHit.distance) { groundHit = h; hasGroundHit = true; }
             }
 

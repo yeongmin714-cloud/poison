@@ -18,6 +18,21 @@ namespace ProjectName.Systems
         public const float FlightLifetime = 10f;
         public static float GetSpeedForPower(float power) => BaseSpeed * (0.7f + 0.5f * Mathf.Clamp01(power));
 
+        /// <summary>[트레일 증강] 비행 트레일 트림 상수 — 폭/수명/선명도를 한 곳에서 조정(트림용 public const).</summary>
+        public const float TrailTimeMin = 0.15f;            // 기본 트레일 수명 — 스폰/저속 기본 잔상
+        public const float TrailTimeMax = 0.35f;            // Afterglow 최대 트레일 수명 — 고속 잔상 상한
+        public const float TrailStartWidth = 0.15f;         // 트레일 시작 폭 — 선명한 네온 라인
+        public const float TrailEndWidth = 0.006f;          // 꼬리 테이퍼 폭(시작 폭과 비례 유지)
+        public const float TrailMinVertexDistance = 0.02f;  // 잔상 연속성 최소 정점 간격
+        public const float TrailHeadAlpha = 1.0f;           // 색상 램프 헤드 알파 — 네온 완성형 풀 브라이트 헤드
+        public const float TrailMidAlpha = 0.82f;           // 램프 15% 지점 알파(헤드 스케일 비례)
+        public const float TrailLateAlpha = 0.46f;          // 램프 45% 지점 알파(헤드 스케일 비례)
+        public const float TrailTailAlpha = 0f;             // 램프 테일 알파 — 부드러운 소멸 유지
+        public const float TrailGlowAlphaMin = 0.45f;       // Afterglow 저속 시작 알파
+        public const float TrailGlowAlphaMax = 1f;          // Afterglow 고속 최대 알파
+        /// <summary>[네온 완성형] 트레일 테일 컬러키 — 흰 헤드에서 이어지는 옅은청 종결색(티어 무관 단일 램프).</summary>
+        public static readonly Color TrailTailColor = new Color(0.75f, 0.82f, 1f);
+
         private float _damage = 10f;
         private float _lifetime = FlightLifetime;
         private float _elapsed = 0f;
@@ -46,16 +61,15 @@ namespace ProjectName.Systems
         private void ApplyArrowVisuals()
         {
             if (_trail == null) return;
-            var strk1 = _arrowData != null ? _arrowData.streakColor : new Color(0.75f, 0.82f, 1f);
             var tgrad = new Gradient();
             tgrad.SetKeys(
-                new[] { new GradientColorKey(new Color(1f, 0.99f, 0.97f), 0f), new GradientColorKey(strk1, 1f) },
-                new[] { new GradientAlphaKey(0.55f, 0f), new GradientAlphaKey(0.5f, 0.15f), new GradientAlphaKey(0.28f, 0.45f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(TrailTailColor, 1f) },
+                new[] { new GradientAlphaKey(TrailHeadAlpha, 0f), new GradientAlphaKey(TrailMidAlpha, 0.15f), new GradientAlphaKey(TrailLateAlpha, 0.45f), new GradientAlphaKey(TrailTailAlpha, 1f) });
             _trail.colorGradient = tgrad;
 
-            // 화살 종류별 2중 스파크/색상 변형 없이 모든 화살을 순백색 단일 네온 트레일로 표시.
+            // 화살 종류별 색상 변형 없이 모든 화살을 네온 완성형 단일 램프(흰 헤드→옅은청 테일)로 정합.
             _trail.startColor = Color.white;
-            _trail.endColor = Color.white;
+            _trail.endColor = TrailTailColor;
         }
 
         // [C 고품질] 3티어 파라미터(ArrowManager가 주입, Spawn 오버로드 경유)
@@ -77,13 +91,13 @@ namespace ProjectName.Systems
             // Awake may not run for objects created by EditMode tooling; keep Spawn visuals complete too.
             if (_trail != null) return;
 
-            // 아주 짧은 순백색 애더티브 네온 잔상. 70~84m/s 기준 약 1.5~1.85m 길이.
+            // 흰 헤드→옅은청 테일 애더티브 네온 잔상 — 폭/수명/선명도는 클래스 트레일 상수로 트림.
             _trail = GetComponent<TrailRenderer>();
             if (_trail == null) _trail = gameObject.AddComponent<TrailRenderer>();
-            _trail.time = 0.06f;             // [테스트45 P3] 발사~도착점까지 잔상 유지(0.022→0.06)
-            _trail.startWidth = 0.07f;        // [테스트45 P3] 흰 큼임 일부 감소 — 연한 Fluent 라인
-            _trail.endWidth = 0.003f;         // 꼬리로 극미세 테이퍼
-            _trail.minVertexDistance = 0.03f; // 고속에서도 빈틈 없이
+            _trail.time = TrailTimeMin;                        // [테스트45 P3 → 증강] 발사~도착점까지 잔상 유지
+            _trail.startWidth = TrailStartWidth;               // [트레일 증강] 선명한 네온 라인 시작 폭
+            _trail.endWidth = TrailEndWidth;                   // 꼬리로 극미세 테이퍼
+            _trail.minVertexDistance = TrailMinVertexDistance; // 고속에서도 빈틈 없이(잔상 연속성)
             _trail.generateLightingData = false;
             _trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _trail.receiveShadows = false;
@@ -100,8 +114,8 @@ namespace ProjectName.Systems
             _trail.material = tmat;
             var tgrad = new Gradient();
             tgrad.SetKeys(
-                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0.55f, 0f), new GradientAlphaKey(0.5f, 0.15f), new GradientAlphaKey(0.28f, 0.45f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(TrailTailColor, 1f) },
+                new[] { new GradientAlphaKey(TrailHeadAlpha, 0f), new GradientAlphaKey(TrailMidAlpha, 0.15f), new GradientAlphaKey(TrailLateAlpha, 0.45f), new GradientAlphaKey(TrailTailAlpha, 1f) });
             _trail.colorGradient = tgrad;
         }
 
@@ -177,13 +191,13 @@ namespace ProjectName.Systems
             // The cylinder's local +Y shaft axis is aligned to velocity, matching its launch orientation.
             if (!_stuck && _rb != null && _rb.linearVelocity.magnitude > 0.1f)
             {
-                // [무번호 37-G1] 속도 비례 트레일 — FXMotion.Afterglow(빠를수록 길고 선명). 티어 그래디언트(25-C3) 무손상.
+                // [무번호 37-G1] 속도 비례 트레일 — FXMotion.Afterglow(빠를수록 길고 선명). 네온 완성형 단일 램프(티어 무관) 정합.
                 if (_trail != null)
                 {
                     float glow = FXMotion.Afterglow(Mathf.Clamp01(_rb.linearVelocity.magnitude / 24f));
-                    _trail.time = Mathf.Lerp(0.06f, 0.18f, glow);
+                    _trail.time = Mathf.Lerp(TrailTimeMin, TrailTimeMax, glow);
                     var sc = _trail.startColor;
-                    _trail.startColor = new Color(sc.r, sc.g, sc.b, Mathf.Lerp(0.45f, 1f, glow));
+                    _trail.startColor = new Color(sc.r, sc.g, sc.b, Mathf.Lerp(TrailGlowAlphaMin, TrailGlowAlphaMax, glow));
                 }
                 transform.rotation = Quaternion.LookRotation(_rb.linearVelocity.normalized) * Quaternion.Euler(90f, 0f, 0f);
             }

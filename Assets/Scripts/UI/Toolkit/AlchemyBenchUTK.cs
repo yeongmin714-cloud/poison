@@ -8,10 +8,13 @@ namespace ProjectName.UI.Toolkit
 {
     /// <summary>
     /// P18-C2 — 연금술 제작대 (마인크래프트식, UTK).
-    /// 레시피 = HerbComboDatabase.AllCombos(GAME_DATA 조합법) 전체 나열 — 재료는 DB 약초.
-    /// 제작 = CraftingHelper.CraftAlchemy(성공률 롤/재료 소모/실패 페널티 — 기존 로직 재사용).
-    /// ⚠️ 알려진 간극: DB 약초(붉은줄기 등)는 인벤 약초(치유초 등)와 별개 체계 — DB 약초 아이템
-    ///   획득 경로(채집/재배 데이터 패스) 연결 전까지는 재료 부족으로 실패할 수 있음(정상 경로).
+    /// 레시피 = HerbComboDatabase.AllCombos(GAME_DATA 조합법) + DrugDatabase 단계(마약) 전체 나열.
+    /// 제작 = 물약 조합은 CraftingHelper.CraftAlchemy(성공률 롤/재료 소모/실패 페널티 — 기존 로직 재사용),
+    ///   마약 단계는 TryCraftDrug(검증/소비를 인벤 약초 id 기준으로 직수행 — 롤 없는 확정 성공).
+    /// [P6] 인벤 약초 ↔ DB 약초 번역은 Core의 단일 진실 공급원(HerbIdTranslation)으로 위임 —
+    ///   마약 단계(ResolveDrugIngredientIds)와 조합 80종(Recipes) 모두 재료를 인벤 약초 id로 번역해
+    ///   노출하므로, 슬롯 배치 → 멀티셋 매칭 → 재료 검증(GetItemCount) → 소비(RemoveItem) 체인이
+    ///   실제 인벤 아이템(치유초 등)에서 통과한다. 매핑 설계 근거는 Core 번역기 선언부 주석(GAME_DATA.md 약초 표 판독) 참조.
     /// </summary>
     public class AlchemyBenchUTK : CraftBenchBaseUTK
     {
@@ -70,10 +73,15 @@ namespace ProjectName.UI.Toolkit
             if (filter == "전체") return true;
             if (filter == "마약성") return recipe.ResultId.StartsWith("drug_", System.StringComparison.Ordinal);
             if (recipe.ResultId.StartsWith("drug_", System.StringComparison.Ordinal) || recipe.MatIds == null) return false;
-            foreach (var id in recipe.MatIds)
+            // [P6] 조합 재료(MatIds)는 인벤 약초 id로 번역되어 있어 DB 속성 판독이 불가 —
+            // 조합 키(ResultId = DB 재료쌍)에서 원래 DB 약초 속성을 판독한다(속성 필터 진실 유지).
+            // DB 미등록 센티널(GetHerbInfo)은 displayName 빈값 — id 대신 displayName으로 등록 여부 판정.
+            int sep = recipe.ResultId.IndexOf('_');
+            if (sep <= 0) return false;
+            foreach (var dbId in new[] { recipe.ResultId.Substring(0, sep), recipe.ResultId.Substring(sep + 1) })
             {
-                var herb = ProjectName.Core.Data.HerbDatabase.GetHerbInfo(id);
-                if (string.IsNullOrEmpty(herb.id)) continue;
+                var herb = ProjectName.Core.Data.HerbDatabase.GetHerbInfo(dbId);
+                if (string.IsNullOrEmpty(herb.displayName)) continue;
                 switch (filter)
                 {
                     case "공격성": if (herb.attribute == ProjectName.Core.Data.HerbAttribute.Attack) return true; break;
@@ -95,7 +103,8 @@ namespace ProjectName.UI.Toolkit
         protected override string IngredientDisplayName(string itemId)
         {
             var herb = ProjectName.Core.Data.HerbDatabase.GetHerbInfo(itemId);
-            return !string.IsNullOrEmpty(herb.id) ? herb.displayName : base.IngredientDisplayName(itemId);
+            // [P4 수리] 매핑된 인벤 약초 id는 DB 조회 미스(센티널 displayName 빈값) → 인벤 표시명 폴백.
+            return !string.IsNullOrEmpty(herb.displayName) ? herb.displayName : base.IngredientDisplayName(itemId);
         }
 
         private static int ParseDrugStage(string resultId)
@@ -104,6 +113,10 @@ namespace ProjectName.UI.Toolkit
                    int.TryParse(resultId.Substring("drug_".Length), out int stage) ? stage : -1;
         }
 
+        // 알림: 마약 단계 10의 "희귀 재료"는 정의되지 않은 특수 재료 — Recipes가 단계 10을 건너뛰므로
+        //   여기로 들어오지 않는다. 단계 1~9 재료는 전부 DB 약초라 Core 번역기(HerbIdTranslation)로 번역된다.
+        //   단, 인벤 약초 6종이 DB 약초 40종을 대표하므로 상호 다른 DB 재료쌍이 같은 인벤 멀티셋으로
+        //   수렴할 수 있고, 그 경우 매칭은 목록 순서상 첫 레시피가 선점한다(약초 세분화는 별도 데이터 과제).
         private static string[] ResolveDrugIngredientIds(ProjectName.Core.Data.DrugInfo drug)
         {
             if (string.IsNullOrWhiteSpace(drug.Ingredients)) return null;
@@ -114,15 +127,13 @@ namespace ProjectName.UI.Toolkit
             {
                 string name = names[i].Trim();
                 var herb = ProjectName.Core.Data.HerbDatabase.GetHerbInfoByDisplayName(name);
-                if (!string.IsNullOrEmpty(herb.id))
-                {
-                    ids[i] = herb.id;
-                    continue;
-                }
+                if (string.IsNullOrEmpty(herb.id)) return null;   // DB 재료명 미등록 — 레시피 미노출
 
-                // The 10-stage catalog references special raw materials not yet represented by
-                // an inventory definition/harvest mapping. Do not silently substitute other herbs.
-                return null;
+                // [P6] DB 약초 → 인벤 약초 번역(Core 번역기 위임). 이후 체인 전반이 인벤 아이템 id 기준이므로
+                // (스토리지 배치/매칭은 베이스 공용 흐름, 검증·소비는 TryCraftDrug) 여기서 번역한다.
+                string inventoryHerbId = ProjectName.Core.Data.HerbIdTranslation.TranslateDbHerbIdToInventoryHerbId(herb.id);
+                if (string.IsNullOrEmpty(inventoryHerbId)) return null;
+                ids[i] = inventoryHerbId;
             }
             return ids;
         }
@@ -138,14 +149,18 @@ namespace ProjectName.UI.Toolkit
                     int sep = kv.Key.IndexOf('_');
                     if (sep <= 0) continue;
                     var pair = new[] { kv.Key.Substring(0, sep), kv.Key.Substring(sep + 1) };
-                    var h1 = ProjectName.Core.Data.HerbDatabase.GetHerbInfo(pair[0]);
-                    var h2 = ProjectName.Core.Data.HerbDatabase.GetHerbInfo(pair[1]);
-                    if (string.IsNullOrEmpty(h1.id) || string.IsNullOrEmpty(h2.id)) continue;
+                    // [P6] 조합 80종 경로도 재료를 인벤 약초 id로 번역해 노출한다 — 이후 체인 전반
+                    // (베이스 배치/매칭/검증 + 소비는 CraftAlchemy의 인벤 id 교체)이 인벤 아이템에서 끝난다.
+                    // 번역 실패(DB 미등록 등) 시 레시피 미노출 — 마약 선례(ResolveDrugIngredientIds)와 동일.
+                    // ResultId는 DB 조합 키 원문 유지 — TryCraft가 DB 재료쌍으로 CraftAlchemy를 위임한다.
+                    string inv1 = ProjectName.Core.Data.HerbIdTranslation.TranslateDbHerbIdToInventoryHerbId(pair[0]);
+                    string inv2 = ProjectName.Core.Data.HerbIdTranslation.TranslateDbHerbIdToInventoryHerbId(pair[1]);
+                    if (string.IsNullOrEmpty(inv1) || string.IsNullOrEmpty(inv2)) continue;
                     list.Add(new BenchRecipe
                     {
                         ResultId = kv.Key,
                         ResultName = kv.Value.resultName ?? "???",
-                        MatIds = new[] { pair[0], pair[1] },
+                        MatIds = new[] { inv1, inv2 },
                         Note = kv.Value.effect,
                         rarity = ItemRarity.Common,
                     });
@@ -664,6 +679,8 @@ namespace ProjectName.UI.Toolkit
             return false;
         }
 
+        // [P4 수리] recipe.MatIds는 ResolveDrugIngredientIds가 인벤 약초 id로 번역해 둔 값 —
+        // 아래 재료 검증(GetItemCount)/소비(RemoveItem)/롤백(AddItem)이 실제 인벤 약초에서 끝난다.
         private static bool TryCraftDrug(BenchRecipe recipe, out string message)
         {
             var inventory = PlayerInventory.Instance;
@@ -692,7 +709,8 @@ namespace ProjectName.UI.Toolkit
             {
                 if (inventory.GetItemCount(pair.Key) < pair.Value)
                 {
-                    message = "재료 부족 — " + ProjectName.Core.Data.HerbDatabase.GetHerbInfo(pair.Key).displayName;
+                    var missing = PlayerInventory.GetItemById(pair.Key);
+                    message = "재료 부족 — " + (missing != null ? missing.displayName : pair.Key);
                     return false;
                 }
             }

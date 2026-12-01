@@ -868,7 +868,9 @@ namespace ProjectName.UI.Toolkit
         private void OnItemClicked(string blueprintId)
         {
             _selectedBlueprintId = blueprintId;
-            Refresh();
+            Refresh();                                        // 기존 선택 하이라이트 갱신 — 유지
+            OnPlaceBlueprint(_selectedBlueprintId);           // [후속] 카드 클릭 = 즉시 배치 진입 — '건설하기'와 동일
+                                                              // 경로 재사용(mgr null 토스트 가드 포함 — 중복 가드 유지)
         }
 
         /// <summary>'건설하기'/Enter — 선택 설계도 배치 실행(기존 OnPlaceBlueprint 흐름 유지).</summary>

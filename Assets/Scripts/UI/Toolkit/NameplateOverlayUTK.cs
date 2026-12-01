@@ -81,7 +81,6 @@ namespace ProjectName.UI.Toolkit
         private static readonly Color BarGlassBg     = new Color(0x16 / 255f, 0x1B / 255f, 0x22 / 255f, 0.702f); // #161B22@0.702 — [144차 P8-NP] 101:5 루트 글래스 배경(BACKGROUND_BLUR:24 UTK 미지원 — 반투명 근사)
         private static readonly Color BarRootStroke  = new Color(0x30 / 255f, 0x36 / 255f, 0x3D / 255f, 0.502f); // #30363D@0.502 — [144차 P8-NP] 101:5 루트 스트로크
         private static readonly Color GaugeStroke    = new Color(0x4F / 255f, 0x59 / 255f, 0x64 / 255f, 1f);     // #4F5964 — [144차 P8-NP] 101:27 gauge-container 스트로크
-        private static readonly Color StatPanelStroke = new Color(0x7C / 255f, 0xE2 / 255f, 0xFE / 255f, 0.4f);  // #7CE2FE@0.4 — [144차 P8-NP] 110:143 floating-stats-panel 스트로크
         // [144차 P8-NP] 베벨 하이라이트 — 101:27 스트로크 #4F5964 1.2로 대체됨(참조 잔존)
         private static readonly Color BevelTopHi     = new Color(1f, 1f, 1f, 0.16f);          // 상좌 밝은 하이라이트
         private static readonly Color BevelBottomLo  = new Color(0f, 0f, 0f, 0.45f);          // 하우 어두운 베벨
@@ -158,13 +157,9 @@ namespace ProjectName.UI.Toolkit
             public GhostHpDisplay ghost = new GhostHpDisplay();
             public Object ghostOwner;
 
-            // [F5] 몬스터 헤드 — reference-monster-health-bar 구조 (level-badge + 이름 인라인 + 플로팅 스탯)
+            // [F5] 몬스터 헤드 — reference-monster-health-bar 구조 (level-badge + 이름 인라인)
             public VisualElement nameRow;     // [배지 + 이름] 가로
             public Label levelBadge;          // 티어색 배경 + 흰 레벨 숫자 (110:135 — 15.6×19.2 [144차 P8-NP])
-            public VisualElement statPanel;   // floating-stats 3행 수직 (#10151C@0.22 — HP/공격/의약 [144차 P8-NP #9])
-            public Label hpStatVal;
-            public Label atkStatVal;
-            public Label spdStatVal;          // [144차 P8-NP] 3행=의약(medicine) — 실데이터 부재 '—' 표기(필드 키 보존)
 
             public float estHeight; // 종류별 추정 높이(위치 보정)
 
@@ -383,7 +378,6 @@ namespace ProjectName.UI.Toolkit
             slot.nameLabel.style.width = PlateW;               // [80차] 배지 없는 병사 — 라벨이 행 전체를 채움
             slot.lvLabel.style.display = DisplayStyle.None;
             slot.levelBadge.style.display = DisplayStyle.None;   // [F5] 배지 — 병사 미표시
-            slot.statPanel.style.display = DisplayStyle.None;    // [F5] 스탯 — 병사 미표시
             slot.barWrap.style.display = DisplayStyle.Flex;
         }
 
@@ -395,11 +389,10 @@ namespace ProjectName.UI.Toolkit
             slot.npc = null;
             slot.lord = null;                  // [102차] 풀 재사용 오염 방지
             slot.duelist = null;               // [125차 후속25 R5] 슬롯 재사용 오염 방지
-            // [F5] 배지(18) + 이름(18) 행 + 바(10+여백) + 스탯패널(~26)
-            slot.estHeight = NameH + BarH + 4f + 60f + 8f;   // [144차 P8-NP #9] 스탯 패널 3행 수직화 → 여유 30→60
+            // 병사와 동형 2행(이름+배지 행 / 바 행) — estHeight도 병사 기준(BindGuard)과 동일
+            slot.estHeight = NameH + BarH + 4f;   // 병사 2행 동형 — BindGuard 기준(NameH + BarH + 4f)과 동일
             slot.lvLabel.style.display = DisplayStyle.None;        // [F5] 배지로 대체
             slot.levelBadge.style.display = DisplayStyle.Flex;     // [F5] 티어색 배지
-            slot.statPanel.style.display = DisplayStyle.Flex;      // [F5] floating-stats
             slot.barWrap.style.display = DisplayStyle.Flex;
             // bounds 기반 앵커 (MonsterHeadUI 계승)
             if (Time.unscaledTime >= slot.headNextRefresh)
@@ -424,7 +417,6 @@ namespace ProjectName.UI.Toolkit
             slot.nameLabel.style.width = PlateW;
             slot.lvLabel.style.display = DisplayStyle.None;
             slot.levelBadge.style.display = DisplayStyle.None;
-            slot.statPanel.style.display = DisplayStyle.None;
             slot.barWrap.style.display = DisplayStyle.Flex;
         }
 
@@ -444,7 +436,6 @@ namespace ProjectName.UI.Toolkit
             slot.nameLabel.style.width = PlateW;
             slot.lvLabel.style.display = DisplayStyle.None;
             slot.levelBadge.style.display = DisplayStyle.None;   // [F5]
-            slot.statPanel.style.display = DisplayStyle.None;    // [F5]
             slot.barWrap.style.display = slot.lord != null
                 ? DisplayStyle.Flex                              // [102차] 영주 — 체력바 표시
                 : DisplayStyle.None;
@@ -546,17 +537,6 @@ namespace ProjectName.UI.Toolkit
                 ? UTKTextureSafe.ToBackground(_gradGuardWarn)
                 : UTKTextureSafe.ToBackground(_gradGuard);
             slot.ratioLabel.text = Mathf.RoundToInt(ratio * 100f).ToString() + "%";
-
-            // [F5] floating-stats — 3행: HP / 공격 / 의약 [144차 P8-NP #9 P0]
-            if (slot.hpStatVal != null)
-                slot.hpStatVal.text = m.CurrentHP < 0 ? "0" : Mathf.RoundToInt(m.CurrentHP).ToString();
-            if (slot.atkStatVal != null)
-            {
-                var def = MonsterDatabase.Get(m.MonsterId);
-                slot.atkStatVal.text = def != null ? def.baseDamage.ToString() : "?";
-            }
-            if (slot.spdStatVal != null)
-                slot.spdStatVal.text = "—";   // [144차 P8-NP #9] 3행 라벨=의약(medicine) — 게임 데이터에 의약 실데이터 부재 → '—' 표기(기록). 구 CurrentSpeed 피드 제거(데이터 키·필드는 무손상 보존)
 
             PlaceSlot(slot);
         }
@@ -886,60 +866,7 @@ namespace ProjectName.UI.Toolkit
             slot.ratioLabel.pickingMode = PickingMode.Ignore;
             slot.trough.Add(slot.ratioLabel);
 
-            // [F5] floating-stats 패널 (110:143) — [144차 P8-NP #9 P0] Row 1행 → Vertical 3행(HP/공격/의약).
-            // Figma 원문: 30.6×27.2(18.8 아님), VERTICAL gap 2.448, pad 3.672, r1.8,
-            // fill #10151C@0.22, stroke #7CE2FE@0.4 0.46.
-            slot.statPanel = new VisualElement();
-            slot.statPanel.style.flexDirection = FlexDirection.Column;
-            slot.statPanel.style.alignItems = Align.Stretch;
-            slot.statPanel.style.backgroundColor = new StyleColor(new Color(0x10 / 255f, 0x15 / 255f, 0x1C / 255f, 0.22f)); // #10151C@0.22 [144차 P8-NP #11]
-            slot.statPanel.style.borderTopLeftRadius = 1.8f; slot.statPanel.style.borderTopRightRadius = 1.8f;
-            slot.statPanel.style.borderBottomLeftRadius = 1.8f; slot.statPanel.style.borderBottomRightRadius = 1.8f;
-            slot.statPanel.style.borderTopWidth = 0.46f; slot.statPanel.style.borderBottomWidth = 0.46f;
-            slot.statPanel.style.borderLeftWidth = 0.46f; slot.statPanel.style.borderRightWidth = 0.46f;
-            slot.statPanel.style.borderTopColor = new StyleColor(StatPanelStroke);
-            slot.statPanel.style.borderBottomColor = new StyleColor(StatPanelStroke);
-            slot.statPanel.style.borderLeftColor = new StyleColor(StatPanelStroke);
-            slot.statPanel.style.borderRightColor = new StyleColor(StatPanelStroke);
-            slot.statPanel.style.marginTop = 4f;
-            slot.statPanel.style.paddingTop = 3.7f; slot.statPanel.style.paddingBottom = 3.7f;
-            slot.statPanel.style.paddingLeft = 3.7f; slot.statPanel.style.paddingRight = 3.7f;
-            slot.statPanel.pickingMode = PickingMode.Ignore;
-            slot.statPanel.style.display = DisplayStyle.None;
-            slot.root.Add(slot.statPanel);
-
-            slot.hpStatVal = BuildStatItem(slot.statPanel, "❤", new Color(0.49f, 0.89f, 1f, 1f));     // #7CE2FE — HP
-            slot.atkStatVal = BuildStatItem(slot.statPanel, "⚔", new Color(0.31f, 0.93f, 0.67f, 1f));   // #4EFEAA — 공격
-            slot.spdStatVal = BuildStatItem(slot.statPanel, "💊", new Color(0.31f, 0.93f, 0.67f, 1f));  // #4EFEAA — 의약 [144차 P8-NP #9] 속도→의약(라벨만, 데이터 키 무손상)
-
             UTKWindowBase.ApplyUIToolkitFont(slot.root);
-        }
-
-        /// <summary>[F5] 스탯 항목(아이콘+값) 하나 생성 — floating-stats 행. 반환: 값 라벨.</summary>
-        private static Label BuildStatItem(VisualElement parent, string iconChar, Color valColor)
-        {
-            var row = new VisualElement();
-            row.style.flexDirection = FlexDirection.Row;
-            row.style.alignItems = Align.Center;
-            row.style.marginBottom = 2.4f;   // [144차 P8-NP #9] 110:143 VERTICAL gap 2.448 (구 Row 마진 8)
-            row.style.justifyContent = Justify.SpaceBetween;
-            row.pickingMode = PickingMode.Ignore;
-            parent.Add(row);
-
-            var icon = new Label(iconChar);
-            icon.style.fontSize = 12f;
-            icon.style.color = new StyleColor(new Color(1f, 1f, 1f, 0.9f));
-            icon.style.marginRight = 2f;
-            icon.pickingMode = PickingMode.Ignore;
-            row.Add(icon);
-
-            var val = new Label("—");
-            val.style.fontSize = 12f;
-            val.style.unityFontStyleAndWeight = UnityEngine.FontStyle.Bold;
-            val.style.color = new StyleColor(valColor);
-            val.pickingMode = PickingMode.Ignore;
-            row.Add(val);
-            return val;
         }
 
         // ═══════════════ 공유 그라디언트 생성 ═══════════════

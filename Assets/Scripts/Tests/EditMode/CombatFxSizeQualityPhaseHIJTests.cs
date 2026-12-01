@@ -24,10 +24,10 @@ namespace ProjectName.Tests
                 "Intermediate 티어 2.0m");
             Assert.IsTrue(src.Contains("_attackRange = 2.4f;   // [무번호 20-H1] 3.0→2.4 축소"),
                 "Advanced 티어 2.4m");
-            // 스폰/판정 경로 — [190차] 몬스터 적색링(텔레그래프 시각) 제거 — 스폰 경로 문자열은
-            //   소스에 존재하면 안 됨(제거 계약으로 리핀). 판정 반경 공유 계약은 무수정 유지.
-            Assert.IsFalse(src.Contains("TelegraphArcIndicator.Spawn(transform.position, _attackRange, TelegraphWindupSeconds, arcDir)"),
-                "[190차] 몬스터 적색링(공격 텔레그래프 시각) 스폰 삭제 확인 — 시각 없이 판정만 존속");
+            // 스폰/판정 경로 — [원복 복원] 사용자 정정(2026-12-01): 과거 지시는 적색링(시각) 삭제였지 호 삭제
+            //   의도가 아니었다 — 부재 핀 → 존재 핀 역전(적색 팔레티 원본). 판정 반경 공유 계약은 무수정 유지.
+            Assert.IsTrue(src.Contains("TelegraphArcIndicator.Spawn(transform.position, _attackRange, TelegraphWindupSeconds, arcDir)"),
+                "[원복 복원] 몬스터 적색링(공격 텔레그래프 호) 스폰 복원 — 표시=판정 1:1(사용자 정정 2026-12-01)");
             Assert.IsTrue(src.Contains("if (playerDist <= _attackRange)"),
                 "타격 판정 반경 동일 값 공유(링=판정 1:1)");
         }

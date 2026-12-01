@@ -38,7 +38,7 @@ namespace ProjectName.Systems
         internal const string BombVfxTrailChildName = "Bomb_VfxTrail";   // VFX_Trail 부착 자식명(계약테스트 핀)
         internal const float BombLaunchFlashRadius = 0.3f;     // 발사 플래시 링 최대 반지름(m) — 소형
         internal const float BombLaunchFlashDuration = 0.25f;  // 발사 플래시 지속(초)
-        private static readonly Color BombLaunchFlashColor = new Color(1f, 0.55f, 0.15f, 0.9f);   // 주황 — 트레일 리본 동일 톤
+        private static readonly Color BombLaunchFlashColor = new Color(1f, 1f, 1f, 0.9f);   // 흰색 — 투척 연출 4색 통일(리본·스파크·연기·플래시)
 
         public bool IsArmed => _isArmed;
         public PlayerInventory.ItemData ArmedBomb => _armedBomb;
@@ -609,7 +609,7 @@ namespace ProjectName.Systems
             // [201차] 투척 폭탄 GLB 비주얼 — 구형(Sphere)을 물리 전용으로 유지하고 시각은 bomb GLB로 대체.
             //   로드 실패 시 구형 렌더 유지 폴백(177차 발사체 시각 폴백 계약 준용 — [214차] 폴백 로그 1행 추가).
             AttachThrownBombVisual(go);
-            // [205차] 투척 트레일 — 비행 중 회갈색 연기 퍼프 + 소형 주황 스파크(절차 PS, 폭탄 자식 = 폭발 파괴 시 자동 소멸).
+            // [205차] 투척 트레일 — 비행 중 유백 연기 퍼프 + 소형 흰색 스파크(절차 PS, 폭탄 자식 = 폭발 파괴 시 자동 소멸).
             AttachThrowTrail(go);
             // [214차] VFX_Trail 스토어 리본 — 기존 절차 PS/리본과 공존(206차 핀 무손상), 로드 실패 시 1행 로그+스킵.
             AttachVfxTrailRibbon(go);
@@ -699,6 +699,7 @@ namespace ProjectName.Systems
         /// AfterlifeSpinAnchor.EnsureVfx 로드 패턴 재용(Resources.Load → Instantiate worldPositionStays=false).
         /// 로드 실패 시 1행 로그+스킵. 기존 절차 PS/리본과 공존(206차 핀 무손상).
         /// 부모 스케일 상쇄(Bomb_Trail 호스트 선례) — 스토어 원본 월드 크기 유지. EditMode 가드(21-K1 선례).
+        /// [P5] 부착 후 내장 리본 그라디언트를 인스턴스 전용 흰색 패밀리로 재설정(에셋·머티리얼 무변경 — 투척 연출 흰색 통일).
         /// </summary>
         private void AttachVfxTrailRibbon(GameObject bombGo)
         {
@@ -718,6 +719,16 @@ namespace ProjectName.Systems
             float parentScale = bombGo.transform.lossyScale.x;
             float inv = parentScale > 0.0001f ? 1f / parentScale : 1f;
             child.transform.localScale = child.transform.localScale * inv;
+            // [P5] 스토어 리본 흰색화 — 에셋 내장 핑크/다크 그라디언트를 인스턴스 전용 흰색 패밀리로 재설정.
+            //   색 소스는 TrailRenderer.colorGradient(머티리얼 _Color는 원본 흰색 승수)이므로 그라디언트만 교체 —
+            //   머티리얼·프리팹 에셋 무변경(56-P1 계약 준용), 그라디언트는 구조체 직렬 프로퍼티라 누출 없음.
+            //   알파 프로파일은 절차 리본과 동일(램프업 0.1 소프트 페이드 — 스폰 프레임 플리커 방지 선례 승계).
+            var whiteGrad = new Gradient();
+            whiteGrad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.85f, 0.9f, 1f), 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.1f), new GradientAlphaKey(0f, 1f) });
+            foreach (var storeTrail in child.GetComponentsInChildren<TrailRenderer>(true))
+                storeTrail.colorGradient = whiteGrad;
             Debug.Log($"[BombArm] VFX_Trail 부착 성공 — {BombVfxTrailChildName}");
         }
 
@@ -732,14 +743,14 @@ namespace ProjectName.Systems
         private const float TrailSparkLifetime = 0.5f;    // [206차] 스파크 입자 수명(초) — 0.25→0.5 인상
         private const float TrailSparkSize = 0.05f;       // 스파크 입자 크기(m) — [206차] 무수정
         private const float TrailSparkRate = 24f;         // [206차] 스파크 에미션(개/초) — 12→24 인상
-        private static readonly Color TrailSmokeColor = new Color(0.55f, 0.50f, 0.44f, 0.45f); // 회갈색 연기
-        private static readonly Color TrailSparkColor = new Color(1f, 0.55f, 0.15f, 0.95f);    // 주황 스파크
+        private static readonly Color TrailSmokeColor = new Color(0.95f, 0.95f, 1.0f, 0.45f); // 유백 연기(흰→옅은청 패밀리 — 투척 연출 흰색 통일)
+        private static readonly Color TrailSparkColor = new Color(1f, 1f, 1f, 0.95f);    // 흰색 스파크
         private static Texture2D _trailPuffTex;   // 트레일 공유 소프트 서클 텍스처(캐시 1회 — 세션 생존)
         private static Material _trailSmokeMat;   // 트레일 공유 머티리얼(캐시 1회 — 스폰별 누출 원천 제거)
         private static Material _trailSparkMat;
 
         /// <summary>
-        /// [205차] 투척 트레일 부착 — 폭탄 자식 "Bomb_Trail"에 절차 ParticleSystem 2개(회갈색 연기 퍼프 + 소형 주황 스파크).
+        /// [205차] 투척 트레일 부착 — 폭탄 자식 "Bomb_Trail"에 절차 ParticleSystem 2개(유백 연기 퍼프 + 소형 흰색 스파크).
         /// 월드 시뮬레이션 공간으로 폭탄 비행 궤적에 잔상을 남긴다. 트레일은 폭탄 자식 — 폭발 파괴 시 자동 소멸
         /// (별도 수명 Destroy 불필요). EditMode 가드(21-K1 선례 — 런타임 전용 경로), 생성 실패/파티클 부재 시 무음 폴백.
         /// [206차] 폭탄 GO에 TrailRenderer 리본 신설 — AttachThrowTrailRibbon(PS 잔상과 공존).
@@ -763,7 +774,7 @@ namespace ProjectName.Systems
             ConfigureTrailParticleSystem(host, "Bomb_Trail_Spark", TrailSparkColor, EnsureTrailPuffTexture(),
                 TrailSparkLifetime, TrailSparkSize, TrailSparkRate, 0.05f, ref _trailSparkMat, "BombTrailSparkMat");
 
-            // [206차] 트레일 리본 — 폭탄 GO TrailRenderer(잔상 0.45s, 폭 0.22→0.02 테이퍼, 주황→투명 그라디언트)
+            // [206차] 트레일 리본 — 폭탄 GO TrailRenderer(잔상 0.45s, 폭 0.22→0.02 테이퍼, 흰색→옅은청→투명 그라디언트)
             AttachThrowTrailRibbon(bombGo);
         }
 
@@ -787,7 +798,7 @@ namespace ProjectName.Systems
             main.startLifetime = lifetime;
             main.startSpeed = 0f;          // 입자 제자리 부양 — 폭탄 이동으로 트레일 형성
             main.startSize = size;
-            main.gravityModifier = -rise;  // 미약 상승(회갈색 퍼프 — [205차])
+            main.gravityModifier = -rise;  // 미약 상승(유백 퍼프 — [205차])
             main.maxParticles = 256;   // [206차] 96→256 인상 — 수명·레이트 인상에 따른 파티클 풀 상향
             main.simulationSpace = ParticleSystemSimulationSpace.World;   // 월드 고정 — 비행 잔상
             var em = ps.emission;
@@ -815,8 +826,8 @@ namespace ProjectName.Systems
 
         // ────── [206차] 투척 트레일 리본 — TrailRenderer ──────
 
-        /// <summary>[206차] 리본 주황(머리색 — 그라디언트 키와 동일 톤, 계약테스트 핀용 아님 — 내부 상수).</summary>
-        private static readonly Color TrailRibbonColor = new Color(1f, 0.55f, 0.15f, 0.9f);   // 주황
+        /// <summary>[206차] 리본 머리색(그라디언트 키와 동일 톤, 계약테스트 핀용 아님 — 내부 상수). [P5] 투척 연출 4색 흰색 통일.</summary>
+        private static readonly Color TrailRibbonColor = new Color(1f, 1f, 1f, 0.9f);   // 흰색(꼬리는 옅은청 키로 페이드 — 네온 테마 정합)
 
         /// <summary>
         /// [206차] 투척 트레일 리본 — 폭탄 GO에 TrailRenderer 추가(잔상 시간 0.45s, 폭 테이퍼 0.22→0.02m,
@@ -839,9 +850,9 @@ namespace ProjectName.Systems
             tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;   // 시각 전용 — 그림자 없음
             var grad = new Gradient();
             grad.SetKeys(
-                new[] { new GradientColorKey(TrailRibbonColor, 0f), new GradientColorKey(new Color(1f, 0.35f, 0.05f), 1f) },
+                new[] { new GradientColorKey(TrailRibbonColor, 0f), new GradientColorKey(new Color(0.85f, 0.9f, 1f), 1f) },
                 new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.1f), new GradientAlphaKey(0f, 1f) });
-            tr.colorGradient = grad;   // 주황 → 투명(머리 알파 램프업 — 스폰 프레임 플리커 방지)
+            tr.colorGradient = grad;   // 흰색 → 옅은청 페이드 → 투명(머리 알파 램프업 — 스폰 프레임 플리커 방지)
 
             // 미공유 신규 머티리언스 인스턴스 — CreateSoftParticle(URP Particles/Unlit, Sprites/Default 폴백 선례)
             var mat = FxMaterialLibrary.CreateSoftParticle("BombTrailRibbonMat", TrailRibbonColor, EnsureTrailPuffTexture());

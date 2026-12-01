@@ -11,6 +11,13 @@ namespace ProjectName.UI.Toolkit
     /// 재료 소모: 고기는 별칭 매핑(토끼 고기→meat_rabbit 등), 약초 계열은 약초(herb_yakcho) 공용.
     /// 판정/지급: CraftSuccessSystem 등급판정 + DishDatabase 지급 (CookingUI.TryCook 단일 소스 이관).
     /// ⚠️ 알려진 간극: GAME_DATA 약초명(회복꽃 등) ↔ 인벤 약초(치유초 등) 1:1 매핑은 후속 데이터 패스.
+    ///
+    /// [폐기 경로 — 유지 전용] 런타임 호출부 0건. 현행 요리 단일 소스는 RecipeCatalog(2024종·2~3재료
+    /// 카테고리 조합) + CookingWindowUTK(3슬롯)이며, 실내 요리 테이블(E키→CookingStation→CookingWindowUTK.Open)이
+    /// 이를 연다. 본 클래스는 구 GAME_DATA 2-key DB(고기 3종+약초 1 조합 한정)를 소비하는 구 경로의 잔재.
+    /// 약초(herb_yakcho)를 재료로 소비하는 요리 경로는 이 폐기 클래스뿐 — 현행 RecipeCatalog 요리는
+    /// 약초를 소비하지 않는다(약초는 연금술대 약물 크래프트 소비처).
+    /// 파일 삭제는 CraftBenchFigmaPhase4Tests(typeof(CookingBenchUTK) 소스 핀) 대면이라 유지 — 신규 호출 금지.
     /// </summary>
     public class CookingBenchUTK : CraftBenchBaseUTK
     {

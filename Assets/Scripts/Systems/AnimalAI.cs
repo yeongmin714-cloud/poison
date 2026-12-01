@@ -1014,12 +1014,15 @@ namespace ProjectName.Systems
             _telegraphAggroTarget = aggroTarget;
             _telegraphBaseScale = transform.localScale;
 
-            // ②발밑 경고 인디케이터 — [190차 제거] 몬스터 적색링(공격 텔레그래프 호) 폐지 — 사용자 지시
-            //   "몬스터 적색링은 아직 안 없어진거 같던데". 스폰 삭제 — _telegraphIndicator 영구 null,
-            //   발동 플래시(ConcludeMeleeTelegraph null 가드)·인디케이터 정리(null 가드) 모두 무영향.
-            // [무번호 25-A3] 적색링 절반 축소 계약(T6)은 190차 제거 계약으로 갱신.
+            // ②발밑 경고 인디케이터 — [원복 복원] 사용자 정정(2026-12-01): 과거 지시는 적색링(시각) 삭제였지
+            //   공격 범위 호(텔레그래프) 삭제 의도가 아니었다 — 스폰 철거를 취소하고 TelegraphArcIndicator.Spawn
+            //   원본 계약으로 재배선(적색 팔레티 — Elite/Normal 2색 패밀리 승계, 신규 색 신설 없음).
+            //   인자 원본 계약: 위치=공격자 발밑 · 반경=_attackRange(표시=판정 1:1) · 지속시간=TelegraphWindupSeconds
+            //   (윈드업 0.5s 정합) · 방향=예고 시작 시점 타겟 방향 고정(회피 가능 설계) · isElite 기본값.
+            //   정리 체인(null 가드) 무수정 — ConcludeMeleeTelegraph FlashConclude·RestoreTelegraphVisuals 재가동.
+            //   느낌표 경보(SpawnAlert)는 별도 계약 — 복원 대상 아님(제거 유지).
             // [169-P6] 호 판정 자체는 유지 — 방향은 예고 시작 시점 타겟 방향으로 고정 — windup 내 호 밖
-            //   이동 시 빈 스윙(회피 가능) — 시각 없이 판정만 존속.
+            //   이동 시 빈 스윙(회피 가능) — 표시=판정 정합.
             Vector3 arcDir = transform.forward;
             if (_aggroTarget != null)
             {
@@ -1027,7 +1030,7 @@ namespace ProjectName.Systems
                 if (d.sqrMagnitude > 0.0001f) arcDir = d.normalized;
             }
             _telegraphArcDir = arcDir;
-            _telegraphIndicator = null;   // [190차] 적색링 제거 — 스폰 삭제(판정·윈드업 로직 무영향)
+            _telegraphIndicator = TelegraphArcIndicator.Spawn(transform.position, _attackRange, TelegraphWindupSeconds, arcDir);   // [원복 복원] 적색 호 원본 계약 재배선 — 사용자 정정 2026-12-01
 
             _telegraphRoutine = StartCoroutine(MeleeTelegraphRoutine());
         }

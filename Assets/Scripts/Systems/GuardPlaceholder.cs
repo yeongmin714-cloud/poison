@@ -1462,9 +1462,14 @@ namespace ProjectName.Systems
                 Vector3 d = arcTargetComp.transform.position - transform.position; d.y = 0f;
                 if (d.sqrMagnitude > 0.0001f) arcDir = d.normalized;
             }
-            // [193차 제거] 몬스터 적색링(공격 텔레그래프 호) 폐지 — 사용자 지시("여전히 몬스터 적색링 남아있고").
-            //   190차(AnimalAI·AfterlifeEnemy)에 이어 병사형(GuardPlaceholder) 잔존 스폰 삭제 — 시각만 제거.
+            // [원복 복원] 사용자 정정(2026-12-01): 과거 지시는 적색링(시각) 삭제였지 공격 범위 호(텔레그래프)
+            //   삭제 의도가 아니었다 — 병사형 스폰 철거도 취소, 몬스터 2곳과 동일 일괄 원복(적색 팔레티 원본).
+            //   TelegraphArcIndicator.Spawn 원본 계약: 위치=공격자 발밑 · 반경=ATTACK_MELEE_RANGE(표시=판정 1:1 —
+            //   IsInFrontArc 재판정 반경과 동일 값) · 지속시간=TelegraphSeconds(0.5s 예고 정합) · 방향=arcDir(예고 시작
+            //   시점 타겟 방향 고정) · isElite 기본값. 지표 GO는 자체 만료 소멸(Object.Destroy 예약 — 보유 필드 불요).
             //   [169-P6] 호 판정(부채꼴 재판정)은 유지 — arcDir는 PerformAttackStrike 재판정 입력으로 그대로 사용.
+            //   느낌표 경보(SpawnAlert)는 별도 계약 — 복원 대상 아님(제거 유지).
+            TelegraphArcIndicator.Spawn(transform.position, ATTACK_MELEE_RANGE, TelegraphArcIndicator.TelegraphSeconds, arcDir);   // [원복 복원] 적색 호 원본 계약 재배선 — 사용자 정정 2026-12-01
             _attackCooldown = ATTACK_COOLDOWN_SECONDS + TelegraphArcIndicator.TelegraphSeconds;   // 예고 중 재발동 차단(타격 시 쿨다운 재설정)
 
             StartCoroutine(PerformAttackStrike(target, arcTargetComp, arcDir));

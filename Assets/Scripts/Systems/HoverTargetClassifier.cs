@@ -48,8 +48,10 @@ namespace ProjectName.Systems
         // Type.GetType(어셈블리 한정) 선례. UI 어셈블리 미로드 환경에서는 null → 해당 종류 미판정(지형 폴백).
         private static readonly System.Type CookStationType =
             System.Type.GetType("ProjectName.UI.CookingStation, ProjectName.UI");
-        private static readonly System.Type CookBenchType =
-            System.Type.GetType("ProjectName.UI.CookingBench, ProjectName.UI");
+        // [폐기 정리] 구 "ProjectName.UI.CookingBench" 리플렉션 제거 — 존재하지 않는 타입(Type.GetType 상시 null,
+        // 죽은 참조). 실제 요리 벤치 UI는 ProjectName.UI.Toolkit.CookingBenchUTK(UI Toolkit 요소 — MonoBehaviour 아님)
+        // 이며 런타임 호출부 0건의 폐기 경로라 세계 오브젝트 호버 대상이 될 수 없다. 요리 호버 판정은
+        // CookingStation(ProjectName.UI, 단일 소스 CookingWindowUTK 개방) 단일 경로.
         private static readonly System.Type ShopType =
             System.Type.GetType("ProjectName.UI.ShopPlaceholder, ProjectName.UI");
         private static readonly System.Type TerritoryNpcType =
@@ -118,7 +120,7 @@ namespace ProjectName.Systems
 
             // 3) Cook / Shop — ProjectName.UI 컴포넌트는 리플렉션으로만 판정(asmdef 순환 회피).
             //    GetComponentInParent(Type) 비제네릭 오버로드로 부모 체인 검색.
-            if (GetComponentInParentUi(go, CookStationType) || GetComponentInParentUi(go, CookBenchType))
+            if (GetComponentInParentUi(go, CookStationType))
                 return TargetKind.Cook;
             if (GetComponentInParentUi(go, ShopType)) return TargetKind.Shop;
 

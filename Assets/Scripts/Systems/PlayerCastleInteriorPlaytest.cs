@@ -48,7 +48,10 @@ namespace ProjectName.Systems
             UITransitionState.IndoorActive = true;
             EnsureWarehouseSystem();
             EnsureConstructionManager();   // [건설부트] U키 건설 창(ConstructionWindowUTK)의 배치 확정이 소비하는 인스턴스 보장
-            EnsureTestPlayer();
+            GameObject testPlayer = EnsureTestPlayer();
+            // [인벤부트] I키 인벤 창 개방 체인 — 씬 부트 Mono 1건뿐이라 GameSetup의 인벤 UI 생성이 없는
+            //   본 씬 전용 Ensure(Test_10 체인 대조는 EnsureInventoryUi 주석 참조).
+            EnsureInventoryUi(testPlayer);
             EnsureGuardSystems();   // [38차] 병사배치 UI 실증 — GuardManager/GuardTaskSystem 보장
             GameObject room = PlayerCastleInteriorBuilder.BuildPlayerCastleInterior("Empire", 0);
             if (room == null)
@@ -146,12 +149,124 @@ namespace ProjectName.Systems
             Debug.Log("[PlayerCastleInteriorPlaytest] ConstructionManager 생성(실내 테스트 건설 부트)");
         }
 
+        // ── [인벤부트] I키 인벤 창 개방 — Test_10(TestTerritoryCombatSetup) 체인 대조 ──
+        // 확정 원인: 본 씬은 부트 Mono 1건뿐이라 GameSetup의 인벤 UI 생성이 없고, Test_10의
+        // UtkInventoryKeyProbe도 없어 UIInventoryHotkey.InventoryToggleRequestedUTK 이벤트 발화자가
+        // 0건 → UTKWireUp.Wire()의 구독이 살아 있어도 I키가 무음 소비됐다.
+        //
+        // Test_10 대조(TestTerritoryCombatSetup.SetupUITestArena 기준):
+        //   ① 레거시 InventoryWindow 부착 — Test_10 미사용(:2623-2628 구식 창 생성 제거, 프로브 경유).
+        //      본 씬은 메인씬 GameSetup 선례의 "레거시 창 → Awake 자가 핫키 등록" 체인을 복제한다
+        //      (InventoryWindow.Awake:384-388 실측 — 씬에 핫키 부재 시 gameObject에
+        //      UIInventoryHotkey AddComponent + Bind, 즉 창 부착만으로 I키 발화자 확보).
+        //   ② UTKWireUp.Wire() 리플렉션 호출 — Test_10 동일(:2620 InvokeUtkStatic 경유, 멱등 _wired
+        //      가드 내장). Systems asmdef은 UI 참조 불가(asmdef 순환 — Systems↔UI)라 전 경로 리플렉션.
+        //   ③ 창 컴포넌트 부착은 Test_10에 없는 최소 Ensure(본 씬 전용) — Test_10은 UTK 프로브 경로.
+        //
+        // I키 도달 체인: UIInventoryHotkey.Update(I키 상승 에지) → InventoryToggleRequestedUTK 발화
+        //   → UTKWireUp 구독(I키 → 인벤+설명 쌍 토글) → UTK 루트 존재 시 InventoryWindowUTK.Open.
+        //   UTK 루트는 UIToolkitBootstrap(BeforeSceneLoad 자가부트 실측)이 어느 씬이든 보장한다.
+        /// <summary>[인벤부트] 멱등 — Instance 부재 시에만 창 AddComponent(재호출 스킵), 핫키는 씬 스캔
+        /// 부재 시에만 직접 부착(중복 부착 방지 — Awake 자가 등록 가드와 동일 판정).</summary>
+        private static void EnsureInventoryUi(GameObject player)
+        {
+            var uiAsm = System.Reflection.Assembly.Load("ProjectName.UI");
+            if (uiAsm == null)
+            {
+                Debug.LogWarning("[PlayerCastleInteriorPlaytest] ProjectName.UI 미발견 — 인벤 UI 부착 생략");
+                return;
+            }
+            var windowType = uiAsm.GetType("ProjectName.UI.InventoryWindow");
+            var hotkeyType = uiAsm.GetType("ProjectName.UI.UIInventoryHotkey");
+            if (windowType == null || hotkeyType == null)
+            {
+                Debug.LogWarning("[PlayerCastleInteriorPlaytest] InventoryWindow/UIInventoryHotkey 타입 미발견 — 인벤 UI 부착 생략");
+                return;
+            }
+
+            // ① 레거시 InventoryWindow 부착(Instance 부재 시) — Awake가 핫키를 자가 등록(자체 Awake 실측).
+            var instanceProp = windowType.GetProperty("Instance",
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            if (instanceProp?.GetValue(null) == null)
+            {
+                var host = player != null ? player : new GameObject("PlayerCastleInteriorInventoryWindow");
+                host.AddComponent(windowType);
+                Debug.Log("[PlayerCastleInteriorPlaytest] 레거시 InventoryWindow 부착 — Awake가 UIInventoryHotkey 자가 등록(자체 Awake 실측)");
+            }
+
+            // ② 핫키 직접 부착 폴백 — 씬에 핫키가 전무한 경우만(Awake 자가 등록 누락/경함 대비).
+            //   Bind 없이 AddComponent해도 Update의 Instance 폴백으로 I키 토글이 작동한다(실측).
+            if (FindSceneComponent(hotkeyType) == null)
+            {
+                var hotkeyHost = player != null ? player : new GameObject("PlayerCastleInteriorInventoryHotkey");
+                hotkeyHost.AddComponent(hotkeyType);
+                Debug.Log("[PlayerCastleInteriorPlaytest] UIInventoryHotkey 직접 부착(Awake 자가 등록 누락 폴백 — Bind 생략, Instance 폴백 토글)");
+            }
+
+            // ③ UTKWireUp.Wire() — Test_10과 동일 종단(InvokeUtkStatic 선례 재용). 멱등 호출.
+            InvokeUtkStatic(uiAsm, "ProjectName.UI.Toolkit.UTKWireUp", "Wire");
+        }
+
+        /// <summary>씬 전체 컴포넌트 스캔(비활성 포함) — 버전 가드 패턴은 본 파일 SpawnTrainingDummies/NeutralizeSceneSunlights 선례와 동일.</summary>
+        private static Component FindSceneComponent(System.Type type)
+        {
+#if UNITY_2022_2_OR_NEWER
+            return Object.FindAnyObjectByType(type, FindObjectsInactive.Include) as Component;
+#else
+            return Object.FindObjectOfType(type, true) as Component;
+#endif
+        }
+
+        /// <summary>UTK 정적 무인자 메서드 리플렉션 호출(멱등 Ensure용) — TestTerritoryCombatSetup.InvokeUtkStatic
+        /// 선례 복제. 실패 시 셋업을 중단하지 않는다(UTKWireUp의 AfterSceneLoad 자가부트가 담보).</summary>
+        private static void InvokeUtkStatic(System.Reflection.Assembly uiAsm, string typeName, string methodName)
+        {
+            var type = uiAsm.GetType(typeName);
+            if (type == null)
+            {
+                Debug.LogWarning($"[PlayerCastleInteriorPlaytest] {typeName} 미발견 — {methodName} 생략(자가부트 의존)");
+                return;
+            }
+            var mi = type.GetMethod(methodName,
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
+                null, System.Type.EmptyTypes, null);
+            mi?.Invoke(null, null);
+        }
+
         /// <summary>
-        /// [재료지급] 건설 창 실증용 재료 5종 1회 지급 — 나무 60/돌 40/철광석 30/가죽 20/수정석 10.
-        /// 설계도 요구 최대치(나무 12/돌 8/철 6/가죽 4/수정 2) 대비 여유분. AddItem은 스택 분할
-        /// 처리 내장(코드 실측). static 플래그로 셋업 재호출 시 중복 지급 차단 — 플래그는 도메인
-        /// 재시작(플레이 세션 시작)에서 리셋되어 세션당 1회 지급 계약.
+        /// [재료지급] 건설 창 실증용 재료 5종 + 골드 시드 + 식재료·약초 — 1회성 가드(셋업 재호출 중복 지급 차단).
+        /// 재료는 설계도 요구 최대치(나무 12/돌 8/철 6/가죽 4/수정 2)의 ConstructionMaterialMultiplier 배.
+        /// TryPlace는 재료 5종 + 시공 골드(def.goldCost) + 음식점 허가세(permitFee)를 소비하므로
+        /// 골드가 비면 배치 확정이 무음 실패한다 — PlayerStats.AddGold로 소비처까지 보장.
+        /// [식재료 시딩] 요리 실증용(RecipeCatalog 카테고리 조합 → CookingWindowUTK 3슬롯) — 사과/당근/
+        /// 옥수수/호박/무/붕어/토끼고기. 실제 조합 근거: 사과+토끼고기=dish_116(RecipeCatalog:188
+        /// Fruit+RegularMeat)·사과+붕어=dish_050(:122 Fruit+Carp)·당근(RootVeg)+토끼고기=dish_128(:128
+        /// RootVeg+RegularMeat) — 표시명이 CookingWindowUTK 카테고리 해석(_cropCat/_fishCat/_monCat)과 정합.
+        /// [약초 시딩] 약초=약물 크래프트 용, 요리 제외 — 소비처=연금술대(P4 배선 예정). CookingWindowUTK의
+        /// 레시피 카테고리 해석은 Herb를 재료로 취급하지 않아 구조상 요리에서 제외된다.
+        /// AddItem은 스택 분할 처리 내장(코드 실측). static 플래그로 셋업 재호출 시 중복 지급 차단 —
+        /// 플래그는 도메인 재시작(플레이 세션 시작)에서 리셋되어 세션당 1회 지급 계약.
         /// </summary>
+        public const int ConstructionMaterialMultiplier = 10;   // 설계도 최대 요구 ×배율
+        public const int GrantWoodAmount = 120;                 // 설계도 최대 나무 요구 ×10
+        public const int GrantStoneAmount = 80;                 // 설계도 최대 돌 요구 ×10
+        public const int GrantIronAmount = 60;                  // 설계도 최대 철 요구 ×10
+        public const int GrantLeatherAmount = 40;               // 설계도 최대 가죽 요구 ×10
+        public const int GrantCrystalAmount = 20;               // 설계도 최대 수정 요구 ×10
+        public const int PlaytestSeedGold = 10000;              // 시공 골드·허가세 반복 소비용 시드
+        public const string PlaytestSeedGoldSource = "interior_playtest_seed";
+        // [식재료 시딩 상수] 아이템 정의는 PlayerInventory 단일 소스(표시명 = 카테고리 해석 키).
+        public const int GrantFoodAppleCount = 2;               // Fruit_Apple(사과) — Fruit
+        public const int GrantCropCarrotCount = 2;              // Crop_Carrot(당근) — RootVeg
+        public const int GrantCropCornCount = 2;                // Crop_Corn(옥수수) — Grain
+        public const int GrantCropPumpkinCount = 1;             // Crop_Pumpkin(호박) — Veg
+        public const int GrantCropRadishCount = 1;              // Crop_Radish(무) — RootVeg
+        public const int GrantFishCommonCount = 2;              // Fish_Common(🐟 붕어) — Carp
+        public const int GrantRabbitMeatCount = 2;              // 몬스터 재료(토끼고기) — RegularMeat
+        // [약초 시딩 상수] 약초=약물 크래프트 용, 요리 제외(연금술대 소비처 — P4 배선).
+        public const int GrantHerbRedCount = 5;                 // Herb_Red(치유초)
+        public const int GrantHerbYakchoCount = 10;             // Herb_Yakcho(약초 공용)
+
         private static bool _constructionMaterialsGranted;
         private static void GrantConstructionMaterials()
         {
@@ -162,13 +277,36 @@ namespace ProjectName.Systems
                 Debug.LogWarning("[PlayerCastleInteriorPlaytest] PlayerInventory 부재 — 재료 지급 스킵");
                 return;
             }
-            inv.AddItem(PlayerInventory.Mat_Wood, 60);
-            inv.AddItem(PlayerInventory.Mat_Stone, 40);
-            inv.AddItem(PlayerInventory.IronOre, 30);
-            inv.AddItem(PlayerInventory.BoarLeather, 20);
-            inv.AddItem(PlayerInventory.CrystalShard, 10);
+            inv.AddItem(PlayerInventory.Mat_Wood, GrantWoodAmount);
+            inv.AddItem(PlayerInventory.Mat_Stone, GrantStoneAmount);
+            inv.AddItem(PlayerInventory.IronOre, GrantIronAmount);
+            inv.AddItem(PlayerInventory.BoarLeather, GrantLeatherAmount);
+            inv.AddItem(PlayerInventory.CrystalShard, GrantCrystalAmount);
+
+            // [식재료 지급] 요리 실증용 — 토끼고기는 RecipeCatalog 몬스터 재료 팩토리 경유
+            // (PlayerCastleInteriorBuilder 주방 저장고 시딩과 동일 팩토리·조합).
+            inv.AddItem(PlayerInventory.Fruit_Apple, GrantFoodAppleCount);
+            inv.AddItem(PlayerInventory.Crop_Carrot, GrantCropCarrotCount);
+            inv.AddItem(PlayerInventory.Crop_Corn, GrantCropCornCount);
+            inv.AddItem(PlayerInventory.Crop_Pumpkin, GrantCropPumpkinCount);
+            inv.AddItem(PlayerInventory.Crop_Radish, GrantCropRadishCount);
+            inv.AddItem(PlayerInventory.Fish_Common, GrantFishCommonCount);
+            inv.AddItem(RecipeCatalog.MonsterMeatItem("보통 육류", "토끼고기"), GrantRabbitMeatCount);
+
+            // [약초 지급] 약초=약물 크래프트 용, 요리 제외 — 연금술대 소비처(P4에서 배선).
+            inv.AddItem(PlayerInventory.Herb_Red, GrantHerbRedCount);
+            inv.AddItem(PlayerInventory.Herb_Yakcho, GrantHerbYakchoCount);
+
+            // [골드지급] PlayerStats는 EnsureCombatComponents가 이미 Ensure — 인스턴스 취득 후 AddGold.
+            //   Test_10 골드 시드 선례(TestTerritoryCombatSetup AddGold(source 태그 동반)) 동일 경로.
+            PlayerStats stats = PlayerStats.Instance ?? Object.FindAnyObjectByType<PlayerStats>();
+            if (stats != null)
+                stats.AddGold(PlaytestSeedGold, PlaytestSeedGoldSource);
+            else
+                Debug.LogWarning("[PlayerCastleInteriorPlaytest] PlayerStats 부재 — 골드 시드 스킵");
+
             _constructionMaterialsGranted = true;
-            Debug.Log("[PlayerCastleInteriorPlaytest] 건설 재료 지급 — 나무 60/돌 40/철 30/가죽 20/수정 10(1회성)");
+            Debug.Log($"[PlayerCastleInteriorPlaytest] 건설 자재 지급 — 나무 {GrantWoodAmount}/돌 {GrantStoneAmount}/철 {GrantIronAmount}/가죽 {GrantLeatherAmount}/수정 {GrantCrystalAmount} + 골드 {PlaytestSeedGold}G + 식재료 사과 {GrantFoodAppleCount}/당근 {GrantCropCarrotCount}/옥수수 {GrantCropCornCount}/호박 {GrantCropPumpkinCount}/무 {GrantCropRadishCount}/붕어 {GrantFishCommonCount}/토끼고기 {GrantRabbitMeatCount} + 약초 치유초 {GrantHerbRedCount}/약초 {GrantHerbYakchoCount}(1회성)");
         }
 
         /// <summary>

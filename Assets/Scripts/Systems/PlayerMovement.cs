@@ -1528,6 +1528,9 @@ namespace ProjectName.Systems
         // 몸 회전 속도 (Slerp 계수/초) — 이동 방향/커서 조준 공용
         private const float TurnSpeed = 12f;
         private const float CursorTurnSpeed = 10f;
+        // [MountCursorAim] 온발 커서 조향 계수 공유 별칭 — MountLocomotion이 탑승 중 커서 조향(무조건 경로)에서
+        //   같은 컴파일타임 상수를 Slerp 계수로 재용(온발/탑승 동일 체감 — 단일 진실원, 값 복사 금지 계약).
+        internal const float CursorTurnSpeedShared = CursorTurnSpeed;
         // T2B-1: 이동 방향 회전 (조준 회전이 개입하지 않는 프레임에만 사용 — CursorTurnSpeed와 독립)
         private const float MoveTurnSpeed = 9f;      // Slerp 계수/초 — 8~10 rad/s 대역, 급회전 방지
         // T2B-2: 경사 정렬 (가벼운 개선 — 과한 기울기 방지 상한)
@@ -1783,6 +1786,28 @@ namespace ProjectName.Systems
                 {
                     Object.Destroy(tdc);
                     Debug.Log("[PlayerMovement] 구버전 TopDownCameraController 제거 — 피치가 덮어써져 정지하던 원인 차단");
+                }
+            }
+
+            // ── [탑승 카메라 추종] 탑승 중 카메라 오빗 yaw = 말 조향 yaw 직접 대입 ──
+            // 말 루트는 MountLocomotion의 커서 조향(무조건 경로)으로 회전하며 그 회전 자체가 Update에서
+            // Slerp로 이미 스무딩돼 있다. 과거에는 카메라 yaw 기록자에 추종 계수 보간을 한 번 더 얹어
+            // 이중 스무딩이 됐고 — 시야가 말 뒤를 늦게 좇는 래그·러더로 탑승 중 시야 회전이 끊기는 언더부 원인이었다.
+            // 그래서 추종 계수·보간을 fallback 강등 없이 근원부터 제거하고, 탑승 중엔 조향 yaw를 기록자에
+            // 곧바로 대입해 말 회전과 시선이 동일 프레임에 일치한다(유일한 스무딩은 MountLocomotion Slerp).
+            // 비탑승 프레임은 본 블록이 기록자를 건드리지 않는다(온발 경로 무영향 — 기존 오빗 수치 그대로).
+            // 커서 에지 팬은 비활성 상수로 봉인돼 기록자 갱신점 충돌이 없다(재활용 시 본 블록과 병렬 갱신 검토 필요).
+            if (HorseMountSystem.IsMounted)
+            {
+                Transform mountedHorse = HorseMountSystem.MountedHorseRoot;
+                if (mountedHorse != null)
+                {
+                    Vector3 horseFwd = mountedHorse.forward; horseFwd.y = 0f;
+                    if (horseFwd.sqrMagnitude > 0.0001f)
+                    {
+                        float horseYaw = Mathf.Atan2(horseFwd.x, horseFwd.z) * Mathf.Rad2Deg;
+                        _camYaw = horseYaw;   // 직접 대입 — 기록자 재보간 금지(이중 스무딩 재도입 차단)
+                    }
                 }
             }
 

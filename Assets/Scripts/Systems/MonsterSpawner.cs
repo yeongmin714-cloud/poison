@@ -573,7 +573,12 @@ namespace ProjectName.Systems
             ai.SetLevel(level);
 
             // MonsterLevelLabel 추가 — LabelFactory 통해 생성 (Systems→UI 의존성 제거)
-            if (LabelFactory.CreateLabel != null)
+            // [UtkActive 게이트] UTK 이름표 활성 시 레거시 IMGUI 레벨 라벨 부착 차단 — UTK 몬스터 이름표가
+            // 티어색 레벨 배지로 레벨을 이미 표기하므로 동시 표기 시 레벨이 두 번 렌더된다(이중 렌더 제거).
+            // 근거: UIToolkitBootstrap 은퇴 목록(GuardHeadUI/MonsterHeadUI/NameplateDisplay)에 본 라벨이
+            // 없어 자가 은퇴 대신 부착 단계 게이트로 차단(선례: HotbarUI UtkActive 게이트). UTK 미부트
+            // (PanelSettings 부재 등) 시엔 게이트가 열려 레거시 라벨이 폴백으로 유지된다.
+            if (LabelFactory.CreateLabel != null && !ProjectName.Core.UITransitionState.UtkActive)
             {
                 LabelFactory.CreateLabel(ai.gameObject, level);
             }

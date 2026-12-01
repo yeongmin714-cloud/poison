@@ -31,12 +31,27 @@ namespace ProjectName.Systems
         private const float SweepAmplitudeDeg = 52f;
         private const float SweepOmega = 1.7f;
 
+        // ═══ [P5] 원형(폭탄 착지 링) 전용 상수 — SpawnCircle 경로 전용(부채꼴 Spawn은 무수정) ═══
+        /// <summary>[P5] 원형 전용 붉은색 — 착지 링 붉은색 계약(사용자 지정). 부채꼴 Elite/Normal 색 패밀리와 별도 상수
+        /// (공용 분기 상수를 건드리지 않아 FxCleanup193 적색 호 원복 계약 무영향).</summary>
+        private static readonly Color CircleColor = new Color(1f, 0.2f, 0.15f, 0.55f);
+        private const float CircleFadeSeconds = 0.35f;   // 페이드 창 0.15→0.35 — 소멸 페이드 부드럽게(원형 전용)
+        private const float CirclePulseOmega = 5f;       // 펄스 각속도 8→5rad/s — 완만한 호흡(원형 전용)
+        private const float CircleSweepOmega = 1.2f;     // 스윕 각속도 1.7→1.2rad/s — 느린 흐름(원형 전용)
+
         // ═══ [무번호 181] 원형(360°) 텔레그래프 — 폭탄 착지 피격 범위 표시(additive — 기존 부채꼴 Spawn/BuildFanMesh/상수 무수정) ═══
         /// <summary>[207차 P4-1] followRoot 추적 모드 y 최종 폴백 값 — 지면 쿼리(레이캐스트/GetHeightAt) 실패 시에만 사용
         /// (구 0.02f 지면 고정 하드코딩 폐기 — MainScene 지형 y≈42에서 원형이 지하에 렌더되던 근원).</summary>
         private const float CircleGroundY = 0.02f;
         // [무번호 181] 추적 모드 — null이면 고정 원형(스폰 위치 유지), !=null이면 Update에서 x/z 추적(폭탄은 공중에서도 이동).
         private Transform _followRoot;
+
+        // [P5] 원형 전용 플루언트 오버라이드 — 인스턴스 필드(기본값 = 부채꼴 원본 상수값). SpawnCircle 경로에서만 덮어씀.
+        //   Update/UpdateImpactRing/UpdateSweepBand는 부채꼴·원형 공용 구동부이므로 상수 직접 참조 대신 필드 경유로
+        //   전환 — 부채꼴(몬스터 호)은 기본값 그대로(원본 무영향), 원형만 [P5] 트림 값 적용. 결정론 계약 동일(Random 0건).
+        private float _fadeSeconds = FadeSeconds;
+        private float _pulseOmega = 8f;
+        private float _sweepOmega = SweepOmega;
 
         private Material _mat;
         private float _baseAlpha;
@@ -96,7 +111,9 @@ namespace ProjectName.Systems
         /// [무번호 181] 원형(360°) 텔레그래프 스폰 — 폭탄 착지 피격 범위 표시(사용자 요구 "떨어질 때 피격 범위 표시").
         /// pos는 지면 투영 좌표로 가정([207차 P4-1] Bomb.cs가 QueryGroundY로 산출 — 구 new Vector3(x, 0.02f, z) 하드코딩 폐기).
         /// 기존 Spawn(부채꼴 호)은 무수정 — 원형은 병행 신설.
-        /// 시각 언어 완전 승계: EliteColor/NormalColor 동일 패밀리·Pulse 펄스·Fade/만료 타이밍 계약(_ringDuration = duration)·
+        /// [P5] 원형 전용 붉은색(CircleColor — 착지 링 붉은색 계약) + 플루언트 트림(페이드 0.35·펄스 5rad/s·스윕 1.2rad/s —
+        /// 인스턴스 오버라이드로 부채꼴 상수·구동 무영향). 부채꼴 Spawn은 Elite/Normal 패밀리·원본 상수 그대로.
+        /// 시각 언어 승계: Pulse 펄스·만료 타이밍 계약(_ringDuration = duration)·
         /// AttachSweepBand 스윕 밴드(원 주위 회전 하이라이트)·OnDestroy 런타임 자원 해제 정리 계약. 반경은 표시=판정 1:1 유지.
         /// followRoot != null이면 지표가 followRoot.position의 x/z를 따라가고 y는 Update에서 매 프레임 지면 쿼리로 접지
         /// (추적 모드 — 폭탄 낙하 대응, [207차 P4-1]).
@@ -115,7 +132,7 @@ namespace ProjectName.Systems
             mr.receiveShadows = false;
             var shader = Shader.Find("Sprites/Default");
             var mat = new Material(shader != null ? shader : Shader.Find("Universal Render Pipeline/Unlit"));
-            var color = isElite ? EliteColor : NormalColor;
+            var color = CircleColor;   // [P5] 원형 전용 붉은색 — 착지 링 계약(부채꼴 Elite/Normal 패밀리 무영향)
             mat.color = color;
             mat.name = "TelegraphCircleMat";
             mr.sharedMaterial = mat;
@@ -123,6 +140,10 @@ namespace ProjectName.Systems
             var ind = go.AddComponent<TelegraphArcIndicator>();
             ind._mat = mat;
             ind._baseAlpha = color.a;
+            // [P5] 원형 전용 플루언트 트림 — 인스턴스 오버라이드 적용(부채꼴 Spawn 인스턴스는 기본값 유지 → 무영향)
+            ind._fadeSeconds = CircleFadeSeconds;
+            ind._pulseOmega = CirclePulseOmega;
+            ind._sweepOmega = CircleSweepOmega;
             // 페이드/만료 타이밍 계약 — 수축 링 미부착 대신 duration 직접 설정(Update의 t/charge/만료 분기가 동일 동작)
             ind._ringDuration = Mathf.Max(0.1f, duration);
             ind._followRoot = followRoot;
@@ -169,10 +190,11 @@ namespace ProjectName.Systems
         private static float EaseOutQuad(float t) => 1f - (1f - t) * (1f - t);
 
         /// <summary>[173차 F3] 완화 펄스 — 사인을 smoothstep으로 완화(극값 체류 길게 → 기계적 깜빡임 제거),
-        /// 진폭 0.88~1.0. 지표·임팩트 링·스윕 밴드 공용 배수(결정론 — Random 0건 계약, 동기 유지).</summary>
-        private static float Pulse(float age)
+        /// 진폭 0.88~1.0. 지표·임팩트 링·스윕 밴드 공용 배수(결정론 — Random 0건 계약, 동기 유지).
+        /// [P5] 각속도는 인스턴스 파라미터화 — 부채꼴 기본값(원본 값)·원형 전용 저속 트림(CirclePulseOmega) 분기.</summary>
+        private static float Pulse(float age, float omega)
         {
-            float s = 0.5f + 0.5f * Mathf.Sin(age * 8f);
+            float s = 0.5f + 0.5f * Mathf.Sin(age * omega);
             return 0.88f + 0.12f * (s * s * (3f - 2f * s));
         }
 
@@ -203,7 +225,7 @@ namespace ProjectName.Systems
             float a;
             if (_fading)
             {
-                a = Mathf.Max(0f, _baseAlpha * (1f - _age / FadeSeconds));
+                a = Mathf.Max(0f, _baseAlpha * (1f - _age / _fadeSeconds));
                 if (a <= 0.001f) { Destroy(gameObject); return; }
             }
             else if (_age >= _ringDuration)
@@ -215,7 +237,7 @@ namespace ProjectName.Systems
             else
             {
                 // [173차 F3] 결정론 펄스(Random 0건 계약) — 완화 사인(극값 체류 길게) 0.88~1.0 + 축적 글로우
-                a = _baseAlpha * Pulse(_age) * charge;
+                a = _baseAlpha * Pulse(_age, _pulseOmega) * charge;
             }
             var c = _mat.color; c.a = a; _mat.color = c;
             UpdateSweepBand(a);   // [173차 F1] 스윕 밴드 — 알파는 지표와 동기(페이드 타이밍 계약 동일)
@@ -285,8 +307,8 @@ namespace ProjectName.Systems
                 float r = Mathf.Lerp(_ringStartRadius, 0.15f, EaseOutQuad(progressT));
                 _ring.localScale = new Vector3(r, 1f, r);
                 a = _fading
-                    ? Mathf.Max(0f, _baseAlpha * (1f - _age / FadeSeconds))
-                    : _baseAlpha * Pulse(_age) * charge;   // 지표 펄스·축적 동기([173차 F3] 공용 Pulse)
+                    ? Mathf.Max(0f, _baseAlpha * (1f - _age / _fadeSeconds))
+                    : _baseAlpha * Pulse(_age, _pulseOmega) * charge;   // 지표 펄스·축적 동기([173차 F3] 공용 Pulse)
             }
 
             var rc = _ringMat.color; rc.a = a; _ringMat.color = rc;
@@ -326,12 +348,13 @@ namespace ProjectName.Systems
             _band = bandGo.transform;
         }
 
-        /// <summary>[173차 F1] 스윕 밴드 구동 — 정현파 각도 스윕(주기 ~3.7s, 결정론) + 지표 알파 동기
-        /// (페이드/만료 창 동일 적용 — FlashConclude·소멸 타이밍 계약 준수).</summary>
+        /// <summary>[173차 F1] 스윕 밴드 구동 — 정현파 각도 스윕(결정론) + 지표 알파 동기
+        /// (페이드/만료 창 동일 적용 — FlashConclude·소멸 타이밍 계약 준수).
+        /// [P5] 각속도는 인스턴스 오버라이드 — 부채꼴은 원본 상수값(기본 필드), 원형은 CircleSweepOmega(느린 흐름).</summary>
         private void UpdateSweepBand(float alphaSync)
         {
             if (_band == null || _bandMat == null) return;
-            float angle = SweepAmplitudeDeg * Mathf.Sin(_age * SweepOmega);
+            float angle = SweepAmplitudeDeg * Mathf.Sin(_age * _sweepOmega);   // [P5] 각속도 인스턴스 경유 — 원형 전용 저속 트림, 부채꼴 기본값 무영향
             _band.localRotation = Quaternion.Euler(0f, angle, 0f);
             var c = _bandMat.color; c.a = alphaSync; _bandMat.color = c;
         }

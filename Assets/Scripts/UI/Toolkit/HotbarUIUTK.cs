@@ -124,6 +124,24 @@ namespace ProjectName.UI.Toolkit
                 //   UI Toolkit 런타임은 inner shadow 미지원 → 미구현 기록(보더/코너 브래킷으로 외곽 표현 대체).
                 // [144차 P8-HB #1] 코너 브래킷 — 23:69 corner-brackets(라인 8개)를 슬롯 4모서리에 적용.
                 AddSlotCornerBrackets(slot);
+
+                // [아이콘 꽉 채움 수리] 224차 인벤 패턴 재용(InventoryWindowUTK.ApplyDarkSlotBase) —
+                //   아이콘 호스트를 기본 flexGrow+100% 유연 배치에 맡기지 않고, 슬롯 꽉 채움 명시 배치로 교체:
+                //   인셋 4px(USS .utk-slot 보더 2px 안쪽 여백 확보) + SlotSize−8. SetIcon의
+                //   backgroundImage/ScaleToFit은 호스트 크기를 그대로 따르므로(크기 재설정 없음) 이 명시
+                //   크기가 곧 아이콘 렌더 상한 — 후속 CSS/구조 변경에 대한 잠금 효과 목적으로 기본값과
+                //   등가여도 블록 유지(인벤 224차와 동일 취급).
+                const float iconInset = 4f;
+                var iconHost = slot.IconHost;
+                if (iconHost != null)
+                {
+                    iconHost.style.position = Position.Absolute;
+                    iconHost.style.left = iconInset;
+                    iconHost.style.top = iconInset;
+                    iconHost.style.width = SlotSize - iconInset * 2f;
+                    iconHost.style.height = SlotSize - iconInset * 2f;
+                    iconHost.style.flexGrow = 0f;
+                }
                 cell.Add(slot);
 
                 var keyLabel = new Label((i + 1).ToString());

@@ -24,8 +24,13 @@ namespace ProjectName.Tests.EditMode
             string ai = System.IO.File.ReadAllText("Assets/Scripts/Systems/AnimalAI.cs");
             Assert.That(ai, Does.Contain("BeginMeleeTelegraph"),
                 "[95차 F5] 적 공격 텔레그래프(예고→타격 2페이즈) 존재 — 패링 타이밍 근거.");
+            // [원복 복원] 사용자 정정(2026-12-01): 과거 지시는 적색링(시각) 삭제였지 공격 범위 호 삭제 의도가
+            //   아니었다 — 예고 시각(적색 호) 복원. 존재 핀으로 역전 — 문자열은 AnimalAI 실제 스폰 코드와 정합.
+            Assert.That(ai, Does.Contain("TelegraphArcIndicator.Spawn(transform.position, _attackRange, TelegraphWindupSeconds, arcDir)"),
+                "[원복 복원] 패링 타이밍 근거 = 예고 2페이즈 판정 + 복원된 적색 호 표시(사용자 정정 2026-12-01).");
+            // 구 링 클래스(AttackTelegraphIndicator) 스폰은 169-P6 호 대체 계약으로 계속 부재 — TelegraphArcIndicator와 별개.
             Assert.That(ai, Does.Not.Contain("AttackTelegraphIndicator.Spawn"),
-                "[190차+195차 P1] 텔레그래프 지면 인디케이터(적색 링) 시각은 제거 — 패링 타이밍 근거는 예고 2페이즈 판정(BeginMeleeTelegraph)으로 존속.");
+                "[169-P6] 구 링 클래스(AttackTelegraphIndicator) 스폰 부재 — 공격 텔레그래프는 TelegraphArcIndicator 호 단일 소스.");
 
             string health = System.IO.File.ReadAllText("Assets/Scripts/Core/PlayerHealth.cs");
             Assert.That(health, Does.Contain("TryParryReflection"),

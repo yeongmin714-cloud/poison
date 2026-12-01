@@ -105,6 +105,19 @@ namespace ProjectName.Systems
         /// <summary>[무번호 86-P3] 승마 중 여부 — AttackSystem/PlayerCombat 좌클릭 억제 게이트가 소비.</summary>
         public static bool IsMounted { get; private set; }
 
+        /// <summary>[탑승 카메라 추종] 탑승 말 루트 Transform 접근자 — 싱글턴 인스턴스의 현재 탑승 개체에서
+        /// 산출하는 계산 프로퍼티. 미탑승·인스턴스 부재·루트 파괴 시 null. 하차는 탑승 개체 기록 해제만으로
+        /// 반영되므로 별도 동기 코드가 없다(상태 이중화 금지 — IsMounted·탑승 개체 단일 진실원 재용).</summary>
+        internal static Transform MountedHorseRoot
+        {
+            get
+            {
+                var inst = _instance;
+                var m = inst != null ? inst._mounted : null;
+                return (m != null && m.root != null) ? m.root.transform : null;
+            }
+        }
+
         readonly List<HorseEntity> _horses = new List<HorseEntity>();
         Transform _playerT;
         PlayerMovement _playerMover;

@@ -4,12 +4,13 @@ namespace ProjectName.Tests.EditMode
 {
     /// <summary>
     /// [193차] FX 정리 계약 — 소스 문자열 어서션(CombatFxTelegraphPhaseBTests 관례).
-    /// 배경: 사용자 지시 ① "여전히 몬스터 적색링 남아있고" ② "피격시 돌아가는 파란색 파티클도 제거해줘".
-    /// 실측: 190차는 AnimalAI·AfterlifeEnemy만 제거 — GuardPlaceholder(병사형) :1459 잔존 스폰이 적색링의
-    ///   마지막 몬스터 측 원. 파란 파티클 = MagicHit 에셋의 "1-Shockwave 2" 서브 이미터(청백 — 190차 판독).
+    /// 배경: 사용자 정정(2026-12-01) — 과거 지시(190~193차)는 적색링(시각) 삭제였지 공격 범위 호 삭제 의도가
+    ///   아니었다. 스폰 철거를 취소하고 TelegraphArcIndicator.Spawn 원본 계약(적색 팔레티)으로 복원.
+    /// 실측: 190차는 AnimalAI·AfterlifeEnemy, 193차는 GuardPlaceholder 스폰을 철거했었다 — 본 정정으로 3곳 복원.
+    ///   파란 파티클 = MagicHit 에셋의 "1-Shockwave 2" 서브 이미터(청백 — 190차 판독) — 본 계약과 무관 유지.
     /// 계약:
-    ///  ① 몬스터 3종(AnimalAI·AfterlifeEnemy·GuardPlaceholder) TelegraphArcIndicator.Spawn 잔여 0건
-    ///     — 호 판정(IsInFrontArc)은 유지(190차 무손상 계약 승계).
+    ///  ① 몬스터 3종(AnimalAI·AfterlifeEnemy·GuardPlaceholder) TelegraphArcIndicator.Spawn 스폰 존재(적색 호 원복)
+    ///     — 호 판정(IsInFrontArc)도 유지(169-P6 무손상 계약 승계).
     ///  ② MagicHit Shockwave 서브 이미터 인스턴스 전용 억제 — NormalizeMagicHitMaterials 단일 지점
     ///     (PlayImpact/PlayCross 양 경로 공통 통과 — 실측 호출부 2건), 에셋 무변경(56-P1 계약 동일).
     ///  ③ 느낌표 경보(AttackTelegraphIndicator.SpawnAlert) 무수정 — TelegraphArcIndicator 헤더 계약.
@@ -25,25 +26,25 @@ namespace ProjectName.Tests.EditMode
             "Assets/Scripts/Systems/GuardPlaceholder.cs",
         };
 
-        // ── ① 몬스터 적색링 스폰 잔여 0건 ──
+        // ── ① 몬스터 적색링(공격 텔레그래프 호) 스폰 존재 — 원복 복원 핀 ──
         [Test]
-        public void Monster_Telegraph_Spawns_All_Removed()
+        public void Monster_Telegraph_Spawns_All_Restored()
         {
             foreach (string path in MonsterAiFiles)
             {
-                Assert.That(S(path), Does.Not.Contain("TelegraphArcIndicator.Spawn("),
-                    "[193] 몬스터 적색링(텔레그래프 호) 스폰 잔존 금지: " + path);
+                Assert.That(S(path), Does.Contain("TelegraphArcIndicator.Spawn("),
+                    "[원복 복원] 사용자 정정 2026-12-01 — 적색 호(공격 텔레그래프) 스폰 존재(적색 팔레티 원본): " + path);
             }
         }
 
-        // ── ①-b 호 판정 유지 — 시각 제거만(명중 로직 무손상) ──
+        // ── ①-b 호 판정 유지 — 복원 후에도 판정=표시 정합 계약 무손상 ──
         [Test]
         public void Monster_Arc_Judgment_Preserved()
         {
             foreach (string path in MonsterAiFiles)
             {
                 Assert.That(S(path), Does.Contain("IsInFrontArc"),
-                    "[193] 부채꼴 호 판정 유지 — 시각만 제거(190차 무손상 계약 승계): " + path);
+                    "[원복 복원] 부채꼴 호 판정 유지 — 스폰 복원과 무관하게 판정 계약 존속(169-P6 무손상 계약 승계): " + path);
             }
         }
 

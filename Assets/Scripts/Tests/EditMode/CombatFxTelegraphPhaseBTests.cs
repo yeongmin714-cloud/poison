@@ -95,17 +95,14 @@ namespace ProjectName.Tests.EditMode
         [Test]
         public void T6_SpawnSignatureUnchanged()
         {
-            // [190차] 몬스터 적색링(공격 텔레그래프 호) 제거 — 스폰 경로 삭제 계약으로 리핀.
-            //   발동 플래시/인디케이터 정리는 null 가드라 무영향, SpawnAlert(!링)·폭탄 착지 텔레그래프는 별도 유지.
+            // [원복 복원] 사용자 정정(2026-12-01): 과거 지시(190차)는 적색링(시각) 삭제였지 공격 범위 호 삭제
+            //   의도가 아니었다 — 스폰 철거를 취소하고 원본 계약으로 복원. 부재 핀 → 존재 핀 역전.
+            //   발동 플래시/인디케이터 정리는 null 가드 그대로, SpawnAlert(!링)·폭탄 착지 텔레그래프는 별도 유지.
             string aiSrc = Source("Assets/Scripts/Systems/AnimalAI.cs");
-            StringAssert.Contains("_telegraphIndicator = null;   // [190차] 적색링 제거", aiSrc);
-            Assert.That(aiSrc, Does.Not.Contain("TelegraphArcIndicator.Spawn(transform.position, _attackRange, TelegraphWindupSeconds, arcDir)"),
-                "[190차] 몬스터 적색링 스폰 경로 삭제 확인(AnimalAI).");
+            StringAssert.Contains("_telegraphIndicator = TelegraphArcIndicator.Spawn(transform.position, _attackRange, TelegraphWindupSeconds, arcDir)", aiSrc);
 
             string afterlifeSrc = Source("Assets/Scripts/Systems/AfterlifeEnemy.cs");
-            StringAssert.Contains("_telegraphIndicator = null;   // [190차] 적색링 제거", afterlifeSrc);
-            Assert.That(afterlifeSrc, Does.Not.Contain("TelegraphArcIndicator.Spawn(transform.position, _attackRange, TelegraphWindupSeconds, arcDir)"),
-                "[190차] 몬스터 적색링 스폰 경로 삭제 확인(AfterlifeEnemy).");
+            StringAssert.Contains("_telegraphIndicator = TelegraphArcIndicator.Spawn(transform.position, _attackRange, TelegraphWindupSeconds, arcDir)", afterlifeSrc);
         }
 
         // ── T7. 데칼 방식 비교 실측 — 프로브 CaptureDecalProjector ──

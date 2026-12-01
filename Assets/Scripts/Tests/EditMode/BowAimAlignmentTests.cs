@@ -370,9 +370,10 @@ namespace ProjectName.Tests
                 Assert.That(trail.startColor.r, Is.EqualTo(1f).Within(0.001f));
                 Assert.That(trail.startColor.g, Is.EqualTo(1f).Within(0.001f));
                 Assert.That(trail.startColor.b, Is.EqualTo(1f).Within(0.001f));
-                Assert.That(trail.endColor.r, Is.EqualTo(1f).Within(0.001f));
-                Assert.That(trail.endColor.g, Is.EqualTo(1f).Within(0.001f));
-                Assert.That(trail.endColor.b, Is.EqualTo(1f).Within(0.001f));
+                Assert.That(trail.endColor.r, Is.EqualTo(ArrowProjectile.TrailTailColor.r).Within(0.001f),
+                    "The neon ramp stays tier-agnostic: pure white head settling into the fixed pale-blue tail.");
+                Assert.That(trail.endColor.g, Is.EqualTo(ArrowProjectile.TrailTailColor.g).Within(0.001f));
+                Assert.That(trail.endColor.b, Is.EqualTo(ArrowProjectile.TrailTailColor.b).Within(0.001f));
             }
             finally
             {
@@ -384,7 +385,7 @@ namespace ProjectName.Tests
         }
 
         [Test]
-        public void SpawnCreatesOnlyWhiteNeonTrailAndPhysicsBody()
+        public void SpawnCreatesOnlyNeonRampTrailAndPhysicsBody()
         {
             Vector3 direction = new Vector3(0.25f, 0.1f, 1f).normalized;
             ArrowProjectile projectile = null;
@@ -413,9 +414,10 @@ namespace ProjectName.Tests
                 Assert.That(trail.startColor.r, Is.EqualTo(1f).Within(0.001f));
                 Assert.That(trail.startColor.g, Is.EqualTo(1f).Within(0.001f));
                 Assert.That(trail.startColor.b, Is.EqualTo(1f).Within(0.001f));
-                Assert.That(trail.endColor.r, Is.EqualTo(1f).Within(0.001f));
-                Assert.That(trail.endColor.g, Is.EqualTo(1f).Within(0.001f));
-                Assert.That(trail.endColor.b, Is.EqualTo(1f).Within(0.001f));
+                Assert.That(trail.endColor.r, Is.EqualTo(ArrowProjectile.TrailTailColor.r).Within(0.001f),
+                    "The neon ramp stays tier-agnostic: pure white head settling into the fixed pale-blue tail.");
+                Assert.That(trail.endColor.g, Is.EqualTo(ArrowProjectile.TrailTailColor.g).Within(0.001f));
+                Assert.That(trail.endColor.b, Is.EqualTo(ArrowProjectile.TrailTailColor.b).Within(0.001f));
             }
             finally
             {

@@ -92,6 +92,12 @@ namespace ProjectName.Core
 
             var herbItem1 = CreateHerbItem(herbInfo1);
             var herbItem2 = CreateHerbItem(herbInfo2);
+            // [P6] 소비 id 교체 — 조합 80종/마약 레시피 체인(UI)이 재료를 인벤 약초 id로 배치·검증하므로,
+            // 소비(PerformCraft의 HasItem/RemoveItem)도 인벤 약초 id에서 끝나야 재료 부족 오판이 없다.
+            // 번역 성공 시 id·displayName을 인벤 아이템 값으로 교체("재료 부족" 메시지 정합),
+            // 번역 불가 시 DB id 유지(회귀 없음). recipe.description은 DB 약초명(herbInfo) 그대로 유지.
+            herbItem1 = TranslateHerbItemToInventoryId(herbItem1);
+            herbItem2 = TranslateHerbItemToInventoryId(herbItem2);
             var resultItem = CreatePotionItem(result);
 
             var recipe = ScriptableObject.CreateInstance<Recipe>();
@@ -287,6 +293,21 @@ namespace ProjectName.Core
                 Debug.Log($"[CraftingHelper] {message}");
                 return false;
             }
+        }
+
+        /// <summary>[P6] DB 약초 재료 아이템 → 인벤 약초 id 재료 아이템.
+        /// 번역 성공 시 id·displayName을 인벤 아이템 값으로 교체(표시/"재료 부족" 메시지 정합).
+        /// 번역 불가(DB 미등록 등)면 원본(DB id)을 그대로 반환한다 — 회귀 없음.</summary>
+        private static PlayerInventory.ItemData TranslateHerbItemToInventoryId(PlayerInventory.ItemData herbItem)
+        {
+            if (herbItem == null) return null;
+            string inventoryId = HerbIdTranslation.TranslateDbHerbIdToInventoryHerbId(herbItem.id);
+            if (string.IsNullOrEmpty(inventoryId)) return herbItem;   // 번역 불가 — DB id 유지
+            var inventoryItem = PlayerInventory.GetItemById(inventoryId);
+            if (inventoryItem == null) return herbItem;               // 방어 — 인벤 미등록 id
+            herbItem.id = inventoryId;
+            herbItem.displayName = inventoryItem.displayName;
+            return herbItem;
         }
 
         private static PlayerInventory.ItemData CreateHerbItem(HerbInfo herb)

@@ -40,6 +40,37 @@ namespace ProjectName.Systems
             Vector2 input = new Vector2(Input.GetAxis("Horizontal"), Input.GetAxis("Vertical"));
             bool moving = input.sqrMagnitude > 0.001f;
             float speed = 0f;
+            bool cursorSteerResolved = false;
+
+            // [MountCursorAim-확장] 커서 조향 무조건 경로 — 이동 유무 무관 커서 방향 Slerp.
+            //   온발 커서 조준(PlayerMovement 조준 블록)과 동일 체감의 탑다운 스트레이프를 탑승 중
+            //   항상 적용으로 확장: 이동 중엔 이동 자체는 카메라 기준 방향으로 계속 진행되고 몸만
+            //   커서를 향해 돈다(탑다운 스트레이프 체감). 회전 대상은 말 루트뿐이라 탑승 플레이어는
+            //   부착 자세(Mount localRotation identity 계약) 그대로 따라온다 — 로컬 회전 무손상.
+            //   커서 경로 확정 실패(카메라 부재/마우스 부재/레이 미교차) 시에만 이동방향 Slerp 폴백으로
+            //   회전 위임 — 커서 1순위, 이동방향 폴백 계약.
+            if (PlayerMovement.FollowCamera != null)   // 렌더 팔로우 카메라 부재 → 커서 경로 미확정(폴백)
+            {
+                var cursorMouse = UnityEngine.InputSystem.Mouse.current;
+                if (cursorMouse != null)   // 입력 장치 부재 → 커서 경로 미확정(폴백)
+                {
+                    var cursorRay = PlayerMovement.FollowCamera.ScreenPointToRay(cursorMouse.position.ReadValue());
+                    var cursorPlane = new Plane(Vector3.up, new Vector3(0f, horseRoot.position.y, 0f));   // 말 현재 y 수평 평면
+                    if (cursorPlane.Raycast(cursorRay, out float cursorEnter))
+                    {
+                        cursorSteerResolved = true;   // 커서 경로 확정 — 데드존 내 무회전도 폴백 아님
+                        Vector3 cursorPoint = cursorRay.GetPoint(cursorEnter);
+                        Vector3 cursorDir = cursorPoint - horseRoot.position;
+                        cursorDir.y = 0f;
+                        if (cursorDir.sqrMagnitude > 0.25f)   // 근거리 데드존 — 온발 조준과 동일 임계
+                        {
+                            var cursorRot = Quaternion.LookRotation(cursorDir.normalized, Vector3.up);
+                            horseRoot.rotation = Quaternion.Slerp(horseRoot.rotation, cursorRot,
+                                PlayerMovement.CursorTurnSpeedShared * Time.deltaTime);   // 온발 커서 계수 공유 별칭 재용
+                        }
+                    }
+                }
+            }
 
             if (moving)
             {
@@ -60,7 +91,8 @@ namespace ProjectName.Systems
                     bool gallop = Input.GetKey(KeyCode.LeftShift);
                     speed = gallop ? gallopSpeed : walkSpeed;
                     horseRoot.position += dir * (speed * Time.deltaTime);
-                    horseRoot.rotation = Quaternion.Slerp(horseRoot.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 8f);
+                    if (!cursorSteerResolved)   // 폴백 — 커서 경로 미확정 시에만 이동방향 Slerp(커서 조향 1순위 유지)
+                        horseRoot.rotation = Quaternion.Slerp(horseRoot.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 8f);
                 }
             }
 
