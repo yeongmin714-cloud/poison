@@ -117,6 +117,8 @@ namespace ProjectName.UI.Toolkit
         //   여기로 들어오지 않는다. 단계 1~9 재료는 전부 DB 약초라 Core 번역기(HerbIdTranslation)로 번역된다.
         //   단, 인벤 약초 6종이 DB 약초 40종을 대표하므로 상호 다른 DB 재료쌍이 같은 인벤 멀티셋으로
         //   수렴할 수 있고, 그 경우 매칭은 목록 순서상 첫 레시피가 선점한다(약초 세분화는 별도 데이터 과제).
+        //   [DB 약초 exact-id passthrough] 인벤 슬롯에 DB id 원문이 실존한 재료는 번역 없이 원문 노출되므로,
+        //   채집한 DB 약초 쌍은 번역 수렴 없이 원래 레시피에 그대로 매칭된다(대표화 수렴은 미보유 재료에만 잔존).
         private static string[] ResolveDrugIngredientIds(ProjectName.Core.Data.DrugInfo drug)
         {
             if (string.IsNullOrWhiteSpace(drug.Ingredients)) return null;
@@ -128,6 +130,16 @@ namespace ProjectName.UI.Toolkit
                 string name = names[i].Trim();
                 var herb = ProjectName.Core.Data.HerbDatabase.GetHerbInfoByDisplayName(name);
                 if (string.IsNullOrEmpty(herb.id)) return null;   // DB 재료명 미등록 — 레시피 미노출
+
+                // [DB 약초 exact-id passthrough] 인벤 슬롯에 DB id 원문 아이템이 실존하면 번역하지 않고
+                // 원문을 재료로 노출한다 — HerbPickup이 DB id 원문으로 지급한 채집 약초가 마약 제작에
+                // 그대로 쓰인다(이후 검증·소비는 TryCraftDrug의 GetItemCount/RemoveItem — 원문 id에서 끝난다).
+                // 무인벤 환경(EditMode, Instance 미생성)은 판정 false → 기존 번역 경로 유지(기존 핀 회귀 없음).
+                if (ProjectName.Core.Data.HerbIdTranslation.InventoryContainsDbHerbId(herb.id))
+                {
+                    ids[i] = herb.id;
+                    continue;
+                }
 
                 // [P6] DB 약초 → 인벤 약초 번역(Core 번역기 위임). 이후 체인 전반이 인벤 아이템 id 기준이므로
                 // (스토리지 배치/매칭은 베이스 공용 흐름, 검증·소비는 TryCraftDrug) 여기서 번역한다.
@@ -153,14 +165,22 @@ namespace ProjectName.UI.Toolkit
                     // (베이스 배치/매칭/검증 + 소비는 CraftAlchemy의 인벤 id 교체)이 인벤 아이템에서 끝난다.
                     // 번역 실패(DB 미등록 등) 시 레시피 미노출 — 마약 선례(ResolveDrugIngredientIds)와 동일.
                     // ResultId는 DB 조합 키 원문 유지 — TryCraft가 DB 재료쌍으로 CraftAlchemy를 위임한다.
-                    string inv1 = ProjectName.Core.Data.HerbIdTranslation.TranslateDbHerbIdToInventoryHerbId(pair[0]);
-                    string inv2 = ProjectName.Core.Data.HerbIdTranslation.TranslateDbHerbIdToInventoryHerbId(pair[1]);
-                    if (string.IsNullOrEmpty(inv1) || string.IsNullOrEmpty(inv2)) continue;
+                    // [DB 약초 exact-id passthrough] 재료별로 인벤 슬롯에 DB id 원문 아이템이 실존하면
+                    // 번역하지 않고 원문을 노출한다 — HerbPickup이 DB id 원문으로 지급한 채집 약초가
+                    // 조합 제작에 그대로 쓰인다(CraftAlchemy 소비도 passthrough로 원문 검증·소모).
+                    // 무인벤 환경(EditMode, Instance 미생성)은 판정 false → 기존 번역 경로 유지(기존 핀 회귀 없음).
+                    string mat1 = ProjectName.Core.Data.HerbIdTranslation.InventoryContainsDbHerbId(pair[0])
+                        ? pair[0]
+                        : ProjectName.Core.Data.HerbIdTranslation.TranslateDbHerbIdToInventoryHerbId(pair[0]);
+                    string mat2 = ProjectName.Core.Data.HerbIdTranslation.InventoryContainsDbHerbId(pair[1])
+                        ? pair[1]
+                        : ProjectName.Core.Data.HerbIdTranslation.TranslateDbHerbIdToInventoryHerbId(pair[1]);
+                    if (string.IsNullOrEmpty(mat1) || string.IsNullOrEmpty(mat2)) continue;
                     list.Add(new BenchRecipe
                     {
                         ResultId = kv.Key,
                         ResultName = kv.Value.resultName ?? "???",
-                        MatIds = new[] { inv1, inv2 },
+                        MatIds = new[] { mat1, mat2 },
                         Note = kv.Value.effect,
                         rarity = ItemRarity.Common,
                     });

@@ -468,6 +468,23 @@ namespace ProjectName.UI
             return recipe;
         }
 
+        // [수리] DB 약초 재료 아이템 → 인벤 약초 id 재료 아이템 — CraftingHelper.TranslateHerbItemToInventoryId와
+        // 동일 계약(HerbIdTranslation 단일 진실 공급원 위임)을 IMGUI 폴백 제작 경로에도 적용한다.
+        // 무인벤 환경(EditMode, Instance 미생성)은 판정 false → 기존 번역 경로 유지(회귀 없음).
+        private static PlayerInventory.ItemData ResolveHerbItemToInventoryId(PlayerInventory.ItemData herbItem)
+        {
+            if (herbItem == null) return null;
+            if (HerbIdTranslation.InventoryContainsDbHerbId(herbItem.id))
+                return herbItem;                                          // passthrough — 인벤 실존 DB id 원문 유지
+            string inventoryId = HerbIdTranslation.TranslateDbHerbIdToInventoryHerbId(herbItem.id);
+            if (string.IsNullOrEmpty(inventoryId)) return herbItem;   // 번역 불가 — DB id 유지
+            var inventoryItem = PlayerInventory.GetItemById(inventoryId);
+            if (inventoryItem == null) return herbItem;               // 방어 — 인벤 미등록 id
+            herbItem.id = inventoryId;
+            herbItem.displayName = inventoryItem.displayName;
+            return herbItem;
+        }
+
         private bool PerformAlchemyCraft(Recipe recipe)
         {
             // Check if player meets level requirements
@@ -485,12 +502,20 @@ namespace ProjectName.UI
                 return false;
             }
 
-            bool hasItem1 = inventory.HasItem(recipe.requiredItem1.id);
-            bool hasItem2 = recipe.requiredItem2 == null || inventory.HasItem(recipe.requiredItem2.id);
+            // [수리] 재료 검증/소비 id는 인벤 약초 기준 — CraftingHelper.TranslateHerbItemToInventoryId와
+            // 동일 계약(HerbIdTranslation 위임)을 IMGUI 폴백 제작 경로에도 적용. passthrough(인벤에
+            // DB id 원문 실존) 시 원문 유지, 번역 불가(DB 미등록) 시에도 원문 유지 — 무근거 임의 대응 금지.
+            // 번역 성공 시 id·displayName이 인벤 아이템 값으로 교체되어 "재료 부족" 메시지도 실제 보유
+            // 아이템명을 가리킨다.
+            var requiredItem1 = ResolveHerbItemToInventoryId(recipe.requiredItem1);
+            var requiredItem2 = recipe.requiredItem2 == null ? null : ResolveHerbItemToInventoryId(recipe.requiredItem2);
+
+            bool hasItem1 = inventory.HasItem(requiredItem1.id);
+            bool hasItem2 = requiredItem2 == null || inventory.HasItem(requiredItem2.id);
 
             if (!hasItem1 || !hasItem2)
             {
-                Debug.Log($"[AlchemyUI] 재료가 부족합니다. 필요: {recipe.requiredItem1.displayName} x1, {(recipe.requiredItem2 != null ? recipe.requiredItem2.displayName : "없음")} x1");
+                Debug.Log($"[AlchemyUI] 재료가 부족합니다. 필요: {requiredItem1.displayName} x1, {(requiredItem2 != null ? requiredItem2.displayName : "없음")} x1");
                 return false;
             }
 
@@ -504,9 +529,9 @@ namespace ProjectName.UI
             if (success)
             {
                 // Consume materials
-                inventory.RemoveItem(recipe.requiredItem1.id, 1);
-                if (recipe.requiredItem2 != null)
-                    inventory.RemoveItem(recipe.requiredItem2.id, 1);
+                inventory.RemoveItem(requiredItem1.id, 1);
+                if (requiredItem2 != null)
+                    inventory.RemoveItem(requiredItem2.id, 1);
 
                 // Give result item
                 inventory.AddItem(recipe.resultItem, 1);
@@ -531,14 +556,14 @@ namespace ProjectName.UI
 
                 if (totalLoss)
                 {
-                    inventory.RemoveItem(recipe.requiredItem1.id, 1);
-                    if (recipe.requiredItem2 != null)
-                        inventory.RemoveItem(recipe.requiredItem2.id, 1);
+                    inventory.RemoveItem(requiredItem1.id, 1);
+                    if (requiredItem2 != null)
+                        inventory.RemoveItem(requiredItem2.id, 1);
                     Debug.Log("[AlchemyUI] 💥 제조 완전 실패! 모든 재료 소실");
                 }
                 else
                 {
-                    inventory.RemoveItem(recipe.requiredItem1.id, 1);
+                    inventory.RemoveItem(requiredItem1.id, 1);
                     Debug.Log("[AlchemyUI] ⚠ 제조 부분 실패! 주재료만 소실");
                 }
             }

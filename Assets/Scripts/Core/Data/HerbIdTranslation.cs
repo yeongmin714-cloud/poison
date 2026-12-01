@@ -43,5 +43,20 @@ namespace ProjectName.Core.Data
             }
             return null;
         }
+
+        /// <summary>[DB 약초 exact-id passthrough] 인벤 슬롯에 DB 약초 id 원문 아이템이 실존하는지 판정한다.
+        /// HerbPickup이 DB id 원문으로 지급한 채집 약초를 조합·마약 제작 체인에서 번역 없이 원문으로
+        /// 쓰기 위한 분기 판정 — 실존 시 호출부(AlchemyBenchUTK 조합/마약 경로, CraftingHelper 소비 id 교체)는
+        /// 번역을 생략하고 원문 id를 유지한다. 슬롯 실존 판정은 인벤 슬롯 순회(GetItemCount) 기준이며,
+        /// 정적 정의 조회(GetItemById)와 무관하다 — DB 약초는 정적 정의 없이 애드혹 ItemData로 지급되므로
+        /// 정의 조회로는 판정할 수 없다. EditMode 무인벤 환경(PlayerInventory.Instance 미생성 또는
+        /// 슬롯 미초기화)에서는 false 반환 — 호출부가 기존 번역 경로를 그대로 유지한다(기존 매핑 핀 회귀 없음).</summary>
+        public static bool InventoryContainsDbHerbId(string dbHerbId)
+        {
+            if (string.IsNullOrEmpty(dbHerbId)) return false;
+            var inventory = ProjectName.Core.PlayerInventory.Instance;
+            if (inventory == null || inventory.GetAllSlots() == null) return false;   // 무인벤 — 기존 번역 경로 유지
+            return inventory.HasItem(dbHerbId);
+        }
     }
 }

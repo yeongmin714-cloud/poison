@@ -297,10 +297,17 @@ namespace ProjectName.Core
 
         /// <summary>[P6] DB 약초 재료 아이템 → 인벤 약초 id 재료 아이템.
         /// 번역 성공 시 id·displayName을 인벤 아이템 값으로 교체(표시/"재료 부족" 메시지 정합).
-        /// 번역 불가(DB 미등록 등)면 원본(DB id)을 그대로 반환한다 — 회귀 없음.</summary>
+        /// 번역 불가(DB 미등록 등)면 원본(DB id)을 그대로 반환한다 — 회귀 없음.
+        /// [DB 약초 exact-id passthrough] 인벤 슬롯에 DB id 원문 아이템이 실존하면 번역을 생략하고
+        /// 원본을 그대로 반환한다 — HerbPickup이 DB id 원문으로 지급한 채집 약초가 소비 체인
+        /// (PerformCraft의 HasItem/RemoveItem)에서 원문으로 검증·소모된다. 표시명도 DB displayName
+        /// 원문 유지(채집 지급과 정합). 무인벤 환경(EditMode, Instance 미생성)은 판정 false →
+        /// 기존 번역 경로 유지.</summary>
         private static PlayerInventory.ItemData TranslateHerbItemToInventoryId(PlayerInventory.ItemData herbItem)
         {
             if (herbItem == null) return null;
+            if (HerbIdTranslation.InventoryContainsDbHerbId(herbItem.id))
+                return herbItem;                                          // passthrough — 인벤 실존 DB id 원문 유지
             string inventoryId = HerbIdTranslation.TranslateDbHerbIdToInventoryHerbId(herbItem.id);
             if (string.IsNullOrEmpty(inventoryId)) return herbItem;   // 번역 불가 — DB id 유지
             var inventoryItem = PlayerInventory.GetItemById(inventoryId);
