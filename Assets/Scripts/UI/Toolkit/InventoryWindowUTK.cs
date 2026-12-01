@@ -337,8 +337,8 @@ namespace ProjectName.UI.Toolkit
 
         /// <summary>[68차 → 144차] 가방 셀 Figma 15:4 정합 — bg #21262D 60%([144차 A43] hue 교정) · radius 9.6 ·
         ///   테두리 #30363D@0.502 1.2([144차 A44] 신설 — 현재 JSON 진실, 68차 "테두리 없음" 구기록 폐기),
-        ///   아이콘 38.4 중앙(21.6,21.6), Count 우하단 13.2/500 #8B949E. 호버만 액센트 1.2(Figma 미정의 시각 피드백).</summary>
-        private static void ApplyDarkSlotBase(UTKSlot slot)
+        ///   아이콘은 셀 꽉 채움(4px 인셋), Count 우하단 13.2/500 #8B949E. 호버만 액센트 1.2(Figma 미정의 시각 피드백).</summary>
+        private static void ApplyDarkSlotBase(UTKSlot slot, float cellSize)
         {
             if (slot == null) return;
             slot.style.backgroundImage = new StyleBackground(StyleKeyword.None);   // 우드 베이크 이미지 제거
@@ -348,15 +348,16 @@ namespace ProjectName.UI.Toolkit
             slot.style.borderTopRightRadius = 9.6f;
             slot.style.borderBottomLeftRadius = 9.6f;
             slot.style.borderBottomRightRadius = 9.6f;
-            // [68차] 아이콘 38.4×38.4 카드 중앙 — USS 100% 팽창 대체(피그마 GridRow 셀 실측)
+            // [아이콘 꽉 채움 수리] 기존 소형 고정 배치를 셀 꽉 채움으로 교체 — 4px 인셋으로 슬롯 테두리(1.2)와 상단 스트립 아래 여백 확보
             var iconHost = slot.IconHost;
             if (iconHost != null)
             {
+                const float iconInset = 4f;
                 iconHost.style.position = Position.Absolute;
-                iconHost.style.left = 21.6f;
-                iconHost.style.top = 21.6f;
-                iconHost.style.width = 38.4f;
-                iconHost.style.height = 38.4f;
+                iconHost.style.left = iconInset;
+                iconHost.style.top = iconInset;
+                iconHost.style.width = cellSize - iconInset * 2f;
+                iconHost.style.height = cellSize - iconInset * 2f;
                 iconHost.style.flexGrow = 0f;
             }
             // [68차] Count 우하단 (right 7.6, bottom 4.6) — [185차 후속] 13.2→15.6 가독성 조정(하우징 17→20)
@@ -1286,7 +1287,7 @@ namespace ProjectName.UI.Toolkit
             cell.style.marginBottom = cellGap;
             cell.style.marginLeft = 0f;
             cell.style.marginRight = cellGap;
-            ApplyDarkSlotBase(cell);   // [144차 A43/A44] Figma 15:4 셀 — bg #21262D 60% · radius 9.6 · 테두리 크롬 1.2 · 아이콘 38.4 · Count 우하단
+            ApplyDarkSlotBase(cell, cellSize);   // [144차 A43/A44] Figma 15:4 셀 — bg #21262D 60% · radius 9.6 · 테두리 크롬 1.2 · 아이콘 셀 꽉 채움 · Count 우하단
 
             // [68차] 상단 TierStrip — 등급색(빈 셀=common 회색), Figma GridRow 셀 실측(81.6×3.6 최상단)
             var cellStrip = new VisualElement { name = "InvStrip" };

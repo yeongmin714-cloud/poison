@@ -88,11 +88,14 @@ namespace ProjectName.Systems
         //   렌더) 오탐 여지가 있어 거리 기반 1차 선별로 한다.
         public const float AimCameraPlausibleDistance = 60f;
 
-        /// <summary>[207차 P1] 조준 카메라 유효성 가드 — 조준 솔버에 넘기기 전 후보 카메라의 성립 조건을
+        /// <summary>[207차 P1 → 214차 P2 갱신] 조준 카메라 유효성 가드 — 조준 솔버에 넘기기 전 후보 카메라의 성립 조건을
         /// 검증하는 순수 판정부. ①파괴(fake-null 포함)/부재 ②컴포넌트 비활성화(enabled=false)
         /// ③계층 비활성화(activeInHierarchy=false) ④플레이어와 거리 > AimCameraPlausibleDistance(60m)
+        /// ⑤[214차 P2] 월드 원점 매몰(위치 sqrMagnitude < 0.25f — 원점 반경 0.5m)
         /// 중 하나라도 해당하면 불합격(false). 원점 매몰/세션 잔존 카메라가 조준 단일 진실원을 탈취해
-        /// 화살이 항상 플레이어→원점 방향으로 발사되던 P0 결함의 재발 차단용. PlayerCombat.
+        /// 화살이 항상 플레이어→원점 방향으로 발사되던 P0 결함의 재발 차단용. ⑤는 계층상 살아있어도
+        /// 조준 진실원 부적격인 원점 매몰 카메라의 방어선 — 플레이어가 원점 근처(11-28 실측 ~8m)면 60m
+        /// 거리 규칙만으로는 통과되던 무력화 사례의 보강(60m 규칙과 병존). PlayerCombat.
         /// ResolveBowAimCamera가 FollowCamera→Camera.main 순으로 소비하고, 둘 다 불합격이면 기존 동작
         /// (null 반환 → 발사 취소 경로)으로 폴백한다. 순수 함수 — EditMode 계약테스트에서 플레이모드
         /// 없이 직접 호출로 검증 가능.</summary>
@@ -101,6 +104,9 @@ namespace ProjectName.Systems
             if (c == null || player == null) return false;      // 파괴/부재 — Unity null 연산자로 fake-null 일괄 처리
             if (!c.isActiveAndEnabled) return false;            // 컴포넌트 비활성화
             if (!c.gameObject.activeInHierarchy) return false;  // 계층 비활성화
+            // [214차 P2] 원점 매몰 카메라 기각 — 활성·근거리라도 조준 원점(0,0,0)을 가진 카메라는 부적격.
+            // (11-28 로그: camPos=(0,0,0)·camId=-2552가 조준을 원점 고정 — 거리 규칙 병존 방어선.)
+            if (c.transform.position.sqrMagnitude < 0.25f) return false;
             return Vector3.Distance(c.transform.position, player.position) <= AimCameraPlausibleDistance;
         }
 
@@ -812,6 +818,16 @@ namespace ProjectName.Systems
 
         private void HandleMovement()
         {
+            // [215차 P-M1] 탑승 중 WASD 이동 게이트 — Mount()의 PlayerMovement 전체 disable 제거([215차 P-M1])의
+            //   대체 봉합. 말 이동은 MountLocomotion.Tick(HorseMountSystem Update mounted 분기)이 담당하고,
+            //   카메라 팔로우(LateUpdate ApplyFollowCamera)는 무영향 — 이동 블록 선두 조건문만 봉합(Update 전체 return 금지,
+            //   상호작용/스태미나 등 잔여 갱신 유지). 기존 3게이트(E침대·구르기·점프) 무손상.
+            if (HorseMountSystem.IsMounted)
+            {
+                _moveDirection = Vector3.zero;   // 탑승 잔존 평면 관성 제거 — 부착 캡슐 슬라이드 방지
+                return;
+            }
+
             // [125차 후속27 R-B] 관전 세션 이동 차단 — 결투 중 플레이어는 관전자(아레나 밖 이탈 실측
             //   (-4.02,1.27,-24.09) 방지). 물리/중력은 유지하고 입력 이동만 차단한다.
             if (ArenaSpectatorCameraLock.Active)
@@ -1348,6 +1364,17 @@ namespace ProjectName.Systems
         {
             if (_controller == null) return;
 
+            // [215차 P-M1] 탑승 중 수직속도/중력 갱신 게이트 — 중력 누적을 끊어 하차 직후 급강하를 방지하고
+            //   부착된 플레이어 캡슐의 중력 성분 이동이 말 이동(MountLocomotion.Tick)과 경합하지 않게 한다.
+            //   WASD 이동 게이트(HandleMovement 선두)와 짝 — 이동 블록 선두 조건문 방식(Update 전체 return 아님).
+            if (HorseMountSystem.IsMounted)
+            {
+                _isGrounded = true;              // 탑승 중 접지 판정 고정(기존 구르기/점프 게이트와 정합)
+                _verticalVelocity = 0f;          // 중력 누적 방지
+                _moveDirection.y = 0f;           // 수직 성분 고정 — MovePlayer 잔존 y 이동 차단
+                return;
+            }
+
             // Use CharacterController's isGrounded as primary
             _isGrounded = _controller.isGrounded;
 
@@ -1396,6 +1423,11 @@ namespace ProjectName.Systems
         private void MovePlayer()
         {
             if (_controller == null) return;
+
+            // [215차 P-M1] 탑승 중 이동 적용 스킵 — 이동/중력 갱신 경로 게이트의 적용단. 부착된 캡슐의
+            //   _controller.Move와 ClampToGroundByHeight/ApplySlopeAlignment가 말 부착 트랜스폼(안장 오프셋)
+            //   과 경합하지 않게 한다. 카메라 팔로우(LateUpdate)는 무영향.
+            if (HorseMountSystem.IsMounted) return;
 
             if (_isRolling)
             {
@@ -1563,12 +1595,26 @@ namespace ProjectName.Systems
         // 추적이 스스로 건너뛰고 End에서 복구된다(세터는 DialogueCameraDirector Begin/End — 멱등).
         public static bool CameraFollowSuppressed;
 
-        /// <summary>[207차 P1] 팔로우 카메라 취득 체인 — Camera.main → 미태그 카메라(anyCamera, MainCamera
-        /// 태그 부여) → 신규 "Main Camera" 생성. Awake의 인라인 체인을 추출한 것으로 동작 무손상(로그·태그
-        /// 부여·FOV·흔들림 원위치 캐시 포함). ApplyFollowCamera의 자가 치유 재바인딩이 파괴·비활성 바인딩
-        /// 회복 시 이 동일 체인을 재실행한다 — 취득 로직의 단일 진실원(중복 구현 금지).</summary>
+        /// <summary>[207차 P1 → 214차 P2 갱신] 팔로우 카메라 취득 체인 — ①셋업 주도 등록 적립분(RegisterFollowCamera)
+        /// → ②Camera.main → ③미태그 카메라(anyCamera, MainCamera 태그 부여). Awake의 인라인 체인을 추출한 것으로
+        /// 동작 무손상(로그·태그 부여·FOV·흔들림 원위치 캐시 포함). ApplyFollowCamera의 자가 치유 재바인딩이
+        /// 파괴·비활성 바인딩 회복 시 이 동일 체인을 재실행한다 — 취득 로직의 단일 진실원(중복 구현 금지).
+        /// [214차 P2] 신규 생성 분기는 완전 제거 — 미발견 시 null 유지 + 스로틀 로그만 출력한다(원점 매몰
+        /// 카메라 봉인의 근원 소멸). 실렌더 카메라는 셋업 부트가 생성하며, 자가 치유(1) 루프가 다음 프레임
+        /// 재시도해 바인딩한다(ApplyFollowCamera의 _cameraTransform null 가드가 null 구간을 내성 처리).</summary>
         private void BindFollowCameraFromScene()
         {
+            // [214차 P2] 셋업 주도 등록 적립분 최우선 소비 — TestTerritoryCombatSetup.SetupCamera가
+            // PlayerMovement 인스턴스화 이전에 등록해도(SetupCamera가 SetupPlayer보다 선행) 타이밍과
+            // 무관하게 셋업이 채택/생성한 카메라가 단일 진실원이 된다. 파괴된 적립분은 폐기하고 기존 체인 진행.
+            if (_pendingRegisteredFollowCamera != null)
+            {
+                Camera registered = _pendingRegisteredFollowCamera;
+                _pendingRegisteredFollowCamera = null;   // 1회 소비 — 이후 파괴/교체는 자가 치유 체인이 재확정
+                BindRegisteredFollowCamera(registered);
+                return;
+            }
+
             if (Camera.main != null)
             {
                 _cameraTransform = Camera.main.transform;
@@ -1593,17 +1639,58 @@ namespace ProjectName.Systems
                 return;
             }
 
-            Debug.LogError("[PlayerMovement] 씬에 카메라가 없습니다! 카메라를 생성합니다.");
-            // Create a default camera
-            var camGO = new GameObject("Main Camera");
-            camGO.tag = "MainCamera";
-            _camera = camGO.AddComponent<Camera>();
-            _cameraTransform = _camera.transform;
-            FollowCamera = _camera;   // [P206-P5] 렌더 카메라 정적 노출
-            _defaultFOV = _camera.fieldOfView;
-            _cameraOriginalLocalPosition = _cameraTransform.localPosition;
-            camGO.AddComponent<AudioListener>();
-            Debug.Log("[PlayerMovement] Created default Main Camera.");
+            // [214차 P2] 원점 신규 생성 분기 제거(근본 수리) — 구 분기는 씬 카메라 미발견 시 원점(0,0,0)에
+            // new Main Camera를 생성해 FollowCamera를 원점 매몰 카메라로 봉인했다(11-28 로그 실측:
+            // [BowAim] camPos=(0,0,0)·camId=-2552 — 조준이 원점에서 해결되어 화살이 발사 즉시 지면으로 꽂힘).
+            // 자가 치유(1)는 파괴/비활성만 재바인딩하므로 살아있는 원점 카메라는 치유 불가 → 생성 자체를 소멸한다.
+            // 미발견 시 null 유지 + 스로틀 로그 — 자가 치유(1) 루프가 매 프레임 이 체인을 재시도하므로
+            // 실렌더 카메라(셋업 부트가 생성) 출현 시 수 프레임 내 자동 바인딩된다.
+            LogMissingSceneCameraThrottled();
+        }
+
+        // [214차 P2] 셋업 주도 조기 등록 적립 슬롯 — SetupCamera가 PlayerMovement 인스턴스화 전에 호출할 수
+        // 있으므로(SetupCamera가 SetupPlayer보다 선행) 카메라를 정적으로 적립하고, 취득 체인이 최우선 소비한다.
+        private static Camera _pendingRegisteredFollowCamera;
+
+        // [214차 P2] 씬 카메라 미발견 스로틀 로그 — 자가 치유(1) 루프가 프레임마다 취득 체인을 재시도하므로
+        // 무제한 로그는 매 프레임 스팸이 된다. 최초 1회 즉시 + 이후 5s 주기 제한(진단 가능성 계약).
+        private static float _lastMissingCameraLogRealtime = -999f;
+        private const float MissingCameraLogIntervalSeconds = 5f;
+
+        private static void LogMissingSceneCameraThrottled()
+        {
+            float now = Time.realtimeSinceStartup;
+            if (now - _lastMissingCameraLogRealtime < MissingCameraLogIntervalSeconds) return;
+            _lastMissingCameraLogRealtime = now;
+            Debug.LogWarning("[PlayerMovement] 씬에 카메라가 없습니다 — 생성하지 않고 대기합니다 " +
+                "(셋업 부트/씬 카메라 출현 시 자가 치유 재바인딩. RegisterFollowCamera로 조기 등록 가능).");
+        }
+
+        /// <summary>[214차 P2] 셋업 주도 조기 등록 API — 셋업 스크립트(TestTerritoryCombatSetup.SetupCamera 등)가
+        /// 카메라 생성/채택 직후 호출해 팔로우 카메라를 타이밍과 무관하게 조기 확정한다(단일 진실원).
+        /// PlayerMovement 인스턴스가 이미 있으면 즉시 바인딩하고, 없으면 적립 슬롯에 보관해 다음 취득 체인
+        /// (Awake/자가 치유)이 최우선 소비한다. 로그 1행.</summary>
+        public static void RegisterFollowCamera(Camera cam)
+        {
+            if (cam == null) return;   // 무효 등록 무시 — 자가 치유 루프가 후속 바인딩을 담당
+
+            _pendingRegisteredFollowCamera = cam;
+            PlayerMovement owner = FindAnyObjectByType<PlayerMovement>();
+            if (owner != null) owner.BindRegisteredFollowCamera(cam);
+            Debug.Log($"[PlayerMovement][214차] 셋업 주도 팔로우 카메라 등록 — '{cam.name}'(id={cam.GetInstanceID()}) " +
+                $"바인딩={(owner == null ? "적립(다음 취득 체인 소비)" : "즉시")}");
+        }
+
+        /// <summary>[214차 P2] 등록 카메라 바인딩 — 취득 체인의 Camera.main/anyCamera 바인딩과 동일 세팅
+        /// (_camera/_cameraTransform/FollowCamera/_defaultFOV/_cameraOriginalLocalPosition). 중복 구현 방지용
+        /// 단일 진입점(RegisterFollowCamera 즉시 바인딩 + 적립분 소비 양쪽에서 소비).</summary>
+        private void BindRegisteredFollowCamera(Camera cam)
+        {
+            _camera = cam;
+            _cameraTransform = cam.transform;
+            FollowCamera = cam;   // [P206-P5] 렌더 카메라 정적 노출
+            _defaultFOV = cam.fieldOfView;
+            _cameraOriginalLocalPosition = cam.transform.localPosition;
         }
 
         private void ApplyFollowCamera()
@@ -1616,11 +1703,12 @@ namespace ProjectName.Systems
             // DialogueCameraDirector.Begin=true / End=false. 대화 프레이밍이 매 프레임 덮어써지던
             // 결함1의 단일 수정점 — 다른 프레이밍 수리는 이 게이트 없이 화면에 도달할 수 없다.
             if (CameraFollowSuppressed) return;
-            // ── [207차 P1] 자가 치유 바인딩(1) — 파괴·비활성·비활성화 바인딩 경량 검증(매 프레임, 할당 없음) ──
+            // ── [207차 P1 / 214차 P2 갱신] 자가 치유 바인딩(1) — 파괴·비활성·미바인딩 경량 검증(매 프레임, 할당 없음) ──
             // _cameraTransform 파괴(fake-null) 또는 _camera 파괴/컴포넌트 비활성화/계층 비활성화 상태면
-            // Awake와 동일한 취득 체인(Camera.main → anyCamera 태그 부여 → 신규 생성)을 재실행해
-            // 재바인딩한다. P0 실측(바인딩 상실 후 세션 잔존/원점 매몰 카메라가 조준 단일 진실원을
-            // 탈취)의 재발 차단. 로그는 실제 전이(참조 변화) 시 1회만 — 매 프레임 스팸 금지.
+            // Awake와 동일한 취득 체인(①셋업 등록 적립분 → Camera.main → anyCamera 태그 부여)을 재실행해
+            // 재바인딩한다. [214차 P2] 신규 생성 분기는 제거됐다 — 미발견 시 null 유지 + 스로틀 로그,
+            // 이 루프가 매 프레임 재시도하므로 셋업 부트가 만든 실렌더 카메라 출현 시 수 프레임 내 바인딩.
+            // 로그는 실제 전이(참조 변화) 시 1회만 — 매 프레임 스팸 금지.
             if (_cameraTransform == null || _camera == null
                 || !_camera.isActiveAndEnabled || !_camera.gameObject.activeInHierarchy)
             {
@@ -1632,7 +1720,9 @@ namespace ProjectName.Systems
                         $"이전={(prevCamera == null ? "<파괴/부재>" : prevCamera.name)} → " +
                         $"신규={_camera.name}(id={_camera.GetInstanceID()}) (취득 체인 재실행)");
             }
-            if (_cameraTransform == null) return;   // 방어 — 체인의 신규 생성 분기가 바인딩을 항상 보장
+            // [214차 P2] 방어 갱신 — 취득 체인의 신규 생성 분기가 제거되어 미발견 시 바인딩은 null일 수 있다.
+            // null이면 이번 프레임 추적 적용을 건너뛴다(다음 프레임 자가 치유 재시도 — 프레임 단위 내성).
+            if (_cameraTransform == null) return;
 
             // ── [207차 P1] 자가 치유 바인딩(2) — 실렌더(이동 대상) 카메라 확정 후 단일 진실원 동기화 ──
             // LateUpdate가 실제로 매 프레임 이동시키는 카메라 = _cameraTransform 소속 인스턴스. 이것이

@@ -14,6 +14,8 @@ namespace ProjectName.Tests.EditMode
     ///   "[Spear] WeaponCombo follow-up hit resolved" 0건 — 세그먼트2 데미지 경로 단 한 번도 발화 불능.
     /// 수리: 스피어 전용 윈도우 상수(SpearFollowupClickWindow=1.8s) — 수용/만료/재시작/홀드 4개 스피어 경로 일치 소비.
     /// 계약: ①세그먼트별 타격 1회(이중발화 방지) ②VFX 조기발화 소유 구조 유지 ③[176차] 1클릭=1타·2클릭=2타.
+    /// [214차 P1] 추가 ④스피어 게이트 1식 핀 — PlayerCombat 거절식이 창 플래그 권위 판정 3항으로 교체됨
+    ///   (구 `ShouldRejectMeleeAttack(...) || (useSpearDriver ...)` OR 우회절은 도달 불가 죽은 코드 — 소멸 핀).
     /// </summary>
     public class SpearComboHit205Tests
     {
@@ -138,6 +140,29 @@ namespace ProjectName.Tests.EditMode
                 "스윙2(세그먼트2) 1회 가드 플래그 — 세그먼트별 타격 1회 보장.");
             Assert.That(src, Does.Contain("[176차] 오프너 내장 2스윙 자동 해결 게이트 철수"),
                 "1클릭=1타 계약 주석 유지 — 자동 스윙2 게이트 재활성 금지.");
+        }
+
+        // ── ④ [214차 P1] 스피어 게이트 우선순위 핀 — 창 플래그가 권위 판정(거절식 1식) ──
+
+        [Test]
+        public void SpearGate_TernaryPrecedesMeleeRejectionExpression()
+        {
+            var src = System.IO.File.ReadAllText(CombatPath);
+            // [214차 P1] 스피어 3항 판정이 ShouldRejectMeleeAttack보다 선행·동일식 문자열 핀
+            // (RegisteredMeleeComboTests 정규식 패턴 준용 — 다중 행 서식 허용, 표현 유실/재배열 감시).
+            var gate = System.Text.RegularExpressions.Regex.Match(src,
+                @"bool rejected\s*=\s*useSpearDriver\s*\?\s*\(!canAttack && !spearFollowup && !spearRestart\)\s*:\s*ShouldRejectMeleeAttack\(comboActive, comboFollowup, expiredComboRestart, canAttack\)");
+            Assert.That(gate.Success, Is.True,
+                "[214차 P1] 창 게이트 1식 핀 — 창은 창 플래그(!canAttack && !spearFollowup && !spearRestart)가 " +
+                "권위 판정이고, melee 거절식(ShouldRejectMeleeAttack)은 비창(fist/sword) 브랜치에만 평가되어야 한다. " +
+                "구 거절식은 창 입력 시 melee 콤보 3플래그 전부 false(ShouldUseMeleeCombo=fistOrSword&&ready) → " +
+                "첫 항=!canAttack으로 쿨다운(1.5s) 밴드 클릭2를 거절했다(11-28 로그: attack rejected type=Spear " +
+                "spearFollowup=True, accepted=2 0건).");
+            Assert.That(src, Does.Not.Contain("|| (useSpearDriver && !canAttack && !spearFollowup && !spearRestart)"),
+                "[214차 P1] 죽은 코드 OR 우회절 소멸 핀 — 구 우변은 !canAttack이 참일 때만 의미가 있어 " +
+                "논리적으로 도달 불가였다(거절식 1식으로 통합 — 재등장 금지).");
+            Assert.That(src, Does.Contain("private static bool ShouldRejectMeleeAttack(bool comboActive, bool comboFollowup,"),
+                "[214차 P1] melee 거절 판정부 보존 핀 — 비창(fist/sword) 경로의 기존 거절 로직 무손상.");
         }
 
         private static float GetSpearFollowupClickWindow()

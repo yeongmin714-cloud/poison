@@ -104,7 +104,7 @@ namespace ProjectName.Tests.EditMode
                         found = true;
                     }
                     Assert.That(found, Is.True, wallName + " 벽은 토폴로지에 존재.");
-                    Vector2 center = delta * 0.5f; // DoorwayOffset=0 → 스팬 중앙
+                    Vector2 center = delta * 0.5f + (delta.sqrMagnitude > 0.0001f ? delta.normalized * offset : Vector2.zero); // [223차] DoorwayOffset 반영(포탈 모서리 이동 동행)
                     Assert.That(door.localPosition.x,
                         Is.EqualTo(wallCenterX(wallName, center)).Within(0.05f), "문 x = 포탈 중심.");
                     Assert.That(door.localPosition.z,

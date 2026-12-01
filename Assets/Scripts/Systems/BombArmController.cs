@@ -32,6 +32,14 @@ namespace ProjectName.Systems
         public LayerMask targetLayers = -1;   // = 모든 레이어 (기본)
         public float bombDamage = 25f;        // [193차] 폭탄 중심 피해량 폴백 — ItemData.bombDamage 우선 주입
 
+        // [214차] 플루언트 투척 상수 — 비행 스핀·VFX_Trail·발사 플래시(Play 후 트림 대기)
+        internal const float BombFlightSpinDegPerSec = 240f;   // 비행 스핀 속도(도/초) — 진행 방향축 회전(탄 회전 감)
+        internal const string BombVfxTrailResourcePath = "FX/Afterlife/TrailsVfx/VFX_Trail_Dark";   // [208차] 스토어 Trails VFX Resources 경로(AfterlifeSpinAnchor 로드 패턴 재용)
+        internal const string BombVfxTrailChildName = "Bomb_VfxTrail";   // VFX_Trail 부착 자식명(계약테스트 핀)
+        internal const float BombLaunchFlashRadius = 0.3f;     // 발사 플래시 링 최대 반지름(m) — 소형
+        internal const float BombLaunchFlashDuration = 0.25f;  // 발사 플래시 지속(초)
+        private static readonly Color BombLaunchFlashColor = new Color(1f, 0.55f, 0.15f, 0.9f);   // 주황 — 트레일 리본 동일 톤
+
         public bool IsArmed => _isArmed;
         public PlayerInventory.ItemData ArmedBomb => _armedBomb;
         /// <summary>이번 프레임에 이미 폭탄을 투척했는지 — PlayerCombat/AttackSystem 중복 처리 방지용.</summary>
@@ -503,10 +511,44 @@ namespace ProjectName.Systems
         // 내부 — 손 표시 / 폭탄 생성 / 조준 / 퀵슬롯 정리
         // ================================================================
 
-        /// <summary>손에 쥔 폭탄 시각 표시 (간단 Sphere 프리미티브, 충돌 비활성).</summary>
+        /// <summary>
+        /// [214차] 손에 쥔 폭탄 시각 — GLB(bomb_explosive→bomb 폴백 체인)를 최대축 bombScale 정규화해 부착
+        /// (투척 GLB 경로와 공용 로더/정규화 헬퍼 재용 — 체인 단일 소스화). 로드 실패·bounds 무효 시
+        /// 기존 스피어 프리미티브 유지(폴백 — 성패 로그 1행씩, 무음 폴백 폐지). GLB 부착물은 장식용 — 콜라이더 파기.
+        /// </summary>
         private void CreateHandVisual(PlayerInventory.ItemData item)
         {
             var holder = _handAnchor != null ? _handAnchor : transform;
+
+            var prefab = EnsureBombVisualPrefab();
+            if (prefab == null)
+            {
+                Debug.Log("[BombArm] 손 폭탄 GLB 부재 — 스피어 폴백");
+                CreateHandSphereFallback(holder);
+                return;
+            }
+
+            _handVisual = Instantiate(prefab, holder, false);   // worldPositionStays=false — 앵커 로컬 부착
+            _handVisual.name = "Bomb_InHand";
+            _handVisual.transform.localPosition = new Vector3(0.2f, 1.1f, 0.25f);
+            _handVisual.transform.localRotation = Quaternion.identity;
+            if (!NormalizeBombVisualScale(_handVisual, bombScale))
+            {
+                // bounds 무효 — 정규화 불가 → 스피어 폴백
+                Object.Destroy(_handVisual);
+                _handVisual = null;
+                Debug.Log("[BombArm] 손 폭탄 GLB bounds 무효 — 스피어 폴백");
+                CreateHandSphereFallback(holder);
+                return;
+            }
+            foreach (var col in _handVisual.GetComponentsInChildren<Collider>())
+                Object.Destroy(col);   // 장식용 — 물리 충돌 불필요(스피어 폴백 선례)
+            Debug.Log($"[BombArm] 손 폭탄 GLB 부착 성공 — 지름 {bombScale}m 정규화");
+        }
+
+        /// <summary>[214차] 손 폭탄 스피어 폴백 — 기존 프리미티브 스피어 경로 그대로(충돌 비활성·검은색).</summary>
+        private void CreateHandSphereFallback(Transform holder)
+        {
             _handVisual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             _handVisual.name = "Bomb_InHand";
             var col = _handVisual.GetComponent<Collider>();
@@ -543,6 +585,11 @@ namespace ProjectName.Systems
             rb.useGravity = true;
             rb.linearVelocity = velocity;
 
+            // [214차] 비행 스핀 — 진행 방향축 기준 회전(탄 회전 감 — 자연 굴림 탄감).
+            //   GLB 자식이 함께 회전(부모 = 리지드바디 GO — AttachThrownBombVisual가 폭탄 GO 자식 부착 확인).
+            if (velocity.sqrMagnitude > 0.0001f)
+                rb.angularVelocity = velocity.normalized * (BombFlightSpinDegPerSec * Mathf.Deg2Rad);
+
             // 폭탄 동작 — 필드를 Start() 전에 세팅 (Bomb.Start가 Invoke(Explode)를 퓨즈로 예약)
             var bomb = go.AddComponent<Bomb>();
             bomb.bombType = BombType.Explosive;
@@ -560,25 +607,28 @@ namespace ProjectName.Systems
             go.AddComponent<BombExplosionVisual>();
 
             // [201차] 투척 폭탄 GLB 비주얼 — 구형(Sphere)을 물리 전용으로 유지하고 시각은 bomb GLB로 대체.
-            //   로드 실패 시 구형 렌더 유지 무음 폴백(177차 발사체 시각 폴백 계약 준용).
+            //   로드 실패 시 구형 렌더 유지 폴백(177차 발사체 시각 폴백 계약 준용 — [214차] 폴백 로그 1행 추가).
             AttachThrownBombVisual(go);
             // [205차] 투척 트레일 — 비행 중 회갈색 연기 퍼프 + 소형 주황 스파크(절차 PS, 폭탄 자식 = 폭발 파괴 시 자동 소멸).
             AttachThrowTrail(go);
+            // [214차] VFX_Trail 스토어 리본 — 기존 절차 PS/리본과 공존(206차 핀 무손상), 로드 실패 시 1행 로그+스킵.
+            AttachVfxTrailRibbon(go);
+            // [214차] 발사 플래시 — 소형 확산 링(ShockwaveRingFX 공용 유틸 재용 — 신규 헤비 FX 자체 제작 금지 계약).
+            if (Application.isPlaying)
+                ShockwaveRingFX.Spawn(spawnPos, BombLaunchFlashRadius, BombLaunchFlashColor, BombLaunchFlashDuration);
             // [195차 P6] 폭발 임팩트 — 퓨즈 만료(폭탄 GO 파괴 = Explode 자기 파괴) 시점 히트스톱+카메라 셰이크 1회.
             //   AnimalAI.cs L1137-1138 선례 패턴: Application.isPlaying 가드 + RequestHitStop 1줄.
             StartCoroutine(ExplosionImpactRoutine(go));
         }
 
         // ────── [201차] 투척 폭탄 GLB 비주얼 ──────
+        // [214차] GLB 로드 폴백 체인·정규화를 손/투척 경로 공용 헬퍼로 최소 추출(투척 경로 동작 동일 유지).
 
         static GameObject _thrownBombVisual;   // 캐시(1회 로드 — 폴백 체인 결과 보존)
         static bool _thrownBombVisualSearched;
 
-        /// <summary>
-        /// 투척 폭탄에 GLB 비주얼 부착 — 구형 지름(=bombScale)에 최대축 정규화 후 구형 MeshRenderer만 OFF.
-        /// 콜라이더/Rigidbody/Bomb 파이프라인 무손상. GLB 부재·bounds 무효 시 구형 렌더 유지(무음 폴백).
-        /// </summary>
-        void AttachThrownBombVisual(GameObject bombGo)
+        /// <summary>[214차] 폭탄 GLB 로드 폴백 체인 공용 로더 — bomb_explosive → bomb(1회 캐시, 손/투척 경로 공유).</summary>
+        static GameObject EnsureBombVisualPrefab()
         {
             if (!_thrownBombVisualSearched)
             {
@@ -587,18 +637,16 @@ namespace ProjectName.Systems
                 if (_thrownBombVisual == null)
                     _thrownBombVisual = Resources.Load<GameObject>("Models/UserProvided/bomb");   // 폴백 체인
             }
-            if (_thrownBombVisual == null)
-            {
-                Debug.Log("[BombArmController] 투척 폭탄 GLB 부재 — 구형 시각 유지(무음 폴백)");
-                return;
-            }
+            return _thrownBombVisual;
+        }
 
-            var vis = Instantiate(_thrownBombVisual, bombGo.transform);
-            vis.name = "BombVisual";
-            vis.transform.localPosition = Vector3.zero;
-            vis.transform.localRotation = Quaternion.identity;
-
-            // 정규화 — GLB 월드 최대축을 구형 지름(bombScale)에 맞춤(부모 스케일은 곱연산으로 상쇄됨)
+        /// <summary>
+        /// [214차] GLB 최대축 정규화 공용 헬퍼 — 월드 최대 렌더러 축을 구형 지름(bombScale)에 맞춤
+        /// (부모 스케일은 곱연산으로 상쇄). bounds 무효(렌더러 0·크기 0) 시 false — 호출자가 폴백 처리.
+        /// </summary>
+        static bool NormalizeBombVisualScale(GameObject vis, float bombScale)
+        {
+            if (vis == null) return false;
             var rends = vis.GetComponentsInChildren<Renderer>();
             float maxDim = 0f;
             foreach (var r in rends)
@@ -606,16 +654,71 @@ namespace ProjectName.Systems
                 if (r == null || r.bounds.size == Vector3.zero) continue;
                 maxDim = Mathf.Max(maxDim, Mathf.Max(r.bounds.size.x, Mathf.Max(r.bounds.size.y, r.bounds.size.z)));
             }
-            if (maxDim <= 0.001f)
+            if (maxDim <= 0.001f) return false;
+            vis.transform.localScale = vis.transform.localScale * (bombScale / maxDim);
+            return true;
+        }
+
+        /// <summary>
+        /// 투척 폭탄에 GLB 비주얼 부착 — 구형 지름(=bombScale)에 최대축 정규화 후 구형 MeshRenderer만 OFF.
+        /// 콜라이더/Rigidbody/Bomb 파이프라인 무손상. GLB 부재·bounds 무효 시 구형 렌더 유지
+        /// (폴백 로그 1행 — [214차] 무음 폴백 폐지, 진단 가능성 계약).
+        /// </summary>
+        void AttachThrownBombVisual(GameObject bombGo)
+        {
+            var prefab = EnsureBombVisualPrefab();
+            if (prefab == null)
             {
-                Destroy(vis);   // bounds 무효 — 구형 유지
+                Debug.Log("[BombArmController] 투척 폭탄 GLB 부재 — 구형 시각 유지(폴백)");
                 return;
             }
-            vis.transform.localScale = vis.transform.localScale * (bombScale / maxDim);
+
+            var vis = Instantiate(prefab, bombGo.transform);
+            vis.name = "BombVisual";
+            vis.transform.localPosition = Vector3.zero;
+            vis.transform.localRotation = Quaternion.identity;
+
+            if (!NormalizeBombVisualScale(vis, bombScale))
+            {
+                Destroy(vis);   // bounds 무효 — 구형 유지
+                Debug.Log("[BombArmController] 투척 폭탄 GLB bounds 무효 — 구형 시각 유지(폴백)");
+                return;
+            }
 
             // 구형 렌더 OFF(콜라이더는 SphereCollider 그대로 — 물리 무손상)
             var mr = bombGo.GetComponent<MeshRenderer>();
             if (mr != null) mr.enabled = false;
+            Debug.Log($"[BombArmController] 투척 폭탄 GLB 부착 성공 — 지름 {bombScale}m 정규화");
+        }
+
+        // ────── [214차] VFX_Trail 스토어 리본 부착 ──────
+
+        /// <summary>
+        /// [214차] VFX_Trail 프리팹을 투척 폭탄 자식으로 부착 — 208차 임포트 스토어 Trails VFX
+        /// (TrailRenderer 3겹 리본·자체회전 없음 = 운반체 궤적 그대로 폭탄 비행 경로를 따라감).
+        /// AfterlifeSpinAnchor.EnsureVfx 로드 패턴 재용(Resources.Load → Instantiate worldPositionStays=false).
+        /// 로드 실패 시 1행 로그+스킵. 기존 절차 PS/리본과 공존(206차 핀 무손상).
+        /// 부모 스케일 상쇄(Bomb_Trail 호스트 선례) — 스토어 원본 월드 크기 유지. EditMode 가드(21-K1 선례).
+        /// </summary>
+        private void AttachVfxTrailRibbon(GameObject bombGo)
+        {
+            if (!Application.isPlaying) return;   // EditMode 가드 — 런타임 전용
+            if (bombGo == null) return;
+
+            var prefab = Resources.Load<GameObject>(BombVfxTrailResourcePath);
+            if (prefab == null)
+            {
+                Debug.Log($"[BombArm] VFX_Trail 부재 — 스킵({BombVfxTrailResourcePath})");
+                return;
+            }
+
+            var child = Instantiate(prefab, bombGo.transform, false);   // worldPositionStays=false — 폭탄 로컬 원점 부착
+            child.name = BombVfxTrailChildName;
+            // 부모(폭탄 bombScale 0.4) 스케일 상쇄 — 스토어 리본 원본 월드 크기 유지(Bomb_Trail 호스트 선례)
+            float parentScale = bombGo.transform.lossyScale.x;
+            float inv = parentScale > 0.0001f ? 1f / parentScale : 1f;
+            child.transform.localScale = child.transform.localScale * inv;
+            Debug.Log($"[BombArm] VFX_Trail 부착 성공 — {BombVfxTrailChildName}");
         }
 
         // ────── [205차] 투척 트레일 — 상수 고정(플레이 실측 후 트림 대기 주석) ──────

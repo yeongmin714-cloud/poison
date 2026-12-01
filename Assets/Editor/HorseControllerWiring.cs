@@ -6,17 +6,20 @@ using UnityEngine;
 namespace ProjectName.EditorTools
 {
     /// <summary>
-    /// [무번호 85-P1] 말 컨트롤러 배선 — 백마/적토마 각 4동작(Idle/Walk/Gallop/Rear), Generic 직결
-    /// (애니 FBX 본명 = GLB 리그 정확 일치 파싱 실측 11-20 → 리타깃 불필요).
-    /// 황마는 애니 FBX 미비로 제외(계획 v2), 갈색말은 GLB 부재로 제외.
+    /// [무번호 85-P1] 말 컨트롤러 배선 — 백마/적토마 각 4동작(Idle/Walk/Gallop/Rear), Generic 직결.
+    /// [217차 P2] 모션 소스 전환 — 원 리그 직결 클립은 GLB 골격과 회전 채널 불호환이 프로브로 확정되어 철수하고,
+    /// 대상 리그 전용 보정 클립(Retarget217 베이크 .asset)을 배선한다. 갈색말_AC는 BreedSpec 상 황마 슬롯
+    /// 컨트롤러(세이브 호환 경로 유지)이므로 황마 보정 클립을 배선 — 파일명은 무관.
     /// §11-5 계약: AssetDatabase/AnimatorController API만 사용, 멱등. Speed float 전이 쌍 계약(§10-4 복귀 전이 필수).
     /// Rear(앞발 들고 서기)는 전이 없이 시스템 직접 재생(연출용).
     /// </summary>
     public static class HorseControllerWiring
     {
+        const string RetargetDir = "Assets/Animations/Retarget217/";
+
         struct HorseSpec
         {
-            public string ctrlPath, idleFbx, walkFbx, gallopFbx, rearFbx;
+            public string ctrlPath, idleClip, walkClip, gallopClip, rearClip;
         }
 
         static readonly HorseSpec[] Specs = new HorseSpec[]
@@ -24,18 +27,26 @@ namespace ProjectName.EditorTools
             new HorseSpec
             {
                 ctrlPath = "Assets/Resources/Animation/Controllers/백마_AC.controller",
-                idleFbx = "Assets/Animations/말/백마 대기.fbx",
-                walkFbx = "Assets/Animations/말/백마 걷기.fbx",
-                gallopFbx = "Assets/Animations/말/백마 질주.fbx",
-                rearFbx = "Assets/Animations/말/백마 앞발들고 서기.fbx",
+                idleClip = "retarget:백마_idle.asset",
+                walkClip = "retarget:백마_walk.asset",
+                gallopClip = "retarget:백마_gallop.asset",
+                rearClip = "retarget:백마_rear.asset",
             },
             new HorseSpec
             {
                 ctrlPath = "Assets/Resources/Animation/Controllers/적토마_AC.controller",
-                idleFbx = "Assets/Animations/말/적토마 대기.fbx",
-                walkFbx = "Assets/Animations/말/적토마 걷기.fbx",
-                gallopFbx = "Assets/Animations/말/적토마 질주.fbx",
-                rearFbx = "Assets/Animations/말/적토마 앞발 들고 서기.fbx",
+                idleClip = "retarget:적토마_idle.asset",
+                walkClip = "retarget:적토마_walk.asset",
+                gallopClip = "retarget:적토마_gallop.asset",
+                rearClip = "retarget:적토마_rear.asset",
+            },
+            new HorseSpec
+            {
+                ctrlPath = "Assets/Resources/Animation/Controllers/갈색말_AC.controller",
+                idleClip = "retarget:황마_idle.asset",
+                walkClip = "retarget:황마_walk.asset",
+                gallopClip = "retarget:황마_gallop.asset",
+                rearClip = "retarget:황마_rear.asset",
             },
         };
 
@@ -49,45 +60,27 @@ namespace ProjectName.EditorTools
 
         static void WireOne(HorseSpec spec)
         {
-            // 1) FBX Generic 보정 — 신규 걷기 3종은 메타 미생성(기본 임포트 값)이라 보정 필요
-            foreach (var fbx in new[] { spec.idleFbx, spec.walkFbx, spec.gallopFbx, spec.rearFbx })
+            // 1) 클립 로드 — "retarget:<파일>" → Retarget217 보정 클립. .asset 메인 오브젝트가 단일
+            //    AnimationClip이므로 LoadAssetAtPath 직로드 지원(215차 .asset 등록 선례 준용).
+            AnimationClip Clip(string reference)
             {
-                var imp = AssetImporter.GetAtPath(fbx) as ModelImporter;
-                if (imp == null)
-                {
-                    Debug.LogError("[HorseWire] 임포터 없음: " + fbx);
-                    EditorApplication.Exit(1);
-                    return;
-                }
-                if (imp.animationType != ModelImporterAnimationType.Generic)
-                {
-                    imp.animationType = ModelImporterAnimationType.Generic;
-                    imp.SaveAndReimport();
-                    AssetDatabase.Refresh();
-                    Debug.Log("[HorseWire] Generic 보정: " + fbx);
-                }
-            }
-
-            // 2) 클립 로드 — __preview__ 에디터 프리뷰 제외
-            AnimationClip Load(string fbx)
-            {
-                var c = AssetDatabase.LoadAllAssetsAtPath(fbx)
-                    .OfType<AnimationClip>()
-                    .FirstOrDefault(x => !x.name.StartsWith("__preview__"));
-                if (c == null) Debug.LogError("[HorseWire] 클립 없음: " + fbx);
+                if (!reference.StartsWith("retarget:")) return null;
+                var rpath = RetargetDir + reference.Substring(9);
+                var c = AssetDatabase.LoadAssetAtPath<AnimationClip>(rpath);
+                if (c == null) Debug.LogError("[HorseWire] 보정 클립 없음: " + rpath);
                 return c;
             }
-            var idle = Load(spec.idleFbx);
-            var walk = Load(spec.walkFbx);
-            var gallop = Load(spec.gallopFbx);
-            var rear = Load(spec.rearFbx);
+            var idle = Clip(spec.idleClip);
+            var walk = Clip(spec.walkClip);
+            var gallop = Clip(spec.gallopClip);
+            var rear = Clip(spec.rearClip);
             if (idle == null || walk == null || gallop == null || rear == null)
             {
                 EditorApplication.Exit(1);
                 return;
             }
 
-            // 3) 컨트롤러 생성/로드 + Speed 파라미터 + 상태/모션 배선(멱등)
+            // 2) 컨트롤러 생성/로드 + Speed 파라미터 + 상태/모션 배선(멱등)
             var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(spec.ctrlPath);
             if (ctrl == null)
             {
@@ -105,7 +98,7 @@ namespace ProjectName.EditorTools
 
             if (root.defaultState == null || root.defaultState.name != "Idle") root.defaultState = sIdle;
 
-            // 4) 전이 쌍 계약(§10-4) — Idle↔Walk(0.1), Walk↔Gallop(3.0). Rear는 시스템 직접 재생(전이 없음).
+            // 3) 전이 쌍 계약(§10-4) — Idle↔Walk(0.1), Walk↔Gallop(3.0). Rear는 시스템 직접 재생(전이 없음).
             Link(root, sIdle, sWalk, AnimatorConditionMode.Greater, 0.1f);
             Link(root, sWalk, sIdle, AnimatorConditionMode.Less, 0.1f);
             Link(root, sWalk, sGallop, AnimatorConditionMode.Greater, 3f);

@@ -71,8 +71,8 @@ namespace ProjectName.Tests.EditMode
         {
             string src = System.IO.File.ReadAllText(System.IO.Path.Combine(
                 Application.dataPath, "..", "Assets/Scripts/Systems/PlayerCastleInteriorBuilder.cs"));
-            Assert.That(src, Does.Contain("InteriorFurnishingPass.ApplyCastle(room, layoutDefinition, nationStyle)"),
-                "성 빌드 말미 가구 패스 호출 계약.");
+            Assert.That(src, Does.Contain("InteriorFurnishingPass.ApplyCastle(room, layoutDefinition, nationStyle, territoryKey)"),
+                "성 빌드 말미 가구 패스 호출 계약 — [221차] 창고 UI 귀속 영지 키 전달 포함.");
             // 호출 위치 계약 — 수조 적용 뒤(미니맵 캡처 뒤 가산 패스 순서 유지)
             int dioramaAt = src.IndexOf("IndoorDioramaKit.Apply(room)", System.StringComparison.Ordinal);
             int passAt = src.IndexOf("InteriorFurnishingPass.ApplyCastle", System.StringComparison.Ordinal);

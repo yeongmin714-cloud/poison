@@ -23,35 +23,49 @@ namespace ProjectName.Systems
         }
 
         /// <summary>
-        /// [207차 P2] 클립 루트 회전 런타임 보정 컴포넌트 — 말 GLB의 아마추어 루트 본("Root")이
-        /// 애니메이션 클립(갈색말 대기 컨트롤러 백마_AC의 현재 클립 Take 001, len=2.30s)에 의해
-        /// 옆으로 누운 자세로 구동되는 결함의 런타임 수리.
-        /// 근거(P0 프로브 실측): 애니 적용 포즈A — 루트 본 localEuler=(270,0,0), bounds size=(0.79,2.16,1.62) = 옆으로 누움.
-        /// 애니 무 포즈B(같은 GLB Instantiate, Animator 없음) — Root localEuler=(0,0,0), bounds=(0.34,0.87,1.09) = 정립.
-        /// → 근원 = 클립이 루트 본 회전을 270도로 구동. applyRootMotion=false여도 뼈대 회전은 클립을 따른다.
-        /// 동작: Animator 부착·컨트롤러 할당 직후(첫 평가 전 = 바인드 자세) localRotation 캡처 →
-        /// LateUpdate에서 매 프레임 캡처값으로 복원. Animator는 Update와 LateUpdate 사이 평가되므로
-        /// LateUpdate 복원이 렌더 포즈를 지배한다. 회전만 복원 — position은 클립 루트모션 가능성이
-        /// 있어 손대지 않음(스폰 접지 로직과 상호작용 없음).
+        /// [214차 P4] 말 절차적 미세 idle — 애니 클립이 GLB 골격과 불호환(프로브 확정)으로 애니메이터를
+        /// 부착하지 않는 대신, 바인드 자세 위에 머리/꼬리 미세 sway를 코드로 합성해 생동감을 유지한다.
+        /// LateUpdate에서 바인드 로컬회전에 순수 함수 AmbientSway 산출값을 합성한다(클립 구동 없음).
         /// </summary>
-        private sealed class HorseRootPoseLock : MonoBehaviour
+        private sealed class HorseAmbientIdle : MonoBehaviour
         {
-            public Transform RootBone;
-            private Quaternion _bindLocalRotation;
-            private bool _captured;
+            private struct BoneBind { public Transform bone; public Quaternion bind; }
+            private readonly List<BoneBind> _bones = new List<BoneBind>();
 
-            /// <summary>바인드 자세 캡처 — Animator 첫 평가 전(SpawnHorse 직후 같은 프레임) 호출 계약.</summary>
+            public float HeadSwayDeg = 2.5f;   // 머리 요 스윙 진폭(도)
+            public float TailSwayDeg = 6f;     // 꼬리 요 스윙 진폭(도)
+            public float HeadSwayHz = 0.35f;
+            public float TailSwayHz = 0.5f;
+
             public void CaptureBindPose()
             {
-                if (RootBone == null) return;
-                _bindLocalRotation = RootBone.localRotation;
-                _captured = true;
+                _bones.Clear();
+                foreach (var t in GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name == "head" || t.name == "tail.002" || t.name == "tail.003" || t.name == "tail.004")
+                        _bones.Add(new BoneBind { bone = t, bind = t.localRotation });
+                }
             }
 
             private void LateUpdate()
             {
-                if (!_captured || RootBone == null) return;
-                RootBone.localRotation = _bindLocalRotation;   // 회전만 — position 불변
+                float time = Time.time;
+                for (int i = 0; i < _bones.Count; i++)
+                {
+                    var b = _bones[i];
+                    if (b.bone == null) continue;
+                    bool isTail = b.bone.name.Contains("tail");
+                    float deg = isTail ? TailSwayDeg : HeadSwayDeg;
+                    float hz = isTail ? TailSwayHz : HeadSwayHz;
+                    b.bone.localRotation = AmbientSway(b.bind, time, deg, hz);
+                }
+            }
+
+            /// <summary>순수 판정 함수 — 바인드 로컬회전에 Y축 미세 sway 합성(EditMode 직접 검증용).</summary>
+            internal static Quaternion AmbientSway(Quaternion bindLocal, float time, float swayDeg, float hz)
+            {
+                float phase = Mathf.Sin(time * Mathf.PI * 2f * hz);
+                return bindLocal * Quaternion.Euler(0f, phase * swayDeg, 0f);
             }
         }
 
@@ -68,15 +82,22 @@ namespace ProjectName.Systems
         // [85-P1 실측] 원본 체고 0.75m → 탑승 척도 스케일. 이동 임계는 컨트롤러 전이(0.1/3.0)와 정합.
         public const float HorseScale = 2.4f;
         /// <summary>[195차 P5] 목표 체장(m) — GLB 원본 스케일과 무관하게 수평 최대차원(체장)을 이 값으로 정규화.
-        ///   실측: 적토마 GLB 원본 수평차원 ~0.45m(HorseScale 2.4 배 후에도 1.09m — 사용자 지적 "찌그러진 로드" 근원).</summary>
-        public const float HorseTargetLength = 2.3f;
+        ///   실측: 적토마 GLB 원본 수평차원 ~0.45m(HorseScale 2.4 배 후에도 1.09m — 사용자 지적 "찌그러진 로드" 근원).
+        ///   [체장 확대] 2.3→2.6m — 말 시인성/탑승감 확대(195차 H2 계약 핀 동기 갱신 — 값 변경 승인 기록).</summary>
+        public const float HorseTargetLength = 2.6f;
         public const float InteractRadius = 3.5f;
         public const float WalkSpeed = 2.2f;
         public const float GallopSpeed = 7.5f;
         const float SpawnDist = 14f;
         // [206차] 길들인 말 안장 시각 부착 — 등 높이/안장 폭 결정론 상수(Play 튜닝 대상)
         internal const float SaddleBackHeightRatio = 0.65f;   // 등 높이 = 전신 AABB 높이 × 비율(머리 정점 제외 등 높이 근사)
-        internal const float SaddleWidthRatio = 0.22f;        // 안장 폭 = 목표 체장 × 비율(2.3m × 0.22 ≈ 0.5m)
+        internal const float SaddleWidthRatio = 0.22f;        // 안장 폭 = 목표 체장 × 비율(2.6m × 0.22 ≈ 0.57m)
+
+        // [시트 스냅] 탑승 좌석 — 안장 상면 bounds 최상단 스냅 기준 상수(Play 튜닝 대기/대상)
+        /// <summary>[시트 스냅] 상면 트림 — 안장 상면에서 이 값만큼 내려 앉힘(현재 0 — Play 튜닝 대기).</summary>
+        public const float SeatYInset = 0f;
+        // [시트 스냅] 안장 부재 폴백 좌석 높이 — 기존 고정 높이 배치 승계(계약 유지, Play 튜닝 대상)
+        const float SeatFallbackY = 1.05f;
 
         static HorseMountSystem _instance;
         public static HorseMountSystem Instance => _instance;
@@ -90,15 +111,24 @@ namespace ProjectName.Systems
         HorseEntity _mounted;
         bool _playerParented;
         Vector3 _preMountPlayerPos;
+        Vector3 _preMountPlayerScale;   // [216차 P-R1] 탑승 직전 플레이어 로컬 스케일 — 하차 시 복원용
 
         // [무번호 86-P1] 세이브 pending — Instance 미성립 시 적용 보류 후 스폰 완료 시점에 복원
         internal static List<HorseSaveEntry> PendingImport;
         // [무번호 86-P3] 발길질 — 쿨다운/사거리 결정론 상수(Play 튜닝 대상)
         internal const float KickCooldown = 1.0f;
         internal const float KickRadius = 3f;
+        // [발길질 복귀] 로코모션 복귀 임계 — 컨트롤러 전이 임계(Idle→Walk 0.1 / Walk→Gallop 3.0)와 정합
+        const float KickWalkThreshold = 0.1f;
+        const float KickGallopThreshold = 3f;
         float _nextKickTime;
         float _kickRecoverAt;
         HorseEntity _kickRecoverHorse;
+
+        // [길들이기 실패 회복] 실패 Rear 연출 후 정지 복귀 대기시간(Rear 1사이클 근사 — Play 튜닝 대상)
+        internal const float TamingRearRecoverDelay = 1.5f;
+        float _tamingRecoverAt;
+        HorseEntity _tamingRecoverHorse;
 
         /// <summary>[85-P4] 길들이기 요청 — UI 측(HorseTamingUTK)이 구독해 미니게임을 열고
         /// 결과(성공=true)를 콜백으로 반환한다. 어셈블리 순환 방지 이벤트(EInteractionPromptBridge 선례).</summary>
@@ -182,6 +212,8 @@ namespace ProjectName.Systems
             NormalizeHorseScale(go);   // [195차 P5] 크기 정규화 — "찌그러진 로드" 수리(아래 헬퍼)
             GroundTo(go.transform);
 
+            // [217차 P2] 리타깃 보정 클립 배선 — 품종별 컨트롤러가 대상 리그 전용 보정 클립(Retarget217)을
+            // 사용하므로 애니메이터 재부착이 안전해짐. Idle/Walk/Gallop/Rear 전부 실애니.
             var anim = go.GetComponentInChildren<Animator>();
             if (anim == null) anim = go.AddComponent<Animator>();
             var ctrl = Resources.Load<RuntimeAnimatorController>(spec.ctrlPath);
@@ -192,24 +224,6 @@ namespace ProjectName.Systems
                 anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             }
             else Debug.LogWarning("[Horse] 컨트롤러 로드 실패: " + spec.ctrlPath);
-
-            // [207차 P2] 클립 루트 회전 보정 배선 — GLB 아마추어 루트 본("Root")이 클립(갈색말 Take 001 등)에
-            // 의해 옆으로 눕는 결함의 런타임 수리(HorseRootPoseLock — 클래스 주석 참조). 컨트롤러 할당 직후
-            // 같은 프레임 캡처 = Animator 첫 평가 전 바인드 자세 확보(이 순서 엄수).
-            // 3품종 단일 경로(SpawnHorse) 적용 — SpawnHorses/TestSceneSpawn 자동 커버(별도 배선 없음).
-            Transform root = null;
-            var horseTransforms = go.GetComponentsInChildren<Transform>(true);
-            for (int i = 0; i < horseTransforms.Length; i++)
-            {
-                if (horseTransforms[i].name == "Root") { root = horseTransforms[i]; break; }
-            }
-            if (root != null)
-            {
-                var lockComp = go.AddComponent<HorseRootPoseLock>();
-                lockComp.RootBone = root;
-                lockComp.CaptureBindPose();   // Animator 첫 평가 전 캡처 — 이 순서 엄수
-            }
-            else Debug.LogWarning("[Horse][207차 P2] 루트 본('Root') 미발견 — 클립 루트 회전 보정 스킵(폴백 안전)");
 
             _horses.Add(new HorseEntity { root = go, anim = anim, state = HorseState.Wild, breed = spec.breed });
             Debug.Log("[Horse] 야생 말 스폰: " + spec.breed + " @ " + go.transform.position);
@@ -336,12 +350,27 @@ namespace ProjectName.Systems
             EnsurePlayer();
             if (_playerT == null) return;
 
-            // [무번호 86-P3] 발길질 복귀 — Rear 상태 출구 전이 없음(m_Transitions: []) → 쿨다운 경과 후 로코모션 복귀
+            // [무번호 86-P3] 발길질 복귀 — Rear 상태 출구 전이 없음(m_Transitions: []) → 쿨다운 경과 후 로코모션 복귀.
+            // [발길질 복귀 확장] 직전 로코모션 복귀 — Speed 임계로 Walk/Gallop 재개(질주 중 발길질 → 즉시 질주 재개).
+            //   탑승 해제된 말은 정지 복귀(잔존 Speed로 달리기 애니만 남는 낭비 방지).
             if (_kickRecoverHorse != null && Time.time >= _kickRecoverAt)
             {
-                if (_kickRecoverHorse.anim != null) _kickRecoverHorse.anim.CrossFade("Idle", 0.15f);
+                if (_kickRecoverHorse.anim != null)
+                {
+                    if (_kickRecoverHorse == _mounted) RestoreLocomotionAfterKick(_kickRecoverHorse);
+                    else _kickRecoverHorse.anim.CrossFade("Idle", 0.15f);
+                }
                 _kickRecoverHorse = null;
                 _kickRecoverAt = 0f;
+            }
+
+            // [길들이기 실패 회복] — Rear 상태도 출구 전이 0건+클립 루프라 무한 앞들기 → 대기시간 경과 후 정지 복귀.
+            //   발길질 복귀 패턴(쿨다운 후 CrossFade) 확장. 야생 말은 Speed 미구동(0)이라 정지 복귀가 정상 경로.
+            if (_tamingRecoverHorse != null && Time.time >= _tamingRecoverAt)
+            {
+                if (_tamingRecoverHorse.anim != null) _tamingRecoverHorse.anim.CrossFade("Idle", 0.15f);
+                _tamingRecoverHorse = null;
+                _tamingRecoverAt = 0f;
             }
 
             if (_mounted != null)
@@ -389,7 +418,10 @@ namespace ProjectName.Systems
             else
             {
                 // [85-P6] 실패 리액션 — 앞발 들고 서기 연출(Rear 상태 직접 재생, 시스템이 복귀 재생)
+                // [길들이기 실패 회복] Rear 출구 전이 0건+클립 루프 → 1사이클 대기 후 정지 복귀 스케줄(무한 앞들기 방지)
                 h.anim?.Play("Rear");
+                _tamingRecoverHorse = h;
+                _tamingRecoverAt = Time.time + TamingRearRecoverDelay;
                 Debug.Log("[Horse] ❌ 길들이기 실패 — " + h.breed + " 재도전 가능");
             }
         }
@@ -431,6 +463,23 @@ namespace ProjectName.Systems
             Debug.Log($"[Horse][206차] 안장 시각 부착 — {h.breed} 등 높이 {backY:F2}m, 안장 폭 {SaddleWidthRatio * HorseTargetLength:F2}m (Play 튜닝 대상)");
         }
 
+        // ── [시트 스냅] 탑승 좌석 높이 산출 — SaddleVisual 렌더러 bounds 상단을 말 로컬 Y로 환산 ──
+        //   x/z는 말 중심(0) 유지 — 안장도 등 중앙 배치(부착 경로와 동일 기준)라 축 정렬 일치.
+        //   안장 시각물 부재(세이브 복원분 등) 시 기존 고정 높이 배치 폴백(계약 유지).
+        static float ResolveSeatY(HorseEntity h)
+        {
+            if (h?.root == null) return SeatFallbackY;
+            var saddle = h.root.transform.Find("SaddleVisual");
+            if (saddle == null) return SeatFallbackY;   // 폴백 — 기존 고정 높이 배치(계약 유지)
+            var sRenderers = saddle.GetComponentsInChildren<Renderer>();
+            if (sRenderers.Length == 0) return SeatFallbackY;
+            var sb = sRenderers[0].bounds;
+            for (int i = 1; i < sRenderers.Length; i++) sb.Encapsulate(sRenderers[i].bounds);
+            // 안장 상면(월드 bounds 최상단) → 말 루트 로컬 Y(회전/스케일 반영 역변환) — 상면 트림만큼 내려 앉힘
+            var topLocal = h.root.transform.InverseTransformPoint(sb.center.x, sb.max.y, sb.center.z);
+            return topLocal.y - SeatYInset;
+        }
+
         // ── [85-P5] 탑승/하차 ──
         void Mount(HorseEntity h)
         {
@@ -438,11 +487,27 @@ namespace ProjectName.Systems
             _mounted = h;
             _preMountPlayerPos = _playerT.position;
             _playerT.SetParent(h.root.transform, false);
-            _playerT.localPosition = new Vector3(0f, 1.05f, 0f);   // 안장부(스포등 위) — Play 튜닝 대상
+            // [216차 P-R1] 플레이어 스케일 보정 — 말 루트 균일 스케일(×2.11) 상속으로 2.11배 거대화 방지.
+            //   localScale 역수 보정은 플레이어 렌더/캡슐을 1×로 되돌리고, localPosition(말 로컬 공간)은
+            //   플레이어 자기 스케일과 무관해 안장 월드 위치 불변.
+            _preMountPlayerScale = _playerT.localScale;
+            float horseScale = h.root.transform.localScale.x;   // 스폰 시 말은 씬 루트(부모 없음) — localScale≡월드 스케일. 206차 소스핀 부분문자열 충돌 회피([216차 P-R1])
+            _playerT.localScale = horseScale > 0.001f ? new Vector3(1f / horseScale, 1f / horseScale, 1f / horseScale) : Vector3.one;
+            // [시트 스냅] 좌석 높이 — 안장 상면 bounds 최상단을 말 로컬 Y로 환산해 스냅(x/z는 말 중심 유지).
+            //   안장 부재(세이브 복원분 등) 시 기존 고정 높이 배치 폴백(ResolveSeatY). 상면 트림은 SeatYInset(Play 튜닝 대기).
+            _playerT.localPosition = new Vector3(0f, ResolveSeatY(h), 0f);
             _playerT.localRotation = Quaternion.identity;
-            if (_playerMover != null) _playerMover.enabled = false;
+            // [215차 P-M1] PlayerMovement 전체 disable 제거 — 카메라 팔로우(ApplyFollowCamera, PlayerMovement
+            //   LateUpdate 소속)까지 동결시키던 근원. 컴포넌트는 상시 enabled 유지, WASD 이동 봉합은
+            //   PlayerMovement 내 이동/중력 경로의 IsMounted 게이트([215차 P-M1])가 대신한다.
+            MountLocomotion.ResetGroundDiag();   // [215차 P-M1] 접지 진단 리셋 — 탑승 첫 Tick에서 1행 비교 로그
             _playerParented = true;
-            h.anim.SetFloat("Speed", 0f);
+            if (h.anim != null)
+            {
+                h.anim.SetFloat("Speed", 0f);   // [214차 P4] 애니 미부착(null) 가드 — 승마 NRE 금지
+                // [탑승 애니 리셋] Rear 잔존 상태로 탑승하는 것 차단 — 전이 조건 무관 CrossFade로 정지 강제 복귀
+                h.anim.CrossFade("Idle", 0.15f);
+            }
             // [무번호 86-P2] 승마 자세 — 기존 Sit 파이프라인(SitDown→SitHold→SitUp) 진입 + 발길질 게이트 플래그
             IsMounted = true;
             var mountDriver = _playerT.GetComponentInChildren<HumanoidClipDriver>();
@@ -455,9 +520,11 @@ namespace ProjectName.Systems
             var h = _mounted;
             if (h == null || _playerT == null) return;
             _playerT.SetParent(null, true);
+            _playerT.localScale = _preMountPlayerScale;   // [216차 P-R1] 탑승 전 스케일 복원 — 하차 후 잔존 축소 방지
             var dropPos = h.root.transform.position + h.root.transform.right * 1.2f;
             _playerT.position = new Vector3(dropPos.x, h.root.transform.position.y + 0.2f, dropPos.z);
-            if (_playerMover != null) _playerMover.enabled = true;
+            // [215차 P-M1] 재활성 행 제거(멱등) — Mount()의 disable 제거와 짝. PlayerMovement는 상시 enabled
+            //   (카메라 팔로우 생존). _playerMover 필드·EnsurePlayer 바인딩은 유지 — 잔존 참조 없음(CS0103 없음).
             _playerParented = false;
             _mounted = null;
             // [무번호 86-P2/P3] 승마 자세 해제 + 발길질 게이트 해제
@@ -495,6 +562,18 @@ namespace ProjectName.Systems
                 target.TakeDamage(dmg, dir, "melee");
             }
             Debug.Log($"[Horse] 발길질 — 피해 {dmg:F0} / 판정 콜라이더 {hits.Length}건");
+        }
+
+        // ── [발길질 복귀 확장] Rear 연출 종료 후 직전 로코모션 복귀 ──
+        //   Speed 임계(≥3 질주 / >0.1 걷기 / 그 외 정지)는 컨트롤러 전이 임계(0.1/3.0)와 정합 —
+        //   질주 중 발길질 → 쿨다운 경과 후 즉시 질주 재개(정지 하향 없음). CrossFade는 전이 조건 무관 상태 이탈.
+        static void RestoreLocomotionAfterKick(HorseEntity h)
+        {
+            if (h?.anim == null) return;
+            float speed = h.anim.GetFloat("Speed");
+            if (speed >= KickGallopThreshold) h.anim.CrossFade("Gallop", 0.15f);
+            else if (speed > KickWalkThreshold) h.anim.CrossFade("Walk", 0.15f);
+            else h.anim.CrossFade("Idle", 0.15f);
         }
 
         static float ResolveKickDamage()

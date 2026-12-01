@@ -227,13 +227,14 @@ namespace ProjectName.Systems
                 // Actual octagon openings: N Bedroom; NW/W Craft; NE/E Storage; SW Barracks; SE Alchemy;
                 // S is the entry hall. No portal directly joins two named rooms.
                 Wall("Lobby_North", lobby[0], lobby[1], portalWidth, portalHeight, 0f, "Lobby", "Bedroom"),
-                Wall("Lobby_NorthEast", lobby[1], lobby[2], portalWidth, portalHeight, 0f, "Lobby", "Storage"),
+                // [223차] 설계도 정합 — 대각벽 문을 모서리 측으로 이동(설계도 대각벽 중앙은 벤치). [223차-후2] 포탈 ±5.0 모서리 최대 후퇴(문턱 ±3.4 — |offset|+1.6≤halfLen 6.708 통과). 기능 포탈 유지 — 잠금문(CastleInteriorBuilder)은 DoorwayOffset 자동 반영.
+                Wall("Lobby_NorthEast", lobby[1], lobby[2], portalWidth, portalHeight, 5.0f, "Lobby", "Storage"),   // b단(30,8) 모서리측
                 Wall("Lobby_East", lobby[2], lobby[3], portalWidth, portalHeight, 0f, "Lobby", "Storage"),
-                Wall("Lobby_SouthEast", lobby[3], lobby[4], portalWidth, portalHeight, 0f, "Lobby", "Alchemy"),
+                Wall("Lobby_SouthEast", lobby[3], lobby[4], portalWidth, portalHeight, 5.0f, "Lobby", "Alchemy"),   // b단(18,−14) 모서리측
                 Wall("Lobby_South", lobby[4], lobby[5], 4f, portalHeight, 0f, "Lobby", "EntryHall"),
-                Wall("Lobby_SouthWest", lobby[5], lobby[6], portalWidth, portalHeight, 0f, "Lobby", "Barracks"),
+                Wall("Lobby_SouthWest", lobby[5], lobby[6], portalWidth, portalHeight, -5.0f, "Lobby", "Barracks"), // a단(−18,−14) 모서리측
                 Wall("Lobby_West", lobby[6], lobby[7], portalWidth, portalHeight, 0f, "Lobby", "Craft"),
-                Wall("Lobby_NorthWest", lobby[7], lobby[0], portalWidth, portalHeight, 0f, "Lobby", "Craft"),
+                Wall("Lobby_NorthWest", lobby[7], lobby[0], portalWidth, portalHeight, -5.0f, "Lobby", "Craft"),    // a단(−30,8) 모서리측
 
                 // N bedroom and uninterrupted NW/W and NE/E wings (each pair is one connected room).
                 Wall("Bedroom_West", new Vector2(-18f, 14f), new Vector2(-18f, z)),

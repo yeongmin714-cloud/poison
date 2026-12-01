@@ -29,13 +29,13 @@ namespace ProjectName.Tests.EditMode
                 "[32] 공유 캐시 인스턴스 복제 — 캐시 직접 변조 금지(빌더 간 오염 방지).");
         }
 
-        // ── InteriorFurnishingPass — 국가 키 폐기(무번호 15 오버레이도 동일 단일 소스) ──
+        // ── InteriorFurnishingPass — 바닥 생성 완전 부재(220차 창고 오버레이 폐지 — 전 구획 기반 바닥 단일 렌더) ──
         [Test]
         public void Source_32_FurnishingPass_Delegates()
         {
             string src = Read("Assets/Scripts/Systems/InteriorFurnishingPass.cs");
-            Assert.That(src, Does.Contain("InteriorQualityBaseline.GetCommonInteriorFloorMat();"),
-                "[32] 성 가구 패스 오버레이도 공통 석타일 위임.");
+            Assert.That(src, Does.Not.Contain("GetCommonInteriorFloorMat();"),
+                "[32→220차] 가구 패스의 바닥 머티리얼 제작 완전 폐지 — 바닥은 빌더 기반 단일 렌더로 통합(사용자 지시 전 구획 동일화).");
             Assert.That(src, Does.Not.Contain("castleStone_"),
                 "[32] 국가별 바닥 키(castleStone_{nationStyle}) 폐기 — 씬 통일 계약.");
         }

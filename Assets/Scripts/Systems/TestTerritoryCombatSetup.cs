@@ -95,7 +95,7 @@ namespace ProjectName.Systems
             _monsterPos = new Vector3(_monsterPos.x, monsterY, _monsterPos.z);
 
             EnsureGameManager();
-            SetupCamera();      // 2026-09-10: SetupPlayer보다 먼저 — PlayerMovement.Awake의 "카메라 없음! 생성" 에러 방지
+            SetupCamera();      // SetupPlayer보다 먼저 — 카메라를 먼저 확정해 PlayerMovement.Awake 취득 체인이 실패/원점 생성 없이 바인딩하게(214차 P2: RegisterFollowCamera 조기 등록)
             SetupPlayer();
             P0Time("SetupGround", SetupGround);   // [147차] P0 계측(§6-3 ②)
             SetupLight();
@@ -1692,6 +1692,12 @@ namespace ProjectName.Systems
                 camGO.AddComponent(tdcType);
             if (camGO.GetComponent<AudioListener>() == null)
                 camGO.AddComponent<AudioListener>();
+
+            // [214차 P2] 셋업 주도 조기 등록 — 채택/생성한 카메라를 PlayerMovement 팔로우 카메라로 조기 확정
+            // (SetupCamera가 SetupPlayer보다 선행해도 무효 없음 — RegisterFollowCamera가 적립 슬롯으로 처리).
+            // 원점 생성 카메라도 첫 LateUpdate에서 팔로우 오빗 위치로 이동되며, 조준 가드의 원점 기각 항은
+            // 이동 전 프레임의 발사 시도만 방어한다(플레이어 클릭 시점엔 팔로우 위치로 수렴 완료).
+            PlayerMovement.RegisterFollowCamera(cam);
 
             Debug.Log("[TestTerritoryCombat] ✅ 카메라 설정 완료");
         }

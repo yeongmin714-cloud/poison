@@ -18,6 +18,9 @@ namespace ProjectName.Tests.EditMode
     ///  ③ IsPlausibleAimCamera 가드(원거리 200m false / 근거리 true / 파괴·비활성·비활성화·null false)
     ///  ④ ResolveBowAimCamera 양분기(팔로우 1순위 + Camera.main 폴백) 가드 소스핀 + 1회 경고
     ///  ⑤ [BowAim] 발사 로그 camPos 소스핀(재발 시 즉시 판별용)
+    /// [214차 P2] 추가 A계열:
+    ///  ⑥ A3b — IsPlausibleAimCamera 원점 매몰 기각(sqrMagnitude<0.25f) 케이스(11-28 로그 camPos=(0,0,0) 재발 차단)
+    ///  ⑦ A6 — PlayerMovement 원점 신규 생성 분기 소멸 핀 + RegisterFollowCamera 신설/SetupCamera 배선 핀
     /// 실행 판정은 QA 서브에이전트 증거로 확정(구현 서브에이전트는 Unity 배치를 실행하지 않음).
     /// </summary>
     public class HorseArrowCamera207Tests
@@ -149,6 +152,29 @@ namespace ProjectName.Tests.EditMode
         }
 
         [Test]
+        public void A3b_IsPlausibleAimCamera_RejectsOriginEntombedCamera()
+        {
+            UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+            _playerGo = new GameObject("214_Player");
+            Transform player = _playerGo.transform;
+            player.position = new Vector3(0f, 1f, 8f);   // 11-28 실측 — 플레이어가 원점 근처(~8m)여도 기각되어야 한다
+
+            _camGoA = new GameObject("214_OriginCamera");
+            Camera originCam = _camGoA.AddComponent<Camera>();
+            originCam.transform.position = Vector3.zero;   // [BowAim] camPos=(0,0,0)·camId=-2552 실측 재현
+            Assert.That(PlayerMovement.IsPlausibleAimCamera(originCam, player), Is.False,
+                "[214차 P2] 원점 매몰 카메라(camPos=(0,0,0))는 활성·근거리(실측 ~8m)라도 기각 — " +
+                "60m 거리 규칙만으로는 무력화되던 방어선 보강(위치 sqrMagnitude<0.25f).");
+
+            // 원점 밖(0.5m 초과) 근거리 카메라는 기각 항 통과 — 60m 규칙과 병존(과잉 차단 금지).
+            _camGoB = new GameObject("214_OffOriginCamera");
+            Camera offOrigin = _camGoB.AddComponent<Camera>();
+            offOrigin.transform.position = new Vector3(0f, 0.6f, 0.8f);   // sqrMagnitude = 1.0 > 0.25
+            Assert.That(PlayerMovement.IsPlausibleAimCamera(offOrigin, player), Is.True,
+                "[214차 P2] 원점 기각 항은 원점 반경 0.5m 초과 카메라를 건드리지 않는다 — 기존 가드 매트릭스 무손상.");
+        }
+
+        [Test]
         public void A4_ResolveBowAimCamera_BothBranches_Guarded()
         {
             string src = Src("Assets/Scripts/Systems/PlayerCombat.cs");
@@ -169,14 +195,37 @@ namespace ProjectName.Tests.EditMode
             Assert.That(src, Does.Contain("camPos={aimCamera.transform.position}"),
                 "[207차 P1] [BowAim] 발사 로그에 camPos(카메라 원점 좌표) 포함 — 재발 시 즉시 판별용.");
         }
+
+        [Test]
+        public void A6_OriginCameraCreationBranch_Removed_And_SetupWiresRegisterFollowCamera()
+        {
+            string movement = Src("Assets/Scripts/Systems/PlayerMovement.cs");
+            Assert.That(movement, Does.Not.Contain("카메라를 생성합니다"),
+                "[214차 P2] '씬에 카메라가 없습니다! 카메라를 생성합니다' 원점 신규 생성 분기 소멸 — " +
+                "원점 매몰 카메라가 FollowCamera로 봉인되던 근원 제거(11-28 로그 camPos=(0,0,0)·camId=-2552).");
+            Assert.That(movement, Does.Not.Contain("Created default Main Camera"),
+                "[214차 P2] 원점 신규 생성 성공 로그 소멸 — 생성 자체가 없어야 한다(미발견 시 null 유지 계약).");
+            Assert.That(movement, Does.Not.Contain("new GameObject(\"Main Camera\")"),
+                "[214차 P2] PlayerMovement 내 카메라 생성 코드 완전 소멸 — 셋업 부트가 만든 실렌더 카메라만 사용.");
+            Assert.That(movement, Does.Contain("public static void RegisterFollowCamera(Camera cam)"),
+                "[214차 P2] 셋업 주도 조기 등록 API 신설 핀 — 타이밍과 무관한 단일 진실원 조기 확정.");
+            Assert.That(movement, Does.Contain("씬에 카메라가 없습니다"),
+                "[214차 P2] 미발견 시 스로틀 로그 유지 핀 — 조용한 실패(진단 불가)가 아니라 대기+재시도를 기록.");
+
+            string setup = Src("Assets/Scripts/Systems/TestTerritoryCombatSetup.cs");
+            Assert.That(setup, Does.Contain("PlayerMovement.RegisterFollowCamera(cam);"),
+                "[214차 P2] TestTerritoryCombatSetup.SetupCamera가 카메라 생성/채택 확정 직후 등록 API를 호출해야 한다.");
+        }
     }
 
     /// <summary>
-    /// [207차 P2] 말 클립 루트 회전 보정 계약 — HorseRootPoseLock(캡처→LateUpdate 복원) + SpawnHorse 배선.
-    /// 배경(P0 프로브 실측): 애니 적용 포즈A — 루트 본 localEuler=(270,0,0) = 옆으로 누움. 애니 무 포즈B —
-    /// Root localEuler=(0,0,0) = 정립. 근원 = 클립이 루트 본 회전을 구동 → 바인드 자세 캡처 후 LateUpdate 복원.
+    /// [214차 P4 → 217차 P2 전환] 말 포즈 계약 — 원 리그 클립의 회전 채널이 GLB 골격과 불호환(구동 본 세계회전은
+    /// 원 리그와 일치하지만 GLB 바인드와는 최대 169도 차이 — 서로 다른 골격)으로 애니메이터 부착을 철수했던 것을,
+    /// 대상 리그 전용 보정 클립(Retarget217) 베이크 완료에 따라 애니메이터 부착 + 컨트롤러 할당으로 복원한다.
+    /// 절차 컴포넌트(미세 idle/보행 합성)는 부착 철수 — 실애니와 동일 본 경합 방지(클래스는 폴백으로 유지).
+    /// 207차 루트 고정 컴포넌트는 철수 상태 유지.
     /// </summary>
-    public class HorseRootPoseLock207Tests
+    public class HorseBindPose214Tests
     {
         private static BindingFlags All
         {
@@ -184,94 +233,63 @@ namespace ProjectName.Tests.EditMode
         }
 
         [Test]
-        public void H1_SpawnHorse_Wires_RootPoseLock()
+        public void H1_SpawnHorse_AnimatorRestored_RealClips()
         {
             string src = System.IO.File.ReadAllText("Assets/Scripts/Systems/HorseMountSystem.cs");
-            int fn = src.IndexOf("void SpawnHorse(BreedSpec", System.StringComparison.Ordinal);
-            Assert.That(fn, Is.GreaterThanOrEqualTo(0), "[207차 P2] SpawnHorse 정의가 존재해야 한다.");
-            int end = src.IndexOf("static void NormalizeHorseScale", fn, System.StringComparison.Ordinal);
-            Assert.That(end, Is.GreaterThan(fn), "[207차 P2] SpawnHorse 본문 경계(NormalizeHorseScale) 탐색 가능.");
-            string body = src.Substring(fn, end - fn);
-
-            Assert.That(body, Does.Contain("GetComponentsInChildren<Transform>(true)"),
-                "[207차 P2] 루트 본 탐색 — 비활성 포함 전체 자식 Transform 대상.");
-            Assert.That(body, Does.Contain("name == \"Root\""),
-                "[207차 P2] GLB 아마추어 루트 본 이름(\"Root\") 탐색 핀.");
-            Assert.That(body, Does.Contain("AddComponent<HorseRootPoseLock>()"),
-                "[207차 P2] HorseRootPoseLock 부착 배선.");
-            Assert.That(body, Does.Contain("lockComp.RootBone = root;"),
-                "[207차 P2] 루트 본 주입 배선.");
-            Assert.That(body, Does.Contain("lockComp.CaptureBindPose();"),
-                "[207차 P2] 바인드 자세 캡처 호출(컨트롤러 할당 직후 같은 프레임 — 순서 계약).");
-            int capturePos = body.IndexOf("lockComp.CaptureBindPose();", System.StringComparison.Ordinal);
-            int addPos = body.IndexOf("_horses.Add(new HorseEntity", System.StringComparison.Ordinal);
-            Assert.That(capturePos, Is.LessThan(addPos),
-                "[207차 P2] 캡처는 엔티티 등록(_horses.Add) 이전 — Animator 첫 평가 전 캡처 순서 계약.");
+            Assert.That(src, Does.Contain("GetComponentInChildren<Animator>()"),
+                "[217차 P2] 애니메이터 재부착 복원 — 프리팹 내장 애니메이터 재사용, 부재 시 신설.");
+            Assert.That(src, Does.Contain("runtimeAnimatorController"),
+                "[217차 P2] 컨트롤러 할당 복원 — 품종별 컨트롤러가 보정 클립 4상태를 구동(실애니 계약).");
+            Assert.That(src, Does.Contain("AnimatorCullingMode.AlwaysAnimate"),
+                "[217차 P2] 컬링 모드 상시 갱신 — 화면 밖에서도 보행 포즈 갱신 유지.");
+            Assert.That(src, Does.Not.Contain("HorseRootPoseLock"),
+                "[214차 P4] 207차 루트 고정 컴포넌트 철수 — 잔여 왜곡(다리 뒤집힘)의 원인 제거.");
+            Assert.That(src, Does.Not.Contain("AddComponent<HorseAmbientIdle>()"),
+                "[217차 P2] 절차 미세 idle 부착 철수 — 실애니와 동일 본 경합 방지(타입 자체는 폴백 유지).");
+            Assert.That(src, Does.Not.Contain("AddComponent<HorseGaitSynth>"),
+                "[217차 P2] 절차 보행 부착 철수 — 실애니와 동일 본 경합 방지(타입 자체는 폴백 유지).");
+            Assert.That(src, Does.Contain("AmbientSway"),
+                "[214차 P4] 순수 sway 판정 함수 핀 — 폴백 코드 유지(EditMode 직접 검증 가능 구조).");
         }
 
         [Test]
-        public void H2_RootPoseLock_Capture_Then_LateUpdate_Restores()
+        public void H2_AmbientSway_PureFunction()
         {
-            System.Type lockType = typeof(HorseMountSystem).GetNestedType(
-                "HorseRootPoseLock", BindingFlags.Public | BindingFlags.NonPublic);
-            Assert.That(lockType, Is.Not.Null, "[207차 P2] HorseRootPoseLock private 중첩 타입 존재.");
-            Assert.That(lockType.IsSubclassOf(typeof(MonoBehaviour)), Is.True,
-                "[207차 P2] HorseRootPoseLock은 MonoBehaviour — LateUpdate 복원 계약 전제.");
-
-            GameObject bindGo = new GameObject("207_RootBone");
-            GameObject lockGo = new GameObject("207_PoseLock");
-            try
+            System.Type idleType = null;
+            foreach (var nested in typeof(HorseMountSystem).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
             {
-                bindGo.transform.localRotation = Quaternion.identity;
-                Component lockComp = lockGo.AddComponent(lockType);
-                Assert.That(lockComp, Is.Not.Null, "[207차 P2] private 중첩 MonoBehaviour 인스턴스화 가능.");
-
-                lockType.GetField("RootBone", All).SetValue(lockComp, bindGo.transform);
-                lockType.GetMethod("CaptureBindPose", All).Invoke(lockComp, null);
-                Quaternion bind = bindGo.transform.localRotation;
-
-                bindGo.transform.localRotation = Quaternion.Euler(270f, 0f, 0f);
-                lockType.GetMethod("LateUpdate", BindingFlags.NonPublic | BindingFlags.Instance)
-                    .Invoke(lockComp, null);
-
-                Assert.That(Quaternion.Angle(bindGo.transform.localRotation, bind), Is.LessThan(0.01f),
-                    "[207차 P2] LateUpdate 복원 — 클립이 변형한(270° 눕힘) localRotation이 캡처 바인드 자세로 복원.");
+                if (nested.Name == "HorseAmbientIdle") { idleType = nested; break; }
             }
-            finally
-            {
-                Object.DestroyImmediate(lockGo);
-                Object.DestroyImmediate(bindGo);
-            }
+            Assert.That(idleType, Is.Not.Null, "[214차 P4] HorseAmbientIdle private 중첩 타입 존재.");
+            Assert.That(idleType.IsSubclassOf(typeof(MonoBehaviour)), Is.True,
+                "[214차 P4] HorseAmbientIdle은 MonoBehaviour — AddComponent 부착 계약 전제.");
+            Assert.That(idleType.GetMethod("CaptureBindPose", All), Is.Not.Null,
+                "[214차 P4] CaptureBindPose 멤버 존재 — 바인드 로컬회전 캡처 계약.");
+            var sway = idleType.GetMethod("AmbientSway",
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.That(sway, Is.Not.Null,
+                "[214차 P4] AmbientSway 순수 판정 함수 존재 — 클립 구동 없는 sway 합성.");
+
+            Quaternion bind = Quaternion.Euler(10f, 20f, 30f);
+            Quaternion atZero = (Quaternion)sway.Invoke(null, new object[] { bind, 0f, 2.5f, 0.35f });
+            Assert.That(atZero, Is.EqualTo(bind),
+                "[214차 P4] 위상 0 — sway는 항등(바인드 자세 불변).");
+
+            Quaternion swayed = (Quaternion)sway.Invoke(null, new object[] { bind, 0.25f, 2.5f, 0.35f });
+            float angle = Quaternion.Angle(bind, swayed);
+            Assert.That(angle, Is.GreaterThan(0f).And.LessThanOrEqualTo(3f),
+                "[214차 P4] sway 각도는 (0, 3]도 — 미세 진동 범위(파괴적 변형 금지, 진폭 상한 2.5도).");
         }
 
         [Test]
-        public void H3_RootPoseLock_Uncaptured_LateUpdate_IsNoOp()
+        public void H3_MountLocomotion_AnimNullGuard()
         {
-            System.Type lockType = typeof(HorseMountSystem).GetNestedType(
-                "HorseRootPoseLock", BindingFlags.Public | BindingFlags.NonPublic);
-            Assert.That(lockType, Is.Not.Null, "[207차 P2] HorseRootPoseLock private 중첩 타입 존재.");
-
-            GameObject bindGo = new GameObject("207_RootBone_Guard");
-            GameObject lockGo = new GameObject("207_PoseLock_Guard");
-            try
-            {
-                Quaternion deformed = Quaternion.Euler(10f, 20f, 30f);
-                bindGo.transform.localRotation = deformed;
-
-                Component lockComp = lockGo.AddComponent(lockType);
-                lockType.GetField("RootBone", All).SetValue(lockComp, bindGo.transform);
-                // CaptureBindPose 미호출 — LateUpdate는 캡처 전 포즈 불변 가드
-                lockType.GetMethod("LateUpdate", BindingFlags.NonPublic | BindingFlags.Instance)
-                    .Invoke(lockComp, null);
-
-                Assert.That(Quaternion.Angle(bindGo.transform.localRotation, deformed), Is.LessThan(0.01f),
-                    "[207차 P2] 미캡처 상태 LateUpdate는 포즈를 건드리지 않는다(가드 — 캡처 전 오염 금지).");
-            }
-            finally
-            {
-                Object.DestroyImmediate(lockGo);
-                Object.DestroyImmediate(bindGo);
-            }
+            string loco = System.IO.File.ReadAllText("Assets/Scripts/Systems/MountLocomotion.cs");
+            Assert.That(loco, Does.Contain("if (anim != null)"),
+                "[214차 P4] MountLocomotion 애니 참조 null 가드 — anim=null 전달 시 무영향 계약.");
+            string src = System.IO.File.ReadAllText("Assets/Scripts/Systems/HorseMountSystem.cs");
+            Assert.That(src, Does.Contain("_kickRecoverHorse.anim != null"),
+                "[214차 P4] 발길질 복귀 애니 참조 null 가드 유지 — anim=null 시 NRE 금지.");
         }
     }
 

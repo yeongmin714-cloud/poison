@@ -1529,8 +1529,17 @@ namespace ProjectName.Systems
             if (fistOrSword)
                 Debug.Log($"[CombatInput] melee route={(useMeleeCombo ? "HumanoidClipDriver combo" : "legacy fallback")} driverReady={comboReady}");
 
-            if (ShouldRejectMeleeAttack(comboActive, comboFollowup, expiredComboRestart, canAttack)
-                || (useSpearDriver && !canAttack && !spearFollowup && !spearRestart))
+            // [214차 P1] 창 게이트 1식 — 창 입력 시 melee 콤보 3플래그(comboActive/comboFollowup/expiredComboRestart)는
+            // 전부 false(ShouldUseMeleeCombo = fistOrSword && ready) → 구 거절식 첫 항이 항상 !canAttack이 되어
+            // 스피어 쿨다운(WeaponData.Spear.attackSpeed=1.5s) 밴드 안의 클릭2를 거절했다(11-28 로그 실측:
+            // "attack rejected type=Spear ... spearFollowup=True" + "Spear segment accepted=2" 0건).
+            // 우변 스피어 우회절은 !canAttack이 참일 때만 의미가 있어 논리적으로 도달 불가한 죽은 코드였다.
+            // 수리: 창은 창 플래그가 권위 판정, melee 거절식은 비창(fist/sword) 경로에만 적용.
+            // HumanoidClipDriver 계약 무수정 — 0~1.8s 클릭2=팔로업(스윙2), ≥1.8s=만료 재시작(SpearFollowupClickWindow).
+            bool rejected = useSpearDriver
+                ? (!canAttack && !spearFollowup && !spearRestart)
+                : ShouldRejectMeleeAttack(comboActive, comboFollowup, expiredComboRestart, canAttack);
+            if (rejected)
             {
                 Debug.Log($"[CombatInput] attack rejected type={_currentWeapon?.weaponType.ToString() ?? "none"} "
                     + $"comboActive={comboActive} followup={comboFollowup} expiredRestart={expiredComboRestart} cooldownReady={canAttack} "

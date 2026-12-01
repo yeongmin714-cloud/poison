@@ -535,10 +535,18 @@ namespace ProjectName.Systems
         // [무번호 86-P2] 승마 자세 — 기존 Sit 파이프라인(SitDown→SitHold→SitUp) 재용. 컨트롤러 무수정.
         /// <summary>탑승 중 앉기 홀드 플래그. _anim 부재(EditMode 등) 환경에서도 플래그만 전이한다.</summary>
         public bool IsMountedPose { get; private set; }
+        // [215차 P-M2] IsMountedPose 소비 게이트는 UpdatePlayer의 로코모션 갱신 흐름에 존재한다.
+        // 실측 근거(Player_AC): SitHold 진출 전이 전무(m_Transitions: []) — SitHold 이탈은 전부
+        // AnyState 전이(Roll/Jump/JumpBack/RunToWalk 트리거 + IsStealthed Bool)이므로 드라이버가
+        // Idle/이동/착지 계열 파라미터·트리거 갱신을 스킵하는 것이 유일한 자세 고정 수단.
+        // 이 API(SetTrigger 경로)는 게이트와 무관 — 해제 트리거 SitUp이 막히지 않게
+        // "플래그 반전이 SetTrigger보다 선행"하는 아래 구조를 유지할 것:
+        // SetMounted(false)는 IsMountedPose=false를 먼저 확정하므로 같은 프레임의 게이트가 이미 OFF,
+        // SitUp AnyState 전이는 무차단으로 통과한다.
         public void SetMounted(bool mounted)
         {
             if (IsMountedPose == mounted) return;
-            IsMountedPose = mounted;
+            IsMountedPose = mounted;   // [215차 P-M2] 반전 선행 계약 — SitUp 해제 경로 게이트 통과 보장
             if (_anim == null) return;
             _anim.SetTrigger(mounted ? "SitDown" : "SitUp");
         }
@@ -969,9 +977,19 @@ namespace ProjectName.Systems
             // 2026-09-10: 공격 애니 보호 — 공격 상태 유지 시간(_attackHoldUntil) 내엔 Speed를 0으로 고정해
             // Speed 조건 전이(Idle/Walk)가 공격 애니를 인터럽트하지 않게 한다.
             bool inAttackHold = Time.time < _attackHoldUntil;
-            _anim.SetFloat("Speed", inAttackHold ? 0f : _smoothedSpeed);
+            // [215차 P-M2] 승마 자세 로코모션 게이트 — IsMountedPose 소비 지점(단일 판정).
+            // 승마 중엔 Idle/이동/착지 계열 파라미터·트리거 갱신을 스킵해 SitHold 앉기 자세가
+            // Idle/Walk/Run·Crouch/Swim/Sneaky·Roll/Jump/RunToWalk 상태로 덮이지 않게 고정한다.
+            // 공격(Attack*/AttackThrust/ArcheryShot/DrawShoot)·피격(HitLight/Stun/Knockdown/Death)·
+            // 무기 스탠스(BowEnter/SpearEnter/ThrowEnter)·상호작용 계열은 게이트 대상 제외(기존 동작 보존 —
+            // 탑승 중 좌클릭=발길질은 HorseMountSystem 담당). 해제 경로(SetMounted(false)→SitUp)는
+            // 반전 선행 구조(SetMounted 참조)로 이 게이트와 무관하게 항상 통과한다.
+            bool mountedLocomotionGate = IsMountedPose;   // [215차 P-M2] 게이트 단일 판정
+            // [215차 P-M2] 승마 중 Speed 0 고정 — 공격 홀드 패턴 준용(Idle/Walk/Run 조건 전이 불발)
+            _anim.SetFloat("Speed", mountedLocomotionGate ? 0f : (inAttackHold ? 0f : _smoothedSpeed));
             // T-D3 이동 파라미터 확장: 로컬 이동 벡터 → MoveX(측면)/MoveY(전후) — 후진/선회 상태 전환용
-            if (_movement != null)
+            // [215차 P-M2] 승마 중 방향 블렌드 파라미터 갱신 스킵
+            if (_movement != null && !mountedLocomotionGate)
             {
                 Vector3 lmv = _movement.LocalMoveDirection;
                 _anim.SetFloat("MoveX", lmv.x);
@@ -979,12 +997,18 @@ namespace ProjectName.Systems
             }
 
             // T-D3+: 웅크림/수영 상태 피드(QA 발견 누락 보강) — CrouchF/B/L/R·SwimI/F 진입 조건
-            _anim.SetBool("IsCrouch", _movement != null && _movement.IsCrouching);
-            _anim.SetBool("IsSwimming", _movement != null && _movement.IsSwimming);
+            // [215차 P-M2] 승마 중 웅크림/수영 Bool 갱신 스킵 — 조건 전이 공급 중단(마지막값 유지)
+            if (!mountedLocomotionGate)
+            {
+                _anim.SetBool("IsCrouch", _movement != null && _movement.IsCrouching);
+                _anim.SetBool("IsSwimming", _movement != null && _movement.IsSwimming);
+            }
 
             // 2026-09-09: 은신 피드 추가 — 기존엔 Sneaky 상태로 가는 전이 조건이 전혀 공급되지 않아 은신 애니 미발동
             var stealth = StealthSystem.Instance;
-            _anim.SetBool("IsStealthed", stealth != null && stealth.IsStealthed);
+            // [215차 P-M2] 승마 중 은신 Bool 갱신 스킵 — IsStealthed는 AnyState 조건이므로 SitHold 이탈 직결
+            if (!mountedLocomotionGate)
+                _anim.SetBool("IsStealthed", stealth != null && stealth.IsStealthed);
 
             // 피격 애니 — PlayerHealth HP 감소 엣지 감시. 감소 순간 HitLight 트리거(Any State 전이) 발화.
             // 죽음(HP 0 도달/IsDead)은 Death 경로(TriggerDeath)가 담당하므로 여기서는 발화하지 않는다.
@@ -1206,7 +1230,9 @@ namespace ProjectName.Systems
             //   RollSideL·RollSideR 트리거는 미발화(미사용 경로 — Player_AC 상태/트리거는 존중 유지, 삭제 별도 승인).
             //   앞/뒤 롤(Roll/RollBack)은 기존 롤클립+기존 경로 무수정.)
             bool rolling = _movement != null && _movement.IsRolling;
-            if (rolling && !_prevRolling)
+            // [215차 P-M2] 승마 중 구르기 트리거 스킵(Idle/이동 계열 — Roll/RollBack은 AnyState 전이).
+            // _prevRolling·TickSideRollSpin 원복 계통은 게이트 밖 유지(멱등 북키핑 — 하차 직후 잔여 엣지 무해).
+            if (rolling && !_prevRolling && !mountedLocomotionGate)
             {
                 switch (_movement.LastRollKind)
                 {
@@ -1220,8 +1246,10 @@ namespace ProjectName.Systems
             TickSideRollSpin();  // [134차 E-3] 스핀 타이머 틱 — 롤 지속 경과 후 원복
 
             // 점프 — 상승엣지 1회 (후진 입력 중 점프면 Back_Jump)
+            // [215차 P-M2] 승마 중 점프 트리거 스킵(이동/착지 계열 — Jump/JumpBack은 AnyState 전이).
+            // _prevJumping 갱신은 게이트 밖 유지(하차 직후 잔여 엣지 차단).
             bool jumping = _movement != null && _movement.IsJumping;
-            if (jumping && !_prevJumping)
+            if (jumping && !_prevJumping && !mountedLocomotionGate)
             {
                 bool backJump = _movement.LocalMoveDirection.z < -0.2f;
                 _anim.SetTrigger(backJump ? "JumpBack" : "Jump");
@@ -1253,8 +1281,8 @@ namespace ProjectName.Systems
             // 2026-09-10: 공격 애니 보호 — _attackHoldUntil 유지 중엔 RunToWalk 트리거 발화 억제.
             // (RunToWalk는 AnyState 전이라 공격 애니 중에도 Run_to_Walk_Transition으로 인터럽트함 — normT 5% 팝 실증)
             if (_prevSpeedForTransition > 2f && _smoothedSpeed <= 2f && _anim != null
-                && Time.time >= _attackHoldUntil)
-                _anim.SetTrigger("RunToWalk");
+                && Time.time >= _attackHoldUntil && !mountedLocomotionGate)
+                _anim.SetTrigger("RunToWalk");   // [215차 P-M2] 승마 중 스킵 — RunToWalk는 AnyState 전이(SitHold 이탈 직결)
             _prevSpeedForTransition = _smoothedSpeed;
         }
 

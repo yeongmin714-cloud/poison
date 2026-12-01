@@ -1,3 +1,276 @@
+## 11-30 14:1x — 222차 — 로비 방 설계도 정합(러그 격자·입구 타일·벤치 요우·횃불·통나무) (QA GREEN — Play 대기)
+
+**사용자 지시**: "러그 격자무늬 제거+입구 돌 타일 통일 / 로비 로그 1개 / 설계도 예시 참고 재배치 — 의자 방향·크기, 벽난로·등·다른 가구 대조 후 수리."
+
+**판독(설계도 로비 4배 확대 + 현행 캡처 크롭 교차)**: 설계도 로비 = 돌 타일 바닥(입구 포함 동일)·중앙 카펫 **단색+테두리(격자 없음)**·북벽 벽난로(안에서 불타는 **통나무 1**)·대각벽 벤치 4(등받이 벽측)·횃불 6(벽난로 좌우 2+서 1+동 1+입구 2)·입구 문양 석판 3. 현행 차이 5건 확정.
+
+**수리 5건**:
+①**러그 격자 수리** — 근원: AddFloorOverlay UV=미터/TileSizeM 반복 × GetRugMat 텍스처(테두리 1바퀴 설계) → 21.6m 러그에서 테두리 21회 반복=격자 렌더. 수리: AddFloorOverlay에 `bool meterUV=true` 신설·AddRug는 `meterUV:false`(단일 UV 0..1) — Lobby_Rug·Bedroom_Carpet·House_Rug·Church_Aisle 동시 수리.
+②**입구 돌 타일 통일** — Entry_RugStrip(입구홀 러그 스트립) 폐지(설계도 부재) + **빌더 레거시 Rug_CentralAisle(2.8×6m)·Rug_Throne 폐지**(PlayerCastleInteriorBuilder:671-675 — 남측 T자 카펫 꼬리와 북측 무늬없는 붉은 띠의 근원. 핀 0건 확인 후 제거) → 입구=돌 타일+문양 석판 3만.
+③**벤치 요우 90° 수리** — 근원: PlaceWallBench `Atan2(dir.x,dir.y)`는 로컬 Z(전방)를 벽방향에 정렬 — 벤치 장축(로컬 X)이 벽에 수직 → '통나무 4개'로 보였던 실체(사용자 재보고 "로그"). 수리: `Atan2(inward.x, inward.y)` — 로컬 Z=방 중심 방향·등받이(로컬 −z)=벽측.
+④**벽난로 좌우 횃불 2 신설** — Lobby_Torch_FP_W/E(±7.9, z0−0.3, yaw 180·벽부착 targetHeight 0) — 설계도 6횃불 누락분. **FP 접두 = 기존 역어서션 핀(Lobby_Torch_NW/NE/SW/SE==0) 토큰 회피** — 주석 리터럴 오염도 회피.
+⑤**벽난로 통나무 1+화구광** — Lobby_FireplaceLog(2.8×0.55×0.9 개구부 내)+주황 점광(주의: range 8f→7f 1차 QA 실측 위반 — WarehouseStorageFigmaParity PlayerCastleLighting range≤7 핀 → 7f 정합 재런 GREEN).
+
+**검증(독립 QA)**: 컴파일 error CS **0** · 전수 EditMode **2934 중 2914 통과 / 20 실패 = baseline 1:1(신규 실패 0)** · LordInteriorDesignParityTests.Lobby_BlueprintContract 갱신+GREEN(신규 핀 4건: FP 횃불==2·FireplaceLog·Entry_RugStrip 부정·inward 요우) · 캡처 픽셀 판정(행별 밝은적색 프로파일: 스트립 y1200-1500 소멸·카펫 단색화 0.71→0.82) · vision(벤치 4개 대각벽 벽선 방향·벽난로 통나무+불빛·입구 돌 타일) · Play 미실행.
+
+**함정 사례(기록)**: ①"로그" 사용자 보고 = 벤치 요우 버그의 시각 귀속(통나무로 보임) — 오브젝트 신설이 아니라 회전 수리가 정답 ②설계도 부재 오브젝트는 패스가 아니라 **빌더(PlayerCastleInteriorBuilder)에도 잠복**(Rug_CentralAisle/Rug_Throne — 15차 왕좌 제거 누락 잔재) ③실내 조명 신설은 range≤7·intensity≤2.9 계약 핀(WarehouseStorageFigmaParity) 선확인.
+
+**Play 확인 후보**: 로비 카펫 단색+테두리·벤치 4 대각벽 등받이 벽측·입구 돌 타일(문양 석판 3)·벽난로 불꽃/통나무·횃불 6. **다음 방: 사용자 지정 대기.**
+
+## 11-30 15:0x — 222차-후속 — 로비 벤치 변(벽선) 배치 좌표 버그 수리 (QA GREEN — Play 대기)
+
+**사용자 재보고**: "여전히 이상해 — 팔각형의 변의 위치에 의자가 위치해야."
+
+**근원(1회성 프로브 LordBench222Probe 실측 — 신설 후 유지)**: `PlaceWallBench`의 `new Vector3(pos.x + off.x, 0f, pos.y + off.y)` — `pos.y`는 Vector3의 y성분(상시 0)을 읽고 z성분(pos.z)을 놓침 → **벤치 z가 항상 ±1.83(방 중앙선)에 고정** — 무번호88부터 잠복, 벤치는 팔각 변에 놓인 적이 없었음(요우 수리만으로는 위치 불변 — 요우=206.6/333.4/26.6/153.4° 정상 실측). 프로브 전 유추(vision 크롭·마커 오버레이)는 프레이밍 매핑 오류(z ±16 가정 vs 실측 orthoSize 64m=z ±32)로 엇갈림 — **픽셀 유추 전 프로브 좌표 로그가 최단 경로**.
+
+**수리**: ①`pos.y + off.y`→`pos.z + off.y`(InteriorFurnishingPass:86) ②인셋 1.3→1.0m(벽 내면 0.36m 감안 — 등받이 벽면 접촉, 설계도 "약간의 간격") ③계약핀 2건 추가(Contains "pos.z + off.y"·Does.Not.Contain "pos.y + off.y"). **함정 재현**: 수리 설명 주석에 리터럴 `pos.y + off.y` 남겨 자기 부정 핀 오실패(2934/2913/21) — [176차] 주석 리터럴 규칙 준수로 주석 재기술 → baseline 복귀.
+
+**검증(독립 QA)**: 컴파일 error CS **0** · 전수 EditMode **2934/2914/20 baseline 1:1** · Lobby_BlueprintContract GREEN · 프로브 재실측 — 벤치 4개 전부 대각 변 위(NE 27.22,8.27 / SE 19.89,−11.94 / SW −27.22,−8.27 / NW −19.89,11.94·inset 1.00m) · 픽셀 판정(수정 매핑: 벤치 중심 woodfrac 0.44~0.46, 구 오배치 지점 0.06~0.08 공백) · vision(십자=벤치 정중앙 일치·평행·이격 0.25~0.3m=벽 두께 반영) · Play 미실행.
+
+**프레이밍 실측(기록)**: LordInteriorTopdown219Probe lobby 구획 표기(−32,32,−16,16)와 달리 실렌더는 orthoSize=64m 중심 원점 — **absX=(x+32)·32, absY=(32−z)·32** (y상반전·z=0이 y=1024). 향후 로비 픽셀 대조는 이 매핑 사용.
+
+**Play 확인 후보**: 벤치 4개 대각벽 밀착(등받이 벽측).
+
+## 11-30 17:3x — 223차 — 로비 설계도 완전 정합(러그 고품질·벤치 7.6m 변 중앙·대각 포탈 모서리 이동·입구회랑 청소) (QA GREEN — Play 대기)
+
+**사용자 지시**: "러그 고품질화 / 의자 설계도 대조 정확한 위치·크기 / 입구쪽 가구 왜 있어? / 설계도 예시의 로비 그대로 / 확인해봐."
+
+**입구 가구 정체(Entry223 프로브 실측)**: 회랑(|x|≤2) 내 오브젝트 = 짚 데칼 StrawMat_Entry_1/2뿐(설계도 부재 → 폐지). 나머지는 회랑 서쪽 **병영 방 내부 가구**(집무 책상 (−4.8,−18)·작전테이블E·무기거치대·훈련더미·투구/방패/해골선반 — 병영이 회랑 바로 옆이라 탑다운에서 입구처럼 보임) + 회랑 동쪽 연금 선반(13,−41.5) — 설계도 부합(회랑 옆 책상·서류 확인)으로 유지.
+
+**설계도 8배 재판독(대각벽 NE/SW)**: 대각벽에 문 없음·벤치 벽 길이의 55~65%·등받이 벽측·벽과 간격=벤치 깊이의 0.5배.
+
+**수리 4건**:
+①**러그 고품질화** — GetRugMat 512² 리라이트: 직조 스레드 교차(±2.5%)+미세 노이즈+coarse 얼룩+외곽 밴드 10%+밴드 안쪽 무광 금장식선+밴드 경계 접촉 그림자 — 결정론(StableHash). 전 러그 사용처(Lobby/Bedroom/House/Church) 동시 적용. vision 품질 8/10·stdev 3.9 실측.
+②**대각 포탈 모서리 이동** — KeepOctagon 4벽 DoorwayOffset: NE/SE +4.8·SW/NW −4.8(서빙 존 코너측). 근거: 설계도 대각벽 중앙은 벤치. 잠금문은 CastleInteriorBuilder가 DoorwayOffset 자동 반영(실측 확인) — 무손상.
+③**벤치 7.6m 클리어 스팬 중앙** — PlaceWallBench(doorwayOffset 파라미터 신설): 클리어 스팬=벽 스팬−포탈 3.2, 중앙 배치(dir-coord ∓1.75)·길이 7.6(57%)·인셋 1.1(간격 0.53=깊이 0.5배)·요우 [222차] 유지. 프로브 실측: 벤치 4개 dir-coord −1.75/+1.75·인셋 1.10·벤치-문 간격 1.08m.
+④**입구회랑 청소** — StrawMat_Entry_1/2 폐지(Kitchen 유지).
+
+**테스트 갱신 4건**: LordInteriorDesignParity(NE/NW 7.6m·doorwayOffset 핀·Builder StrawMat 부정 핀)·IndoorQualityUpgrade(StrawMat names→Kitchen)·LordCastleUnification(잠금문 중심 계산 offset 반영)·**PlayerCastleInteriorTopologyTests.RuntimePortalOpenings(스팬 중앙 고정 가정→DoorwayOffset 인지형)** — 1차 QA 신규 실패 1건(개구부 중심 오판)은 테스트 가정 갱신으로 소화.
+
+**검증(독립 QA)**: 컴파일 error CS **0** · 전수 EditMode **2934/2914/20 baseline 1:1** · RuntimePortalOpenings·Lobby_BlueprintContract·LordCastleUnification 4/4 GREEN · 픽셀 판정(벤치 4곳 woodfrac 0.40~0.41·문 4곳 darkfrac 0.00=개구·짚데칼 0) · vision(십자=벤치 정중앙·문 모서리측·회랑 돌 타일·러그 8/10) · Play 미실행.
+
+**Play 확인 후보**: 러그 직조 질감/금장식선·벤치 7.6m 변 중앙·대각 문 모서리·입구회랑 청결.
+
+## 11-30 22:1x — 223차-후2 — 벤치 변의 정중앙·벽 이격 확대 (QA GREEN — Play 대기)
+
+**사용자 지시**: "벤치를 벽에서 더 떨어지게 + 의자가 팔각 변의 중간에."
+
+**수리**: ①포탈 DoorwayOffset ±4.8→**±5.0f**(모서리 최대 후퇴 — 제약식 5.0+1.6=6.6 ≤ halfLen 6.708 통과, 5.11은 6.71>6.708 실패) ②벤치 **benchCoord = 0f**(팔각 변의 정중앙 — 문 반대편 밀착 ternary 폐기)·길이 7.4→**6.8f**(51% — 벤치 끝 ±3.4 = 문턱 3.4 접선, 통로 경로는 벤치 장축과 직교라 무저해) ③인셋 1.1→**2.2m**(벽에서 더 떨어짐 — 등받이 외곽이 벽선에서 1.63m). 핀 갱신(NE/NW 6.8f ±5.0f·benchCoord 0f·inward×2.2f 신설).
+
+**검증(독립 QA)**: 컴파일 error CS **0** · 전수 EditMode **2934/2914/20 baseline 1:1** · Lobby 핀 GREEN · 프로브 실측: 벤치 4개 dir-coord **±0.00**(정중앙)·인셋 **2.20m**·JambL 3.33 ✓ · vision(십자=변 중점 동일 간격·방사 대칭·2.2m 이격) · Play 미실행.
+
+**함정 사례**: WSL interop 일시 오류(UtilAcceptVsock 110) 1회 — 재시도로 회복. 문턱-벤치 접선 설계는 "통로 경로⊥벤치 장축" 기하로 무저해 판정(콜라이더 부재 시각 가구).
+
+## 11-30 18:4x — 223차-후속 — 벤치 입구 통로 확보 수리 (QA GREEN — Play 대기)
+
+**사용자 재보고**: "의자를 저렇게 두면 입구를 막잖아 — 조금만 더 띄어서 두고 벽난로도 가져와서 설치. 예시 보고 입구쪽 가구 정확히 일치."
+
+**설계도 남부 6배·회랑 8배 재판독(3중 교차)**: 회랑에 벽난로·가구 0건(문양 석판 3+횃불 2+계단/난간만) — 벤치는 벽 북측 끝에 밀착("북쪽 끝에 거의 닿을 듯")·남쪽 끝에서 30~40% 지점부터 시작. → 벽난로 설치 위치는 사용자 확인 대기(설계도 근거 없음).
+
+**수리**: PlaceWallBench benchCoord를 클리어 스팬 중앙 → **문 반대편 벽 끝 밀착**(모서리 0.3m 여백·문턱 2.2m 간격) ternary 교체 + 길이 7.6→7.4m(55%) + 핀 갱신(NE/NW 7.4f·모서리 여백식). 프로브 실측: 벤치 dir-coord ∓2.7(스팬 ∓6.4~∓1.0)·인셋 1.10 — 문턱 간격 2.2m 확정.
+
+**검증(독립 QA)**: 컴파일 error CS **0** · 전수 EditMode **2934/2914/20 baseline 1:1** · Lobby_BlueprintContract GREEN · vision(벤치 벽 북측 끝 밀착·문 앞 통로 완전 개방·회랑 돌 타일 청결) · Play 미실행.
+
+**벽난로 신설 위치**: 사용자 답변 "러그 위쪽 침실 입구 앞쪽" = 북벽 중앙 현 위치 확인. **진짜 결함 발견 — 벽난로 개구부가 벽을 향함**: BuildFireplace 개구부=로컬 +z, 로비 호출 yaw 0 → 화구·마틸·통나무가 북벽 쪽 = 방에서 돌 뒷면만 노출(침실 벽난로는 yaw 180 정상 — 대조로 입증). 수리: 로비 호출 yaw 0→180 + 통나무 z0−1.04→z0−2.16·화구광 z0−1.3→z0−2.6(호출부 하드코드 동반 반전) + 핀 갱신(yaw 180f). 프로브 실측: Opening/Log z=11.84·Mantel 11.76 — 몸체(12.4) 남측=방 쪽 배치 확정. QA 2934/2914/20 1:1·Lobby 핀 GREEN.
+
+## 11-29 19:0x — 221차 — 창고 방 설계도 정합(레거시 정리+선반 물품) (QA GREEN — Play 대기)
+
+**사용자 지시**: "다시 실내씬 예시 설계도랑 대조해서 가구 배치 — 여전히 다른 부분이 많다. 방마다 하나씩, 처음은 창고부터."
+
+**판독(설계도 창고 6배 극대화 3회 교차)**: 219차-2 "격자 판독 모순"의 정체 = 동/서 벽 가구 유형(선반vs탁자) 판독 불안정. 6배 확대 형태학 판정으로 확정: **동벽=긴 선반(칸막이)·서벽=긴 탁자(매끈 상판)+자루** — 현행 배치와 일치. 실제 차이의 실체 = **설계도 외 오브젝트 13여 건**(빌더 레거시 저장고 세트+기능 스테이션) + 선반 무물품.
+
+**수리**: ①레거시 폐지 — StorageShelf_1/2·StorageCrate_1-5·StorageBarrel·StorageSign(Sign_Storage는 (47,11.5) 이동 유지 — 네비게이션 보조) ②**창고 UI(E키) 앵커 StorageShelf_2→패스 Storage_Desk 승계**(AttachUiComponent internal static 노출·ApplyCastle territoryKey 파라미터화·Storage_Desk nameplate "🎒 창고") ③선반 위 물품 신설 — 북벽 6(선반당 2·±1.9m)+동벽 4(3.9m 간격): clay-storage-pot-626452/timber-crate-ba0739/grain-sack-401d96 교차·NormalizeMaxAxis 0.9~1.05m·ShelfTopBoardY 헬퍼(상판 Y) ④남벽 자루 3(WallSack_0-2, 49.8-50.7, 11.5-12.4) ⑤**요리/연금 스테이션 유지**(clarify 무응답 10분 → 기존검증 최소설계: 기능 상실 방지 — 🍳(40,34)·🥩(45.5,34) 현 위치).
+
+**검증(독립 QA)**: 컴파일 error CS **0**(compile221b.log) · 전수 EditMode **2934 중 2914 통과 / 20 실패 = baseline 1:1(신규 실패 0)** · InteriorStorageParity221Tests 5/5 GREEN — **런타임 실빌드 검사**(ShelfProp N6/E4·WallSack 3 실측·StorageShelf_1/2 오브젝트 부재·Storage_Desk 존재) · TopologyTests 27/27 · vision(중앙-서 빈 바닥·선반 물품·통/보물상자 유지) · Play 미실행.
+
+**함정 사례(기록)**: 위임 600s 2회(마커 grep 착지판별→부모 폴백 — 64차 선례) · 신규 테스트 using 누락 CS0103 · 남벽 자루는 캡처상 소형 식별 저하 — 런타임 카운트가 진짜 근거 · AttachUiComponent 인스턴스→static 노출 시 다른 소비처(Cooking/Alchemy) 무손상 확인.
+
+**Play 확인 후보**: 창고 방 중앙 개방감·선반 물품 밀도·물류 책상 E키 창고 UI·자루 더미. **다음 방: 사용자 지정 대기.**
+
+## 11-29 15:3x — 220차 — 창고 바닥 타일 통일 + 월드맵 휠 줌 (QA GREEN — Play 대기)
+
+**사용자 지시**: "창고만 타일이 다르니 동일하게 수정해주고 / 맵도 마우스 스크롤로 확대 감소가 가능하도록" — 계획 승인 후 실행. 계획서: docs/plans/2026-11-29_220-warehouse-tile-unify-worldmap-zoom.md.
+
+**A0 진단(StorageFloor220Probe 신설·1런)**: 창고 섹터에만 기반 바닥(IndoorHQ_Floor·floor_flagstone·scale 49×37, 117.6×88.2m 단일 평면) 위 y=0.02 오버레이 2장(Storage_StoneFloor_Strip 27.8×16.0m / _NE 39.8×35.1m, mat=floorTile_castleStone scale 1×1)이 대면적으로 덮어 타일이 달라 보임 — [무번호15] 수리의 잔존 경로. floorTile_castleStone은 storage 외 전 구역 0건 검출.
+
+**A1 수리(InteriorFurnishingPass:337-342)**: 오버레이 2장 폐지 + stoneMat 로컬 폐기 → 전 구획 기반 바닥 단일 렌더. **계약 갱신**: InteriorTileUnificationTests.Source_32_FurnishingPass_Delegates — Contains(위임 문자열)를 부정 어서션(패스 내 바닥 머티리얼 제작 완전 폐지)으로 진화. 신규 테스트 Storage_StoneFloor_Overlay_Removed_220(LordInteriorDesignParityTests).
+
+**B1 월드맵 휠 줌(WorldMapWindowUTK)**: _mapCanvas+_bgArtHost 동기 scale/translate(지도 그림+마커 동시 확대)·WheelEvent(mousePosition — position 부재 CS1061 실측)·폴링 폴백(_wheelEventSeen 게이트 더블 스텝 방지)·ClampMapZoom 1.0~3.0·ZoomStepPerNotch 1.15·커서 앵커(ComputeZoomTranslate: t2=t1+p·(z1−z2), p=콘텐츠 지점·CursorDesignOffset는 worldBound rel 역산이라 줌/팬 불변)·_content overflow hidden·Show 리셋(기본 렌더=Figma 1920 패리티 무손상). 신규 WorldMapZoom220Tests 5건(순수 헬퍼 직접호출+소스핀).
+
+**부모 감사 수리 3건**: ①ResetMapZoom() 정의만 존재·호출부 부재 → Show 배선 ②배경 아트 동기 누락(_mapCanvas만 스케일 시 핀만 커지는 구조 함정 — _bgArtHost는 _content 소속) ③WheelEvent 좌표 멤버 CS1061 → mousePosition. + 1차 QA 신규 실패 2건 수리: GeneralZ1Z2 테스트의 헬퍼 인자 의미 혼동(커서 좌표를 그대로 투입 → 콘텐츠 지점 역산으로 수정)·Source_32 계약 진화.
+
+**검증(독립 QA 2라운드 — 2차는 서브 사망 후 부모 XML 판독 종결)**: 컴파일 error CS **0**(compile220c.log) · 전수 EditMode **2929 중 2909 통과 / 20 실패 = baseline 1:1(신규 실패 0·소멸 0)** · 수리 2건·신규 6건 전부 GREEN · 프로브 재런 floorTile_castleStone **0건** + vision 3항목(스톤 균일·이질 타일/경계 없음·가구 정상) · Play 미실행(사용자 게이트).
+
+**함정 사례(기록)**: 핀 패밀리 사전검사 누락("Storage_StoneFloor"만 검사 — 무번호32 GetCommonInteriorFloorMat 위임 핀 미검출로 1차 QA 회귀) · WheelEvent 좌표 멤버 버전 차 · _mapCanvas 단독 스케일 시 배경 미동기.
+
+**Play 확인 후보**: M키 월드맵 휠 확대/축소·커서 앵커 고정·재개방 리셋 / 창고 바닥 타일이 타 방과 동일 체감.
+
+## 11-28 23:2x — 219차-3 — 설계도 부족 가구 Polyfork 대체 수용 9종 배선 (QA GREEN — Play 대기)
+
+**사용자 지시**: "없는건 polyfork로 찾아서 대체해줘" → 설계도 부재 항목 ↔ 카탈로그 207종 매칭 → 수용-미배선(Skip) 자산 우선 전환.
+
+**배선 9건(InteriorFurnishingPass[219차-3])**: ①제작소 — **풀무** leather-forge-bellows(화로 옆)·**연장통** quench-barrel(모루 옆 — 설계도 "연장통") ②침실 — **서류 선반** scroll-rack(동벽 북측 — 설계도 "보관용 선반") ③연금 — **약초 다발** healing-herb-bundle(시약 선반 TopY 상단 — "약초 선반")·**재료 항아리** clay-storage-pot(가마솥 서측 — "재료 보관함")·**대형 플라스크** potion-bottle 확대 1.6m(실험대 동측 끝 — "무지개색 대형 플라스크" 대체) ④병영 — **투구** great-helm·**방패** shield-24b9f0(무기 거치대 좌우)·**해골 장식 선반** ossuary-skull-shelf(북동 — 설계도 2회 판독 일치).
+
+**계약 갱신(PolyforkFurnishingContractTests)**: SkipWiringCheckIds 160→**151**(9종 제거 — T4 배선 대상 전환)·DungeonReserveIds 5→**4**(ossuary — 패스 배선 시작, T10 역어서션 정합)·PolyforkIds **207 유지**·T3 호출 하한 충족(패스 PlacePolyfork 120건).
+
+**함정 사례(기록)**: Skip 목록 문자열 일괄 제거가 PolyforkIds/DungeonReserveIds의 동일 id행까지 제거(19행) → PolyforkIds 알파벳 위치 재삽입 복원(207·중복 0·중괄호 균형 확인). 교훈: 배열 경계 한정 제거 필요.
+
+**검증(독립 QA PASS)**: 컴파일 error CS **0** · 전수 EditMode **2923 중 2903 통과 / 20 실패 = baseline 1:1(실패집합 동일)** · PolyforkFurnishingContract **17/17**(T3/T4/T10/T11/T2 credit 포함)·LordInteriorDesignParity **6/6** GREEN · Play 미실행(사용자 게이트).
+
+**Play 확인 후보**: 제작소 풀무/연장통·병영 투구/방패/해골 선반·연금 약초/항아리/대형 플라스크·침실 서류 선반 체감.
+
+**누적 대기**: 통합 재Play(195~219차) · 커밋 승인.
+
+---##
+## 11-28 23:0x — 219차-2 — 영주 실내 2차 재대조(10×10 격자 판독) — 제작소 좌우 반전 교정·병영 무기거치대 신설·침실 상자 쌍 (QA GREEN — Play 대기)
+
+**사용자 지시**: "다시 한 번 더 대조하고 가구 다시 배치해줘" → 10×10 격자 오버레이 설계도 크롭 6방 재판독(원본 3배 확대) → 기존 [무번호 88] 문해의 **좌우 반전 발견**(제작소 — 격자 판독+타이브레이커 판독 2회 교차 일치: 화로=좌측 상단·가마=화로 우측·모루=가마 하단·갑옷 작업대=좌측 하단).
+
+**P1 재배치(InteriorFurnishingPass[219차-2])**: ①**제작소 좌우 반전 교정 7건** — 화로 (−38.4,41.6)→(−56.5,37.5) 북서 코너 / 원형 가마 (−21.8,41.2)→(−40,32.5) 상단 중앙 / 모루 (−47.5,34.5)→(−36.5,26.5) 가마 하단 / 도구 작업대 (−52.5,38.2 yaw0)→(−28.5,30.5 yaw90) 북동 세로 / 가죽 가공대 →(−24.3,21.4) / 갑옷 작업대 (−27,12.3)→(−53.5,13.5) 남서 / 가죽 작업대 (−52,12.3 yaw0)→(−36.5,19 yaw90) 중앙 세로 / 장작_0 →(−52,31) 화로 옆 / 원자재 상자 3 → 가마 동북 / 조명 동반 이동 ②**병영 무기 거치대 신설** — weapon-rack-082d7f 북동(−5,−12.5·높이 3.2m) — 설계도 "창·검 거치대" 2회 판독 일치 + 훈련 더미 →(−9.9,−24.6) 격자 위치 ③**침실 상자 쌍** — 남입구 양옆(−9.5/9.5, 15.8) — 격자 29/79 셀. ④무수정 확정: 로비(카펫 4×3셀=±0.5셀 노이즈 — 219차 1차 수리 유지)·창고(격자 판독 자체 모순 — doc 우선)·연금(시약선반 남벽 격자 확정 — 기존 doc 구현 정답).
+
+**계약**: PolyforkFurnishingContractTests SkipWiringCheckIds에서 weapon-rack-082d7f 제거(재배선 → T4 배선 94종 충족) — 좌표 핀 충돌 0(제작소 핀=GLB id·개수만).
+
+**검증(독립 QA PASS)**: 컴파일 error CS **0** · 전수 EditMode **2923 중 2903 통과 / 20 실패 = baseline 클러스터 1:1(실패집합 동일)** · PolyforkFurnishingContract **13/13**(T4 포함)·LordInteriorDesignParity **6/6** GREEN · 캡처 재검증(모루=가마 하단·남서 긴 탁자·NW 화로 캐노피 확인) · Play 미실행(사용자 게이트).
+
+**Play 확인 후보**: 제작소 진입 → 대장 화로가 북서 코너·모루가 가마 아래·갑옷 작업대가 남서에 있는 체감 + 병영 북동 무기 거치대.
+
+**누적 대기**: 통합 재Play(195~219차) · 커밋 승인.
+
+---##
+## 11-28 18:1x — 219차 — 영주 성 실내 가구 설계도 재대조·배치 정합(로비 카펫/벤치·침실 카펫) + 방별 탑다운 확인 캡처 (QA GREEN — Play 대기)
+
+**사용자 지시**: "설계도 사진대로 실내 가구 다시 대조하면서 배치 + 5방 탑다운 확인 스크린샷 모두 촬영 전송" — 설계도 원본(09-29, 1408×768) 확인 후 진행 승인.
+
+**P0 대조 실측**: 설계도 방별 크롭 × 현행 배치(InteriorFurnishingPass) 대조 — ①설계도 격자 오버레이 판독으로 방 위치 재확정(로비 D3~E4·침실 D1~E2·제작 B1~C3·창고 F1~G3·병영 B4~C5·연금 F4~G5) ②방별 합성 사진(좌 설계도/우 현행 캡처) 6회 vision 대조 ③판독 노이즈(재질·벽 질감·라벨·NPC)는 배치 범위 밖으로 분리. **함정 사례**: 렌더러 bounds 프레이밍 1차 오염(전실 셸 메시 원점 배치 — lobby 117×88 촬영) → 고정 방구획 좌표 프레이밍으로 수리. 침실 "책상 2세트 부재"로 보였던 것은 빌더 기능 지휘 책상(CommandDesk 12.8,39.3)이 이미 북동 충족 — 오진 배제.
+
+**P1 배치 정합 3건(InteriorFurnishingPass[219차])**: ①**로비 카펫 24×11 → 21.6×7.6m** — 구현 주석이 36%×27%를 인용하면서 배수 산출 오류(60×28m 기준 정확치), 캡처 판독 "맵 가로 절반 이상 차지" 과대 일치 ②**로비 사대각 벤치 4.0 → 5.0m** — 대각벽 13.4m−중앙 포탈 3.2m 반쪽 5.1m 한계 내 최대(설계도 긴 벤치 밀도 방향) ③**침실 카펫 중심 침대 중심(35.5) → 남측 하단(30.5)** — 설계도 카펫은 침대 "발치"에 깔림(구현은 침대를 완전히 덮어 과대 인상). 판독상 명확 갭 0이었던 제작/창고/병영/연금은 무수정(병영 침대 20=기능 계약 유지 — 기존 편차 문서화 유지).
+
+**P2 탑다운 확인 캡처(LordInteriorTopdown219Probe.cs 신설)**: 배치 에디터 프로브 — 빈 씬 개봉 → BuildPlayerCastleInterior("East",0) 직접 호출(no89 단일 경로) → **전체 조망+로비+침실+제작+창고+병영+연금 7컷**(2048×2048 ortho 직하향 — Cave148P4Probe RT 선례) → TestOutput/qa219_topdown/ → **텔레그램 7컷 전송 완료**(msg 33590~33603). 플랫 앰비언트+하향 directional 폴백 조명.
+
+**테스트**: LordInteriorDesignParityTests 핀 갱신 1건(카펫 "24f, 11f"→"21.6f, 7.6f") — 벤치/카펫 z 핀 충돌 사전 감사(타 3파일 0건).
+
+**검증(독립 QA PASS)**: 컴파일 error CS **0**(프로브 런+전수 런 이중) · 전수 EditMode **2923 중 2903 통과 / 20 실패 = baseline 클러스터 1:1(실패집합 동일, 신규 회귀 0)**(editmode-results.xml 18:12) · LordInteriorDesignParityTests **6/6 GREEN**(로비/침실 계약 포함) · Play 미실행(사용자 게이트).
+
+**Play 확인 후보**: 실내 재진입 → 로비 카펫 축소·벤치 길어짐·침실 카펫이 침대 발치에 깔림 체감.
+
+**누적 대기**: 통합 재Play(195~219차) · 커밋 승인.
+
+---##
+## 11-28 18:0x — 218차 — 병사 신체 장비 실착 피팅(크기 정규화+앵커 스냅 — AVAS 기법 병사 이식) (QA GREEN — Play 대기)
+
+**사용자 지시**: 병사 랜덤 장비 착용은 가능하나 장비 크기가 병사 크기에 안 맞음 → "실제로 착용하고 있는 것처럼" 피팅 요청 → 계획(P1 크기 정규화/P2 앵커 스냅/P3 QA) 제시 후 "진행" 승인.
+
+**P1 크기 정규화(GVS[218차])**: `NormalizeBodyGearScale` 신설 — AVAS(ArmorVisualAttachSystem) `_targetSize` 원값(투구 0.34/갑옷 0.62/신발 0.36/장갑 0.24)÷NaturalBodyHeight(1.16) 환산 배수(≈0.293/0.535/0.310/0.207) × 병사신장(`MeasureGuardHeight` 월드 bounds — **덩치 병사 1.8배 자동 대응**, 201차와 동일 원리). AVAS `NormalizeVisualScale` 선례 포트: 최장축 균일 스케일·Clamp 0.12~5.0·bounds 무효 무동작. **Weapon/Back(무기/방패) 201차 정규화 경로 1줄도 무손상**.
+
+**P2 위치 피팅(GVS[218차])**: `FitBodyGearPosition` 신설 — AVAS 105차 월드 앵커 원값(Helmet 본+0.26/Armor +0.15·전방+0.10/Gloves −0.02/Shoes −0.05)÷1.16 환산 → 본 공간 스냅(AVAS SnapVisualToBone :997 동일 기하). **Shoes만 Bottom 앵커**(AVAS GetBottomAnchor 선례 — Helmet은 치비 두개골 매몰 수리로 Center 유지). 렌더 덩치 재중심화(AVAS :756 선례 — `TryMeasureVisualBulk` internal static 직접 호출, 접근성 조정 불필요). 무효 가드(본/bounds/신장 실패 무동작 — 부착 자체는 유지). 218차 크기 정규화 직후 순서 계약(정규화→스냅→재중심화).
+
+**테스트**: `GuardBodyFitTests.cs` 신설 **9건** — ①4슬롯 정규화/스냅 호출 계약 ②Shoes Bottom·Helmet Center 분기 ③재중심화 호출 ④앵커·배수 상수 양수+유도식 ⑤Clamp/무동작 가드 ⑥**201차 WeaponLengthRatio(0.70/0.95/0.75/0.40)·ShieldWidthRatio(0.40) 회귀 없음**. 함정 사례: 구현 서브가 차수를 [203차]로 오기 → 부모가 [218차] 전건 정정(sed).
+
+**검증(독립 QA PASS)**: 컴파일 error CS **0**(compile.log 17:24) · 전수 EditMode **2923 중 2903 통과 / 20 실패 = baseline(2914/2894/20) 클러스터 1:1 — +9 전부 신규 통과, 실패 20건 동일 집합(192~194차 클러스터, 신규 회귀 0)**(qa_218_editmode-results.xml) · GuardBodyFit **9/9**·GuardEquipFlow202 4/4·ArmorVisualFitGuard 15/15 GREEN · 수정 파일 2개 한정(GuardVisualAttachSystem.cs+GuardBodyFitTests.cs — mtime, AVAS 무수정 11-23) · Play 미실행(사용자 게이트).
+
+**Play 확인 후보(통합 재Play에 추가)**: 병사 장비 지급(EquipAllyItem/스폰 롤) → 투구/갑옷/신발/장갑 병사 크기에 실착 여부 + 덩치 병사(lv20+) 대응.
+
+**누적 대기**: 통합 재Play(195~218차) · 커밋 승인.
+
+---##
+## 11-28 17:0x — 217차 — 말 실애니 완성(월드델타 리타깃 12클립 베이크+배선 전환) (QA GREEN — Play 대기)
+
+**사용자 지시(216차 Play 후)**: 말 이동 애니(걷기/뛰기) 안 나옴 → 절차 애니가 아닌 실애니 경로 재확인 요청("Animations/말 폴더에 품종별 애니 있어 확인해봐") → C안(정밀 리타깃) 확정("3번으로 해줘") → 계획 docs/217_HORSE_ANIM_RETARGET_PLAN.md 실행.
+
+**전제 재검증(프로브 4런)**: ①품종 전용 FBX 12종도 GLB 리그 불호환(품종별 매칭도 바인드각 avg 45~51°·max 178° — 대조군 STANDING으로 방법론 유효) ②GLB 내장 애니 0건(gltf animations 파싱) ③**FBX 파일에 말 모델 포함 — FBX 모델+자기/크로스 클립 전부 STANDING**(FS1~FS6) ④텍스처 트랜스플랜트(FBX 메시+GLB 텍스처)는 vision 판독 UV 왜곡·줄무늬로 **기각**(메시 상이 4111 vs 4130 verts). 사용자 리네임(갈색말→황마) 반영해 프로브 경로 정정.
+
+**P0 리그 지오메트리 대조(BRANCH_A 확정)**: 본 오프셋 길이 동치(±2cm) **31/40**·평균차 1.57cm → **월드 델타 리타깃**(IK 불요). 상위 차이 f_hoof ±9.5cm·upper_arm 3.3cm(앞다리 말단 — 베이크 검증 대상). 산출: HorseGeometryProbe217.cs+geometry_report/JSON.
+
+**P1 리타깃 베이커(HorseRetargetBaker217.cs 신설)**: 알고리즘 **δ_i = Wx_i(t)·inv(Wx_i^bind) → W'_i = δ_i·WY_i^bind → q'_i = inv(W'_parent)·W'_i**(parent-first 역산) — 본 길이/오프셋 차에 무관·품종별 비례 유지·**Root 270° 아티팩트 자동 소멸**(idle이 소스 바인드 홀드면 δ=항등→대상 바인드 정립). 15fps 샘플링·회전 커브만 기록(position/scale 미기록=제자리). 산출: **Retarget217 12클립**(백마/적토마/황마 × idle/walk/gallop/rear). 검증: VALIDATE 6건 **전부 STANDING·idle bindAngle 3품종 공통 0.00°**(수학 완전 일치)·walk에서 다리 들어올림 실측(0.035→0.095/0.179/0.217).
+
+**P2 배선 전환**: 컨트롤러 3건(백마_AC/적토마_AC/갈색말_AC=황마 슬롯)의 Idle/Walk/Gallop/Rear **12상태 모션 → 보정 클립 교체**(type:2 .asset 참조·구 guid 잔존 0)+빌더 2종 갱신(HorseControllerWiring retarget: 프리픽스·No91BrownHorseController 클론 정합 — 재빌드 회귀 차단)+**SpawnHorse Animator 재부착 복원**(214차 철수분 복구 — 보정 클립은 대상 리그 전용이라 안전)+HorseAmbientIdle/HorseGaitSynth 부착 제거(이중 기록 방지 — 클래스는 폴백 유지)+MountLocomotion NotifySpeed 제거. 핀 전환: H1_SpawnHorse_AnimatorRestored_RealClips·NotifySpeed_Removed·GaitSynth_Removed 등.
+
+**검증(구분 표기)**: 컴파일 error CS **0**(컨트롤러 3건 재임포트 무결 — Asset import failed 0건) · 전수 EditMode **2914 중 2894 통과 / 20 실패 = 216차 baseline 클러스터 1:1(신규 회귀 0)**(XML 16:48:56) · Play 미실행(사용자 게이트).
+
+**Play 확인(통합 재Play — 195~217차)**: ①말 대기/걷기/질주 애니 발동(탑승 중 WASD → Walk/Gallop 전이 — MountLocomotion Speed 0.1/3.0 임계) ②발길질·길들이기 실패 시 Rear 실애니 ③3품종 색상 유지(GLB) + 리타깃 동작 품질(다리 방향·접지) ④타이밍 미세 트림 후보 보고.
+
+**누적 대기**: 통합 재Play(195~217차) · 커밋 승인.
+
+---##
+
+## 11-28 14:0x — 216차 — 탑승 플레이어 스케일 보정·말 절차적 보행 애니 (QA GREEN — Play 대기)
+
+**사용자 지시(11-28 Play 후 2건)**: 말 탑승 시 플레이어 크기가 너무 커짐 / 말 이동 애니(걷기·뛰기) 안 나옴. 직접 수리 지시("수정해줘")로 계획 문서 없이 라운드 실행.
+
+**P-R1 탑승 플레이어 스케일 — 근원 확정+수리**: Mount()가 플레이어를 말 루트에 `SetParent(false)`로 부모화하는데 말 루트가 균일 스케일 ×2.11(206차 NormalizeHorseScale) → **플레이어가 말 스케일을 상속해 2.11배 거대화**. 수리: Mount 시 프리마운트 localScale 캡처(`_preMountPlayerScale` 필드 신설)+말 스케일 역수 보정(1/2.11)·Dismount 시 복원. localPosition(말 로컬 공간)은 플레이어 자기 스케일과 무관해 안장 월드 위치 불변. 계약: MountCamera215Tests에 MountRider_PlayerScale_Compensated_And_Restored.
+
+**P-R2 말 절차적 보행 애니 — 214차 트레이드오프 해소(v1)**: 214차 애니 철수(갈색마 클립↔GLB 골격 불호환)로 보행 애니 부재였던 것을 **절차적 합성**으로 해결 — HorseGaitSynth.cs 신설: 다리 8본(upper_arm/forearm/thigh/lower_leg ±L/R)+spine.003 바인드 캡처 → 토트 대각 패턴(legA=앞L+뒤R / legB=앞R+뒤L 반위상)·속도 비례 주파수/진폭(StrideHz 1.6→2.6Hz·SwingDeg 26→38° — 순수 함수, EditMode 직접 검증)·무릎/굽 접힘(35°)·바디밥(1.5°)·월드 말 오른쪽축을 부모 로컬로 환산해 스윙(매 프레임 바인드 기준 멱등 재합성). MountLocomotion.Tick→NotifySpeed 1행(스테일 0.5s 초과 시 속도 0 강제 — 하차 잔존 보행 방지)·SpawnHorse에 컴포넌트 부착+캡처 배선. 튜닝 상수 전부 public const(Play 트림 대기). HorseAmbientIdle(head/tail)와 본 집합 분리 — 충돌 없음. 장기 업그레이드 후보: 엔드이펙터 리타깃 클립 베이크(214차 기록 참조).
+
+**운영 실측(핀 함정 3연쇄)**: ①206차 둔감 핀(`Does.Not.Contain("yScale")`)이 R1의 `lossyScale.x` 부분문자열을 잡아 2건 오실패 → 구현을 `localScale.x`로 전환(스폰 시 말은 씬 루트라 동치) ②직후 R1의 자체 핀(`Contains("lossyScale")`)이 수리와 충돌 → 핀을 `localScale.x`로 갱신(핀-코드 교차 대조 [184차 규칙] 준용) — 동일 주석에도 금지 단어 리터럴 금지([176차] 규칙 재확인).
+
+**계약**: 신규 7건(MountRider 1·HorseGait216Tests 6) 전부 GREEN.
+
+**검증(구분 표기)**: 컴파일 error CS **0**(QA 서브 런, Exiting batchmode 확인) · 전수 EditMode **2914 중 2894 통과 / 20 실패 = 215차 baseline 클러스터 1:1(신규 회귀 0 — 중간 런의 핀 충돌 3건은 위 운영 실측대로 수리)**(QA-최종, XML 14:06) · Play 미실행(사용자 게이트).
+
+**Play 확인(통합 재Play — 195~216차)**: ①탑승 시 플레이어 1× 크기(하차 후 원상 복원) ②WASD 이동 중 말 다리 스윙/무릎 접힘/바디밥(질주 시 진폭·주파수 상승) ③정지 시 다리 바인드 복귀+머리/꼬리 sway 유지 ④스윙 방향이 뒤집혀 보이면 FoldPhaseOffset/진폭 부호 트림 보고.
+
+**누적 대기**: 통합 재Play(195~216차) · 커밋 승인.
+
+---##
+
+## 11-28 13:1x — 215차 — 말 탑승 카메라/이동·창 캐던스·탑승 자세 애니 (QA GREEN — Play 대기)
+
+**사용자 지시(11-28 Play 후 2건 + 확인 질의 1건)**: 말 탑승 후 이동 불가(카메라 고정) / 창 2휘두르기 여전히 판정 없음 / "플레이어 탑승 애니 필요 없나?" 질의에서 P-M2 발견. 계획: docs/215_MOUNT_CAMERA_SPEAR_CADENCE_PLAN.md — 오늘 12:44 Play 로그 판정 후 승인 실행.
+
+**P-M1 말 카메라/이동 — 근원 확정+수리**: Mount()의 `_playerMover.enabled = false`가 PlayerMovement **전체** 비활성 → 카메라 팔로우(ApplyFollowCamera — PlayerMovement LateUpdate 소속) 동결 = 탑승 중 화면 고정. 말 이동 Tick은 정상 호출 증거(하차가 Update mounted 분기 발화). 수리: Mount/Dismount의 enable 전환 제거(멱등)+PlayerMovement 이동/중력 경로에 IsMounted 게이트 3곳(HandleMovement/ApplyGravity/MovePlayer 선두 — LateUpdate 카메라 무영향)+MountLocomotion 접지 진단 1행(formula vs raycast — GetHeightAt는 씬 무관 순수 수식, Test_10 정합성 Play 판정용)+ResetGroundDiag 훅. 기존 3게이트(E침대/구르기/점프) 무손상.
+
+**P-S1 창 캐던스 — 214차 수리 정상 입증+속도 수리**: 오늘 로그에서 214차 게이트 end-to-end 성공 1회(accepted=2→스윙 트레일 stage=2→follow-up hit resolved normT=0.44). 잔여=캐던스: **AttackThrust m_Speed 1**(오프너 3.77s, 로그 clipLen 실측) vs 팔로업 윈도우 1.8s — 첫 스윙 후 자연 클릭(~2~3s)이 윈도우 만료 거부(로그 spearFollowup=False 실측). 수리: m_Speed 1→4(오프너 ~0.94s — WeaponCombo/AttackCombo3=4 정합)+MixamoControllerBuilder에 attackThrust.speed=4 신설(재빌드 회귀 차단)+RegisteredMeleeComboTests에 AttackThrust 쿼드스피드 핀 신설.
+
+**P-M2 탑승 자세 애니 — 반배선 발견+완성**: Player_AC 실측: SitUp만 모션 배선, SitHold=Sit_Lie_Bed 폴백, SitDown은 기존 배선 존재(계획서 "빈 상태"는 실측 정정 — 11/27 빌더 리빌드 이전 판독). 수리: ①SitHoldLoop215.asset 신설 베이크(Stand_to_Sit 종료 프레임 상수 커브 130/130·loopTime — 에디터 원샷)→SitHold 배선(type 2 .asset 참조) ②IsMountedPose 소비 게이트 신설(HumanoidClipDriver — 스킵 6지점: Speed0/MoveX·Y/Crouch·Swim/Stealth/Roll/Jump/RunToWalk — 공격·피격·스탠스는 기존 동작 유지·해제 경로 무차단 구조 핀) ③MixamoControllerBuilder SitHold 매핱 갱신(재빌드 회귀 차단).
+
+**계약**: MountCamera215Tests 3건·MountPose215Tests 5건·AttackThrustOpenerRunsAtQuadSpeed 1건 = **9건 전부 GREEN** · 컨트롤러 YAML 재임포트 무결(QA-1 — Asset import failed 0건).
+
+**검증(구분 표기)**: 컴파일 error CS **0**(QA-1) · 전수 EditMode **2907 중 2887 통과 / 20 실패 = 214차 baseline 클러스터 1:1(신규 회귀 0)**(QA-2, XML 13:17:53) · Play 미실행(사용자 게이트).
+
+**Play 확인(통합 재Play — 195~215차)**: ①탑승 중 카메라가 말과 함께 이동+WASD 말 이동+E 하차 ②탑승/승마/하차 자세 애니(SitDown→SitHold 정지 자세→SitUp) ③[MountGround] 진단 로그로 접지 정합 판정(어긋나면 씬 게이트 레이캐스트 우선 전환 후보) ④창 더블클릭 리듬에서 2단 콤보 상시 발화+몬스터 실데미지 ⑤탑승 중 좌클릭 발길질과 폭탄 무장 충돌 여부(위험 체크 항목).
+
+**누적 대기**: 통합 재Play(195~215차) · 커밋 승인.
+
+---##
+
+## 11-28 12:3x — 214차 — 창 2단 판정·화살 카메라 근본 수리·검 그립 미러불변·말 골격(애니 철수)·폭탄 GLB/플루언트 (QA GREEN — Play 대기)
+
+**사용자 지시(11-28 재보고 5건)**: 창 2휘두르기 피격판정 없음 / 화살 조준선 불일치 / 말 다리 뒤집힘 / 폭탄 GLB 대체+플루언트 고품질 / 검 손잡이 반대. 계획: docs/214_SPEAR_ARROW_SWORD_HORSE_BOMB_PLAN.md(리서치=읽기전용 서브 1+감독자 발견 — 오늘 11-28 10:31 Play 로그·GLB 오프라인 재현으로 4건 근원 확정) 승인 실행.
+
+**P1 창 2단 — 근원 확정+수리**: PlayerCombat.cs:1532 거절식의 스피어 우회절이 `||` 우변 = 도달 불가 죽은 코드(창은 combo* 플래그 전부 false → 첫 항=!canAttack). 오늘 로그 실측 `attack rejected type=Spear ... spearFollowup=True`+`accepted=2` 0건. 수리=게이트 우선순위 교체 1식(스피어 드라이버 3항 판정 선행) — SpearComboHit205Tests 소스핀 보강.
+
+**P2 화살 — 근원 확정+수리(207차 미완결부)**: [BowAim] camPos=(0,0,0) 재실측 — 취득 체인의 "카메라 부재 시 원점 생성" 분기 잔존이 원점 매몰 카메라를 FollowCamera로 봉인(자가치유는 파괴 시만 발화·60m 가드는 플레이어 원점 근접(~8m)으로 무력). 수리 3단: 원점 생성 분기 완전 제거(null 유지+스로틀 재시도)+PlayerMovement.RegisterFollowCamera 신설·TestTerritoryCombatSetup.SetupCamera 배선+IsPlausibleAimCamera 원점 기각 항. HorseArrowCamera207Tests A3b/A6 신설.
+
+**P3 검 그립 — 이중 근원+수리(미러 불변)**: ①"최대 단면=가드" 앵커가 wood_sword에서 칼날(T≈0.175)에 찍힘(진가드 T≈0.72~0.78은 그보다 작음) ②glTFast X축 미러(런타임 gripT 0.90=원본 0.096의 거울값). 수리=SolveSwordTipAndGrip 헬퍼 추출+끝 5슬라이스 최대 단면 1.5배 이상 우위 쪽=칼날(미러 불변)+그립 앵커=손잡이 좁은 런 무게중심·근소 차는 [176차] 가드-스팬 폴백 유지. WeaponGripMirrorInvariant214Tests 4케이스(미러 불변+폴백 핀).
+
+**P4 말 — 프로브 4런 재판정 후 재설계**: ①W0 바인드 델타 프로브(D=By·inv(Bx) 가설) ②W0b 구동 본 38본 확정+D 테이블 ③W0c GO 프레임 보정(G=90°X — Root 0.00°이나 비강체라 불충분) ④W0d 6구성 포즈 매트릭스(A 자기리그=STANDING·D 바인드=STANDING·GLB+클립=파괴·GO 스윕 전부 OTHER) ⑤W0e 위치/회전 분리(B3 회전=바인드 복원=STANDING·B2 위치 복원=무효·클립에 position/scale 커브 3개씩 실존) — **결론: 클립 회전 채널이 GLB 골격과 근본 불호환(본 오프셋 dPos 0.26m·dRot 169° = 서로 다른 골격), 정밀 리타깃은 별도 툴 라운드 필요**. 수리(재설계)=SpawnHorse에서 애니메이터/컨트롤러 부착 제거(바인드 정립 유지 — W0d D구성 실측)+HorseRootPoseLock 철수+HorseAmbientIdle 신설(머리 2.5°/꼬리 6° 절차적 sway·순수 함수 AmbientSway·bind 캡처)+Mount() anim null 가드 보강. HorseBindPose214Tests H1~H3.
+
+**P5 폭탄 — GLB 완전 대체+플루언트**: 손 폭탄(Bomb_InHand)이 검은 스피어였던 것이 육안 구형의 주체 → GLB 교체(bomb_explosive→bomb 폴백 체인 공용 로더+최대축 정규화 헬퍼 추출·폴백 시 기존 스피어)+부착 성패 로그(무음 폴백 제거)+비행 스핀(rb.angularVelocity=BombFlightSpinDegPerSec=240°/s)+VFX_Trail(208차 스토어 리본 — FX/Afterlife/TrailsVfx/VFX_Trail_Dark) 자식 부착. 유지 계약: 착지 빨간 링·호 그라디언트/대시/착지 펄스·폭발 다단·절차 PS/리본 무손상. BombThrowPremium214Tests 7케이스+SoldierBombVisual201Tests 갱신.
+
+**검증(구분 표기)**: 컴파일 error CS **0**(QA-1) · 전수 EditMode **2898 중 2878 통과 / 20 실패 = 207차 baseline 클러스터 1:1(신규 회귀 0 — 중간 런의 신규 실패 2건은 테스트 기대값 분기 오타로 수리 후 GREEN)** · 신규 계약 14건+기존 핀 갱신 GREEN(QA-3, XML 12:35:33) · Play 미실행(사용자 게이트). 위임 운영: W1 배치 3건 중 A 성공·B/C 타임아웃 → B는 수술 목록 재위임 단발 성공·C는 착지 후 보고 사망(마커 grep 확정), P4는 폴백 스킬 선승인(64차) 준수.
+
+**Play 확인(통합 재Play — 195~214차)**: ①창 더블클릭 → 2단 히트(`accepted=2`+체감 데미지) ②화살 리티클 조준점 착탄([BowAim] camPos=팔로우 실좌표) ③말 정립 자세(다리 정방향)+미세 idle 체감 ④손에 GLB 폭탄+투척 스핀/트레일 체감 ⑤wood_sword 손잡이 정착. 강도 트림 후보: 스핀 240°/s·HeadSway 2.5°/TailSway 6°.
+
+**누적 대기**: 통합 재Play(195~214차) · 커밋 승인.
+
+---##
+
+## 11-27 ~ 11-28 — 208~213차 백필 (세션 기록 요약 — 병행 세션 분주로 본문 미기입분 회수)
+
+**208차 — 스토어 Trails VFX 임포트 + 회전 앵커 스윙**: 에셋스토어 'Vefects Trails VFX URP' 임포트(캐시 AppData Asset Store-5.x → ImportTrailsVFX207 원샷)·VFX_Trail 프리팹 Resources 복사(CopyTrailsVfxResource208 — TrailRenderer 3겹·자체회전 없음=운반체 궤적 리본). AfterlifeSpinAnchor 신설(궤도 3.5m·SweepDamage internal static 헬퍼·개별 적 쿨다운 Dictionary·루트 레벨 GO·TimeOverride·아레나 정지 게이트·ResetState→DestroyAll) — spin_slash를 접촉피해(②·Dark)로 전환. 계약 AfterlifeSpinAnchor208Tests GREEN.
+
+**209차 — 아이콘 품질 레버 + AO 주입**: 조명 릭 0.45/0.15/0.30→0.60/0.10/0.45(키 (35,25,0)·명암 σ+22%)·후처리=4× 다운샘플 루프 통합(ApplyIconPixelPostFX — 비네트 0.15·콘트라스트/채도 1.05·Rec.601)·COLOR_0 신규 주입 패턴(wood_sword_ao_209c 선례 — VEC3 f32·BIN +N×12B 검증)·비교 베이크 순서 계약(before=코드 수정 전 선베이크·3패널+휘도 통계). IconCompare209 계약 GREEN.
+
+**210차 — anvil 아이콘 밑동 은닉 + AO 확대 중지**: ItemHoldManager._holdConfigs HideNodeNames 재용(165b차 규약 — anvil-1286cb→["stump"], 은닉이 렌더러 수집에 선행해 bounds 자동 제외·rends 2→1·높이 0.82→0.36)·월드 무영향. AO 확대 중지(Polyfork 5종 COLOR_0 사전베이크 실측 — 곱셈 무효·UserProvided COLOR_0 부재 GLB만 주입 가치)·anvil 수술분 백업 보존.
+
+**211차 — Test_10 C키 은신 부트**: TestTerritoryCombatSetup.SetupPlayer에 EnsureStealthSystem 추가(TestAllInOneSetup:566-581 선례 복제·씬 공유 Awake이라 중복 가드) — 원인=Test_10 StealthSystem 컴포넌트 0건+부트 0건(물약 지급만 존재). StealthAssassination은 전 씬·프리팹 0건 = 전역 미배치 판정(부착 스킵·근거 주석 영구 기록). 은신 시각 체인(C키→ToggleStealth→반투명 피드+StealthCloak.prefab+루프 SFX) 확인.
+
+**212차 — 킬 슬로우모션 폐지 + 원격 푸시**: 처치 경로 7곳이 CombatCameraEffects.PlayKill 단일 관문 수렴 → PlayKillSlowMotion 1줄 제거로 일괄 해제(데드코드 보존). 유지 계약: 패막 히트스톱·크리티컬 불릿타임·처치 잔상 비네트·화이트 플래시·XP 팝업 — **신규 전투 피드백에 슬로우모션 기본 금지**. git: 원격 github yeongmin714-cloud/poison — 65~212차 스쿼시 푸시(850aecd0) + 211차 후속(a26c9108)·100MB 초과 이력 파일 원격 진입 차단 수리·Screenshots .gitignore(Drive 소관).
+
+**213차 — Drive 백업/동기화 운영**: 본인 OAuth 클라이언트 등록 완료(시크릿은 rclone.conf만)·쓰로틀 해소(100KB/s→5MiB/s)·백업처 gdrive:PoisonBackup/{Unity,Hermes}·Unity 25.524 GiB 업로드 완료(11-28 06:17·오류 0). 절차=cloud-backup-ops·gdrive-rclone-backup 스킬, 매니페스트=project-backup-remote-sync 스킬 references.
+
+---##
+
 ## 11-27 14:5x — 207차 — 말 누움(클립 루트 보정)·화살 조준 카메라 v2·활 그립·폭탄 착지/호 플루언트 (QA GREEN — Play 대기)
 
 **사용자 지시(11-27 오전 Play 후 4건)**: 말 누움·화살 조준 불일치·활 바닥 쳐짐·폭탄 착지 미표출+플루언트 → docs/207_HORSE_ARROW_BOW_BOMB_PLAN.md 승인 실행. 세션 종료로 중단 후 CLI+텔레그램 병행 분업으로 완결(P1=텔레그램 세션 14:29 '승인' 소유, P2·P4-2·P0·QA=CLI 세션).

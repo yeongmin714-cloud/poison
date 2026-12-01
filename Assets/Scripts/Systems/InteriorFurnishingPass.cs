@@ -57,18 +57,36 @@ namespace ProjectName.Systems
             return b.max.y - room.position.y;
         }
 
-        /// <summary>대각벽 벤치 — 두 로비 정점의 변 중점을 내측 1.3m 인셋, 벽 방향 요우. [무번호 88] 설계도 "대각선 벽면 따라 4개".</summary>
-        private static void PlaceWallBench(Transform parent, string name, Vector2 a, Vector2 b, float lengthM)
+        /// <summary>선반 최상단 "판"의 윗면 y(방 로컬) — [221차] 선반 위 물품 얹기용.
+        ///   BuildShelf 기둥이 판보다 높으므로 TopY(선반 전체) 대신 판 하위만 bounds로 산출(TopY 재사용).</summary>
+        private static float ShelfTopBoardY(GameObject shelf, Transform room)
+        {
+            if (shelf == null) return 0f;
+            float best = float.NegativeInfinity;
+            for (int i = 0; i < shelf.transform.childCount; i++)
+            {
+                Transform child = shelf.transform.GetChild(i);
+                if (!child.name.Contains("_Board")) continue;
+                best = Mathf.Max(best, TopY(child.gameObject, room));
+            }
+            return float.IsNegativeInfinity(best) ? TopY(shelf, room) : best;
+        }
+
+        /// <summary>대각벽 벤치 — 두 로비 정점의 변 중점을 내측 인셋, 벽 방향 요우. [무번호 88] 설계도 "대각선 벽면 따라 4개".
+        ///   [223차] doorwayOffset 인자 추가. [223차-후2] 벤치 = 팔각 변의 정중앙(benchCoord 0)·벽 인셋 2.2m(사용자 지시) — 포탈 모서리 ±5.0 후퇴로 통로 확보.</summary>
+        private static void PlaceWallBench(Transform parent, string name, Vector2 a, Vector2 b, float lengthM, float doorwayOffset)
         {
             Vector2 mid = (a + b) * 0.5f;
             Vector2 dir = (b - a).normalized;
             Vector2 inward = new Vector2(-dir.y, dir.x);
             if (inward.x * mid.x + inward.y * mid.y > 0f) inward = -inward;   // 로비 중심(원점) 쪽 면 선택
-            Vector3 pos = new Vector3(mid.x + inward.x * 1.3f, 0f, mid.y + inward.y * 1.3f);
-            float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
-            // [무번호 88] 대각벽 중앙에는 3.2m 포탈 — 벤치 중심을 벽 방향 +4.1m 오프셋(포탈 절반 1.6+벤치 절반 2.0+간격 0.5).
-            Vector2 off = dir * 4.1f;
-            BuildBench(parent, name, new Vector3(pos.x + off.x, 0f, pos.y + off.y), yaw, lengthM);   // 절차(정확 치수, GLB 종횡비 왜곡 회피)
+            float benchCoord = 0f; // [223차-후2] 벤치 = 팔각 변의 정중앙(사용자 지시) — 포탈은 모서리 ±5.0 후퇴(정의와 동일 값)로 통로 확보.
+            Vector3 pos = new Vector3(mid.x + inward.x * 2.2f, 0f, mid.y + inward.y * 2.2f); // [223차-후2] 인셋 2.2 — 벽에서 더 떨어진 배치(사용자 지시).
+            float yaw = Mathf.Atan2(inward.x, inward.y) * Mathf.Rad2Deg; // [222차] 벤치 요우 — 로컬 Z(+전방)=중심방향(inward)·등받이(로컬 −z)=벽측.
+            // [222차-후속] 좌표 버그 수리 — 구 좌표식은 Vector3의 y성분(상시 0)을 z자리에 더해 벤치 z가 ±1.83(방 중앙선)에 고정됐다
+            //   (무번호88부터 잠복 — 벤치가 팔각 변에 놓인 적 없음, 사용자 재보고 "변의 위치에 의자가"). z성분은 pos.z로 읽는다.
+            Vector2 off = dir * benchCoord;
+            BuildBench(parent, name, new Vector3(pos.x + off.x, 0f, pos.z + off.y), yaw, lengthM);   // 절차(정확 치수, GLB 종횡비 왜곡 회피)
         }
 
         /// <summary>절차 긴 벤치 — 좌판+등받이+다리 2(설계도 긴 원목 벤치). 좌판 상판 ~1.1m·전고 ~2.3m.</summary>
@@ -154,8 +172,9 @@ namespace ProjectName.Systems
             return shelf;
         }
 
-        /// <summary>영주 성(플레이어/영주 공용) 가구 패스 — BuildPlayerCastleInterior/BuildCastleInterior 말미 호출.</summary>
-        public static void ApplyCastle(GameObject room, InteriorLayoutDefinition layout, string nationStyle)
+        /// <summary>영주 성(플레이어/영주 공용) 가구 패스 — BuildPlayerCastleInterior/BuildCastleInterior 말미 호출.
+        /// [221차] territoryKey — 창고 UI(물류 책상 앵커) 귀속 영지 키. 빌더가 판정한 키를 그대로 소비(기존 앵커와 동일 값 흐름).</summary>
+        public static void ApplyCastle(GameObject room, InteriorLayoutDefinition layout, string nationStyle, string territoryKey)
         {
             if (room == null || layout == null) return;
             // [무번호 88] seed 폐기 — 결정론 변형 선택은 카탈로그 내부(PickSuffix)로 이관된 상태에서 본 패스 사용처 소진.
@@ -174,9 +193,8 @@ namespace ProjectName.Systems
             float sideHalfWidth = lobby[2].x;               // 30(기준형)
             float wingMidY = lobby[2].y;                    // 8(기준형)
 
-            // [무번호 32] 영지 실내 공통 석타일 단일 소스 위임 — 국가 키 폐기(씬 통일 계약).
-            var stoneMat = InteriorQualityBaseline.GetCommonInteriorFloorMat();
-            // [무번호 15] 저장고 전용 어두운 타일 폐기 — 전 방 공통 석타일(사용자 지시 "저장고 타일도 나머지와 동일").
+            // [220차] stoneMat(GetCommonInteriorFloorMat) 로컬 폐기 — 창고 바닥 오버레이 2장 폐지(스토리지 섹터 하단 [220차])로 사용처 소진.
+            //   [무번호 32] 영지 실내 공통 석타일 단일 소스 위임 — 국가 키 폐기(씬 통일 계약) — 기반 바닥(IndoorHQ_Floor)이 동일 소스로 계속.
             //   [무번호 15] woodMat/woodFloorMat/mattressMat 로컬 폐기 — 침대·목재 바닥 오버레이가 빌더/설계도 정합으로 이관되어 미사용.
 
             // ── [무번호 88 — 설계도 정밀 재배치] 13패스 격자 실측(docs/plans/2026-11-20_no88-lord-interior-furnishing-analysis.md) 기준.
@@ -184,19 +202,27 @@ namespace ProjectName.Systems
             // ── 로비 [설계도]: 북벽 벽난로(폭 21%≈12.7m) + 사대각 벤치 4(대각벽 78%≈10.6m) + 중앙 카펫(36%×27%≈24×11m)
             //   + 벽부착 횃불 E/W 2(남입구 2는 입구홀 소유) + 바닥 석판 데칼 3(입구 좌우 2+중앙 1). 구 모서리 브레이저 스탠드 4 제거.
             var lobbyRoot = Root(room, "QualityFurnish_Lobby");
-            // 벽난로 — 북벽 중앙 밀착(설계도 "북쪽 중앙 벽난로" — 구 중앙 배치에서 이동). 폭 12.7m — 절차 석재(정확 치수).
-            BuildFireplace(lobbyRoot.transform, "Lobby_Fireplace", new Vector3(0f, 0f, z0 - 1.6f), 0f, 12.7f);
-            // 사대각 벤치 4 — 대각벽(13.4m)의 중앙 포탈(3.2m)을 피해 문 옆 오프셋 배치·등이 벽
-            //   (설계도 "대각선 벽면을 따라 배치된 4개의 긴 나무 벤치" — 벤치=대각벽 ~30% ≈ 4.0m. 포탈 중앙 배치와 기하 양립).
-            PlaceWallBench(lobbyRoot.transform, "Lobby_Bench_NE", lobby[1], lobby[2], 4.0f);
-            PlaceWallBench(lobbyRoot.transform, "Lobby_Bench_SE", lobby[3], lobby[4], 4.0f);
-            PlaceWallBench(lobbyRoot.transform, "Lobby_Bench_SW", lobby[5], lobby[6], 4.0f);
-            PlaceWallBench(lobbyRoot.transform, "Lobby_Bench_NW", lobby[7], lobby[0], 4.0f);
+            // 벽난로 — 북벽 중앙 밀착(설계도 "북쪽 중앙 벽난로"). 폭 12.7m — 절차 석재(정확 치수).
+            //   [223차-후속] yaw 180 — 개구부(화구·통나무)가 방 쪽(남)을 향함. 구 yaw 0은 개구부가 북벽 쪽 = 방에서 돌 뒷면만 보임(사용자 재보고 "벽난로 설치").
+            BuildFireplace(lobbyRoot.transform, "Lobby_Fireplace", new Vector3(0f, 0f, z0 - 1.6f), 180f, 12.7f);
+            // [222차] 벽난로 안 통나무 1개+화구 점광 — 설계도 "불타는 통나무 1"(로그 1개 한정). 개구부 중심 = body(z0−1.6) 로컬 z−0.56(yaw 180 반영)·높이 h*0.28.
+            float fpH = Mathf.Min(5.5f, 12.7f * 0.45f);
+            InteriorQualityBaseline.AddBox(lobbyRoot.transform, "Lobby_FireplaceLog", new Vector3(0f, fpH * 0.28f, z0 - 2.16f), new Vector3(2.8f, 0.55f, 0.9f), InteriorQualityBaseline.GetTrimMat("fireplaceLog", new Color(0.30f, 0.20f, 0.12f)));
+            IndoorLighting.AddPointLight(lobbyRoot, new Vector3(0f, fpH * 0.55f, z0 - 2.6f), new Color(1f, 0.55f, 0.25f), 7f, 2.2f, true, true); // [222차] range 7 — 실내 조명 계약 핀(≤7.0) 정합
+            // 사대각 벤치 4 — [223차-후2] 설계도 정합 — 벤치 6.8m(51%)·팔각 변의 정중앙·벽 인셋 2.2m(문턱 ±3.4와 접선 — 통로 경로 무저해).
+            //   등이 벽(설계도 "대각선 벽면을 따라 배치된 4개의 긴 나무 벤치").
+            PlaceWallBench(lobbyRoot.transform, "Lobby_Bench_NE", lobby[1], lobby[2], 6.8f, 5.0f);
+            PlaceWallBench(lobbyRoot.transform, "Lobby_Bench_SE", lobby[3], lobby[4], 6.8f, 5.0f);
+            PlaceWallBench(lobbyRoot.transform, "Lobby_Bench_SW", lobby[5], lobby[6], 6.8f, -5.0f);
+            PlaceWallBench(lobbyRoot.transform, "Lobby_Bench_NW", lobby[7], lobby[0], 6.8f, -5.0f);
             // 벽부착 횃불 2 — E/W 벽 중앙(설계도 "서쪽 벽 1, 동쪽 벽 1") — targetHeight 0(벽 부착 계약).
             InteriorPropCatalog.PlacePolyfork(lobbyRoot.transform, "wall-torch-bracket-f5ad14", "Lobby_Torch_W", new Vector3(-x0 + 0.3f, 0f, 3.0f), 90f, 0f);
             InteriorPropCatalog.PlacePolyfork(lobbyRoot.transform, "wall-torch-bracket-f5ad14", "Lobby_Torch_E", new Vector3(x0 - 0.3f, 0f, -3.0f), -90f, 0f);
-            // 중앙 카펫 — 24×11m(설계도 격자 실측 36%×27%).
-            InteriorQualityBaseline.AddRug(room, "Lobby_Rug", new Vector3(0f, 0f, 0f), 24f, 11f,
+            // [222차] 벽난로 좌우 횃불 2 — 설계도 6횃불 중 누락분(북벽 횔도 — 벽난로 폭 12.7m 양옆). FP 접두 = 구 모서리 브레이저 제거 역어서션 토큰 회피.
+            InteriorPropCatalog.PlacePolyfork(lobbyRoot.transform, "wall-torch-bracket-f5ad14", "Lobby_Torch_FP_W", new Vector3(-7.9f, 0f, z0 - 0.3f), 180f, 0f);
+            InteriorPropCatalog.PlacePolyfork(lobbyRoot.transform, "wall-torch-bracket-f5ad14", "Lobby_Torch_FP_E", new Vector3(7.9f, 0f, z0 - 0.3f), 180f, 0f);
+            // 중앙 카펫 — 21.6×7.6m(설계도 격자 실측 36%×27% = 60×28m의 배수 — [219차] 구현 24×11 과대 정정).
+            InteriorQualityBaseline.AddRug(room, "Lobby_Rug", new Vector3(0f, 0f, 0f), 21.6f, 7.6f,
                 InteriorQualityBaseline.GetRugMat("lobbyRug", new Color(0.52f, 0.16f, 0.14f), new Color(0.30f, 0.20f, 0.12f)));
             // 바닥 석판 데칼 3 — 남입구 좌우 2 + 중앙 1(설계도 "문양이 새겨진 석판").
             var decalMat = InteriorQualityBaseline.GetTrimMat("lobbyStoneDecal", new Color(0.55f, 0.54f, 0.50f));
@@ -212,11 +238,13 @@ namespace ProjectName.Systems
             //   용화 화로(중앙 벽난로로 승격)/보물상/벨벳 발판/원정 지도/기사 석상/천장 걸이 화분 — 로비는 설계도 3요소만.
 
             // ── 침실(북) [설계도]: 캐노피 대형 침대(북벽 중앙·9×11m — 빌더 기능침대 확대+앵커 이동은 빌더 측 [무번호 88])
-            //   + 침대 카펫(43%×31%≈15.5×9.3m) + 옷장(서벽·길이 10m) + 책상+의자 2세트(북동/동벽) + 소파+벽난로(남측)
+            //   + 침대 카펫(43%×31%≈15.5×9.3m — [219차] 중심 침대 남측 하단(설계도 "침대 하단" 카펫))
+            //   + 옷장(서벽·길이 10m) + 책상+의자 2세트(북동=빌더 CommandDesk/동벽) + 소파+벽난로(남측)
             //   + 상자 1(남서) + 횃불 4(북벽 2+남입구 2). 구 협탁 2·촛불 2 제거(설계도 부재).
             var bedroomRoot = Root(room, "QualityFurnish_Bedroom");
             const float BedCX = 0f, BedCZ = 35.5f;   // [무번호 88] 빌더 기능침대 최종 중심(북벽 밀착 3.2m 간격)과 정합
-            InteriorQualityBaseline.AddRug(room, "Bedroom_Carpet", new Vector3(BedCX, 0f, BedCZ), 15.5f, 9.3f,
+            // [219차] 카펫 중심 — 침대 중심(35.5)에서 남측 하단(30.5)으로 이동: 설계도 카펫은 침대 "발치"(하단)에 깔림(구현은 침대를 완전히 덮어 과대 인상).
+            InteriorQualityBaseline.AddRug(room, "Bedroom_Carpet", new Vector3(BedCX, 0f, BedCZ - 5f), 15.5f, 9.3f,
                 InteriorQualityBaseline.GetRugMat("bedroomCarpet", new Color(0.52f, 0.16f, 0.14f), new Color(0.30f, 0.20f, 0.12f)));
             // 캐노피 — 기능침대(9×11m) 4주+상부 프레임 3재(설계도 "캐노피 대형 침대") — 렌더러 전용.
             var canopyMat = InteriorQualityBaseline.GetTrimMat("bedroomCanopy", new Color(0.40f, 0.28f, 0.17f));
@@ -236,11 +264,15 @@ namespace ProjectName.Systems
             // 책상+의자 2세트 — 북동 코너 + 동벽(설계도 2세트). 폭 5.4m(격자 실측 ~19%).
             InteriorQualityBaseline.BuildWoodTable(bedroomRoot.transform, "Bedroom_Desk_E", new Vector3(15.4f, 0f, 30.5f), 90f, 5.4f, 2.2f, 0.95f);
             InteriorQualityBaseline.BuildWoodChair(bedroomRoot.transform, "Bedroom_DeskChair_E", new Vector3(13.7f, 0f, 30.5f), -90f);
+            // [219차-3] 서류 선반 — 동벽 북측(설계도 "동측 책상+보관용 선반" — Polyfork 대체 수용).
+            InteriorPropCatalog.PlacePolyfork(bedroomRoot.transform, "scroll-rack-f465dd", "Bedroom_ScrollRack", new Vector3(16.2f, 0f, 42.8f), -90f, 2.0f);
             // 소파 + 벽난로 — 남측 중앙(설계도 "남쪽 중앙 벽난로+2인용 소파"). 소파 7.2m/벽난로 9m.
             BuildSofa(bedroomRoot.transform, "Bedroom_Sofa", new Vector3(-8f, 0f, 20.9f), 180f, 7.2f);   // [무번호 88] 절차 소파(정확 치수) — 남벽 중앙 문 회피 서측
             BuildFireplace(bedroomRoot.transform, "Bedroom_Fireplace", new Vector3(-8f, 0f, 15.6f), 180f, 9f);   // [무번호 88] 절차 석재 벽난로 — 문 회피 서측
             // 상자 1 — 남서(설계도 "푸른색 상자").
-            InteriorPropCatalog.PlacePolyfork(bedroomRoot.transform, "timber-crate-ba0739", "Bedroom_Crate", new Vector3(-13.2f, 0f, 19.8f), 0f, 0f);
+            // 상자 2 — 남입구 양옆(설계도 격자 판독 29/79 셀 — [219차] 좌측 상자 이동+우측 신설).
+            InteriorPropCatalog.PlacePolyfork(bedroomRoot.transform, "timber-crate-ba0739", "Bedroom_Crate", new Vector3(-9.5f, 0f, 15.8f), 0f, 0f);
+            InteriorPropCatalog.PlacePolyfork(bedroomRoot.transform, "timber-crate-ba0739", "Bedroom_Crate_2", new Vector3(9.5f, 0f, 15.8f), 0f, 0f);
             IndoorLighting.AddPointLight(bedroomRoot, new Vector3(0f, 3.2f, BedCZ), new Color(1f, 0.78f, 0.52f), 6.8f, 1.6f, true, true);
             // 벽 횔도 4 — 북벽 침대 양옆 2 + 남입구 양옆 2(설계도 4개 — origin_y 빌드·targetHeight 0 필수)
             InteriorPropCatalog.PlacePolyfork(bedroomRoot.transform, "wall-torch-bracket-f5ad14", "Bedroom_Torch_NW", new Vector3(-9.5f, 0f, hd - 0.25f), 180f, 0f);
@@ -252,35 +284,40 @@ namespace ProjectName.Systems
             //   (도구 북서 6.5m/가죽가공 동벽/갑옷 남동 8.7m/가죽 남서 5.4m) + 서벽 선반·소형 작업대 2 + 장작 2 + 원자재 상자 3.
             var craftRoot = Root(room, "QualityFurnish_Craft");
             // [존 규칙 준수] Craft = NW 블록(x<−18, z>8) + 중앙 서측 스트립(x<−30, −8≤z≤8) — 포탈(Lobby_West x=−30 z=0·NW 대각) 통행 확보.
-            // 중앙 화로 — 북벽 중앙(설계도 "대형 화로"). 폭 5.4m(격자 13%).
-            var craftForge = InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "blacksmith-forge-09fa85", "Craft_Forge", new Vector3(-38.4f, 0f, 41.6f), 180f, 0f);
+            // [219차 P1] 중앙 화로 — 북서 코너(설계도 10×10 격자 판독 2회 일치: 화로=좌측 상단 01/02 셀 —
+            //   기존 [무번호 88] 문해의 좌우 반전 교정). 폭 5.4m(격자 13%).
+            var craftForge = InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "blacksmith-forge-09fa85", "Craft_Forge", new Vector3(-56.5f, 0f, 37.5f), 180f, 0f);
             NormalizeMaxAxis(craftForge, 5.4f);
+            // [219차-3] 풀무 — 화로 옆(설계도 "연장통·목재 더미" 라인 — Polyfork 대체 수용).
+            InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "leather-forge-bellows-7f6d42", "Craft_Bellows", new Vector3(-53.5f, 0f, 34.2f), 25f, 1.6f);
             // 원형 가마 — 북동 코너(설계도 "원형 가마/화로"). 폭 8.2m(격자 20%).
-            var craftSmelter = InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "smelting-furnace-3209f1", "Craft_Smelter", new Vector3(-21.8f, 0f, 41.2f), 180f, 0f);
+            var craftSmelter = InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "smelting-furnace-3209f1", "Craft_Smelter", new Vector3(-40f, 0f, 32.5f), 180f, 0f);
             NormalizeMaxAxis(craftSmelter, 8.2f);
             // 모루 — 북서 바닥(설계도 "모루"). 자연 크기 기준 3.3m.
-            var craftAnvil = InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "anvil-1286cb", "Craft_Anvil", new Vector3(-47.5f, 0f, 34.5f), -45f, 0f);
+            var craftAnvil = InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "anvil-1286cb", "Craft_Anvil", new Vector3(-36.5f, 0f, 26.5f), -45f, 0f);
             NormalizeMaxAxis(craftAnvil, 3.3f);
+            // [219차-3] 연장통(담금질통) — 모루 옆(설계도 "연장통" — Polyfork 대체 수용).
+            InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "quench-barrel-0c78fd", "Craft_QuenchBarrel", new Vector3(-33.8f, 0f, 24.2f), 15f, 2.0f);
             // 도구 작업대(북서) + 도구 선반(서벽) — 설계도 "망치/집게가 놓인 긴 탁자". 폭 6.5m.
-            InteriorQualityBaseline.BuildWoodTable(craftRoot.transform, "Craft_ToolBench", new Vector3(-52.5f, 0f, 38.2f), 0f, 6.5f, 2.4f, 0.95f);
+            InteriorQualityBaseline.BuildWoodTable(craftRoot.transform, "Craft_ToolBench", new Vector3(-28.5f, 0f, 30.5f), 90f, 6.5f, 2.4f, 0.95f);
             InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "tool-rack-f77b81", "Craft_ToolRack", new Vector3(-58.2f, 0f, 30f), 90f, 3.5f);   // [무번호 88] 높이 정규화(성 스케일) — 길이 정규화 왜곡 회피
             // 가죽 가공대 — 동벽 세로(설계도 "가죽이 펼쳐진 가공대").
-            InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "laced-hide-stretching-rack-8152a1", "Craft_HideRack", new Vector3(-19.7f, 0f, 26f), -90f, 0f);
+            InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "laced-hide-stretching-rack-8152a1", "Craft_HideRack", new Vector3(-24.3f, 0f, 21.4f), -90f, 0f);
             // 갑옷 작업대(남동·폭 8.7m) + 갑옷 거치대(설계도 "투구 부품과 도구").
-            InteriorQualityBaseline.BuildWoodTable(craftRoot.transform, "Craft_ArmourBench", new Vector3(-27f, 0f, 12.3f), 0f, 8.7f, 2.4f, 0.95f);
+            InteriorQualityBaseline.BuildWoodTable(craftRoot.transform, "Craft_ArmourBench", new Vector3(-53.5f, 0f, 13.5f), 0f, 8.7f, 2.4f, 0.95f);
             InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "armour-stand-3d77c4", "Craft_ArmourStand", new Vector3(-21.2f, 0f, 14.2f), 15f, 0f);
             // 가죽 작업대(남서·폭 5.4m) + 서벽 소형 작업대 2(설계도 "재봉틀/소형 작업대").
-            InteriorQualityBaseline.BuildWoodTable(craftRoot.transform, "Craft_LeatherBench", new Vector3(-52f, 0f, 12.3f), 0f, 5.4f, 2.2f, 0.95f);
+            InteriorQualityBaseline.BuildWoodTable(craftRoot.transform, "Craft_LeatherBench", new Vector3(-36.5f, 0f, 19f), 90f, 5.4f, 2.2f, 0.95f);
             InteriorQualityBaseline.BuildWoodTable(craftRoot.transform, "Craft_SideBench_N", new Vector3(-57f, 0f, 24f), 90f, 2.4f, 1.0f, 0.95f);
             InteriorQualityBaseline.BuildWoodTable(craftRoot.transform, "Craft_SideBench_S", new Vector3(-57f, 0f, 20.2f), 90f, 2.4f, 1.0f, 0.95f);
             // 장작 더미 2 — 화로 옆 + 남측(설계도 "장작 더미").
-            InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "firewood-stack-8a2899", "Craft_Firewood_0", new Vector3(-34.5f, 0f, 39.8f), 0f, 0f);
+            InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "firewood-stack-8a2899", "Craft_Firewood_0", new Vector3(-52f, 0f, 31f), 0f, 0f);
             InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "firewood-stack-8a2899", "Craft_Firewood_1", new Vector3(-45f, 0f, 11.6f), 25f, 0f);
-            // 원자재 상자 3 — 원형 가마 서측 클러스터(설계도 "Raw materials").
-            InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "timber-crate-ba0739", "Craft_Material_0", new Vector3(-28f, 0f, 37.5f), 0f, 0f);
-            InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "timber-crate-ba0739", "Craft_Material_1", new Vector3(-28f, 0f, 35.9f), 15f, 0f);
-            InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "timber-crate-ba0739", "Craft_Material_2", new Vector3(-29.6f, 0f, 36.9f), -10f, 0f);
-            IndoorLighting.AddPointLight(craftRoot, new Vector3(-36f, 3.0f, 39.5f),
+            // 원자재 상자 3 — 원형 가마 동북 클러스터(설계도 "Raw materials" — [219차] 가마 이동 동반).
+            InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "timber-crate-ba0739", "Craft_Material_0", new Vector3(-34.5f, 0f, 39.3f), 0f, 0f);
+            InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "timber-crate-ba0739", "Craft_Material_1", new Vector3(-34.5f, 0f, 37.8f), 15f, 0f);
+            InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "timber-crate-ba0739", "Craft_Material_2", new Vector3(-36f, 0f, 38.6f), -10f, 0f);
+            IndoorLighting.AddPointLight(craftRoot, new Vector3(-50f, 3.0f, 35.5f),
                 new Color(1f, 0.42f, 0.18f), 6.8f, 1.9f, true, true);
             // 벽 횔도 1 — 서벽 라인(조명 인프라 유지 — origin_y=2.1 빌드·targetHeight 0 필수)
             InteriorPropCatalog.PlacePolyfork(craftRoot.transform, "wall-torch-bracket-f5ad14", "Craft_Torch_W", new Vector3(-hw + 0.25f, 0f, 20f), 90f, 0f);
@@ -289,13 +326,41 @@ namespace ProjectName.Systems
             //   + 물류 책상+의자(남동·8.6m) + 보물상자(북서) + 상자 3 + 통 3 + 바구니 1. 구 동벽 선반 4·데스크 2·항아리 3 제거.
             var storageRoot = Root(room, "QualityFurnish_Storage");
             // 북벽 선반 3 — Valuables(좌·우)+Logistics desk(중앙)(설계도 라벨). 각 폭 8.2m(격자 20%).
+            // [221차] 선반 반환 캡처 — 상판(최상단 판) 위 물품 얹기용.
+            var nShelves = new GameObject[3];
             for (int i = 0; i < 3; i++)
             {
-                BuildShelf(storageRoot.transform, $"Storage_NShelf_{i}", new Vector3(28f + i * 10.4f, 0f, 42.3f), 180f,
+                nShelves[i] = BuildShelf(storageRoot.transform, $"Storage_NShelf_{i}", new Vector3(28f + i * 10.4f, 0f, 42.3f), 180f,
                     8.2f, 4.5f, 1.2f, 3);   // [무번호 88] 절차 선반 8.2×4.5×1.2(3단 — 정확 치수)
             }
+            // [221차] 북벽 선반 위 물품 6 — 설계도 "선반 위 항아리·상자·자루". 선반당 2개(폭 8.2m 중 ±1.9m —
+            //   측면 기둥 여유, 과밀 금지), 항아리/상자/자루 교차. 크기는 수평 최대축 0.9~1.05m 정규화.
+            string[] shelfPropIds = { "clay-storage-pot-626452", "timber-crate-ba0739", "grain-sack-401d96" };
+            for (int i = 0; i < 3; i++)
+            {
+                float nTop = ShelfTopBoardY(nShelves[i], room.transform);
+                for (int k = 0; k < 2; k++)
+                {
+                    int pick = (i * 2 + k) % shelfPropIds.Length;
+                    var nProp = InteriorPropCatalog.PlacePolyfork(storageRoot.transform, shelfPropIds[pick],
+                        $"Storage_ShelfProp_N{i}_{k}",
+                        new Vector3(28f + i * 10.4f + (k == 0 ? -1.9f : 1.9f), nTop - 0.02f, 42.3f),
+                        k == 0 ? 15f : -20f, 0f);
+                    NormalizeMaxAxis(nProp, pick == 0 ? 0.9f : 1.05f);
+                }
+            }
             // 동벽 긴 선반 — 세로 15m(설계도 "동벽 긴 선반").
-            BuildShelf(storageRoot.transform, "Storage_EastShelf", new Vector3(57.4f, 0f, 26f), -90f, 15f, 4.5f, 1.2f, 3);   // [무번호 88] 동벽 긴 선반 15m(3단)
+            var eastShelf = BuildShelf(storageRoot.transform, "Storage_EastShelf", new Vector3(57.4f, 0f, 26f), -90f, 15f, 4.5f, 1.2f, 3);   // [무번호 88] 동벽 긴 선반 15m(3단)
+            // [221차] 동벽 긴 선반 위 물품 4 — 상자/항아리 교차(세로 15m(18.5~33.5m) 따라 3.9m 간격 배치).
+            float eastTop = ShelfTopBoardY(eastShelf, room.transform);
+            for (int k = 0; k < 4; k++)
+            {
+                bool crate = k % 2 == 0;
+                var eProp = InteriorPropCatalog.PlacePolyfork(storageRoot.transform,
+                    crate ? "timber-crate-ba0739" : "clay-storage-pot-626452", $"Storage_ShelfProp_E{k}",
+                    new Vector3(57.4f, eastTop - 0.02f, 20.4f + k * 3.9f), crate ? -12f : 30f, 0f);
+                NormalizeMaxAxis(eProp, crate ? 1.05f : 0.9f);
+            }
             // 서벽 긴 탁자 — x=18 벽 라인, 세로 15m(설계도 "서벽 긴 탁자")+자루 6(바닥 3+상판 3).
             var storageLongTable = InteriorQualityBaseline.BuildWoodTable(storageRoot.transform, "Storage_LongTable", new Vector3(19.9f, 0f, 21.5f), 90f, 15f, 2.2f, 2.3f);   // [무번호 88] 절차 긴 탁자(정확 치수)
             float storageTopY = TopY(storageLongTable, room.transform);
@@ -306,8 +371,19 @@ namespace ProjectName.Systems
             InteriorPropCatalog.PlacePolyfork(storageRoot.transform, "loot-sack-4762f5", "Storage_Sack_T1", new Vector3(19.9f, storageTopY - 0.15f, 20.5f), -25f, 0f);
             InteriorPropCatalog.PlacePolyfork(storageRoot.transform, "grain-sack-401d96", "Storage_Sack_T2", new Vector3(19.9f, storageTopY - 0.15f, 24f), 50f, 0f);
             // 물류 책상+의자 — 남동(설계도 "서류/동전/주머니가 놓인 작업대"). 폭 8.6m(격자 21%).
-            InteriorQualityBaseline.BuildWoodTable(storageRoot.transform, "Storage_Desk", new Vector3(44f, 0f, 11.6f), 0f, 8.6f, 2.6f, 0.95f);
+            // [221차] 창고 UI 앵커 승계 — 구 빌더 선반 앵커(폐지)에서 본 물류 책상으로 이관.
+            //   E키 근접 상호작용으로 창고 UI를 열며, 실제 데이터는 WarehouseSystem(영지 키)에 위임.
+            //   Systems asmdef는 UI asmdef를 참조할 수 없으므로(순환 참조) 리플렉션 부착은 빌더 헬퍼(단일 소스) 재사용.
+            //   [122차 빈 실내 규칙] 시설 미구성(FurnishStations=false)실에서는 UI를 붙이지 않는다 —
+            //   저장고는 플레이어 배치 프롬프트(InteriorStationPlacer)로 건설 후 개방(게이트 유지).
+            var storageDesk = InteriorQualityBaseline.BuildWoodTable(storageRoot.transform, "Storage_Desk", new Vector3(44f, 0f, 11.6f), 0f, 8.6f, 2.6f, 0.95f);
             InteriorQualityBaseline.BuildWoodChair(storageRoot.transform, "Storage_DeskChair", new Vector3(44f, 0f, 9.3f), 180f);
+            if (storageDesk != null && PlayerCastleInteriorBuilder.FurnishStations)
+            {
+                PlayerCastleInteriorBuilder.AttachUiComponent(storageDesk,
+                    PlayerCastleInteriorBuilder.TerritoryWarehouseTypeName, territoryKey);
+                PlayerCastleInteriorBuilder.AddNameplate(storageDesk, "🎒 창고");
+            }
             // 바구니 1 — 책상 서측(설계도 "둥근 바구니").
             InteriorPropCatalog.PlacePolyfork(storageRoot.transform, "woven-storage-basket-983d80", "Storage_Basket", new Vector3(40.2f, 0f, 11.4f), 0f, 0f);
             // 보물상자(북서) + 상자 3 + 통 3(설계도 "보물상자/나무 상자/나무통").
@@ -316,18 +392,20 @@ namespace ProjectName.Systems
             InteriorPropCatalog.PlacePolyfork(storageRoot.transform, "timber-crate-ba0739", "Storage_Crate_0", new Vector3(55.8f, 0f, 37.2f), 0f, 0f);
             InteriorPropCatalog.PlacePolyfork(storageRoot.transform, "timber-crate-ba0739", "Storage_Crate_1", new Vector3(47f, 0f, 11.7f), 15f, 0f);
             InteriorPropCatalog.PlacePolyfork(storageRoot.transform, "timber-crate-ba0739", "Storage_Crate_2", new Vector3(48.5f, 0f, 12.5f), -10f, 0f);
+            // [221차] 남벽 자루 더미 3 — 남중(설계도 "남벽 자루 더미"): 곡물 자루 2+전리품 자루 1.
+            //   물류 책상 동측 끝(48.3m) 바깥 — 책상·기존 상자 2와 1.5m+ 이격, 자루끼리는 더미 밀착.
+            InteriorPropCatalog.PlacePolyfork(storageRoot.transform, "grain-sack-401d96", "Storage_WallSack_0", new Vector3(49.8f, 0f, 11.5f), 20f, 0f);
+            InteriorPropCatalog.PlacePolyfork(storageRoot.transform, "grain-sack-401d96", "Storage_WallSack_1", new Vector3(50.7f, 0f, 12.4f), -15f, 0f);
+            InteriorPropCatalog.PlacePolyfork(storageRoot.transform, "loot-sack-4762f5", "Storage_WallSack_2", new Vector3(51.3f, 0f, 11.2f), 45f, 0f);
             InteriorPropCatalog.PlacePolyfork(storageRoot.transform, "oak-barrel-b65311", "Storage_Barrel_0", new Vector3(52.5f, 0f, 41.2f), 0f, 0f);
             InteriorPropCatalog.PlacePolyfork(storageRoot.transform, "oak-barrel-b65311", "Storage_Barrel_1", new Vector3(54.3f, 0f, 41.5f), 30f, 0f);
             InteriorPropCatalog.PlacePolyfork(storageRoot.transform, "oak-barrel-b65311", "Storage_Barrel_2", new Vector3(55.7f, 0f, 34.6f), 0f, 0f);
             // 횃불 2 — 북벽 선반 사이(설계도 "선반 사이 횃불 2").
             InteriorPropCatalog.PlacePolyfork(storageRoot.transform, "wall-torch-bracket-f5ad14", "Storage_Torch_W", new Vector3(33.2f, 0f, 42.45f), 180f, 0f);
             InteriorPropCatalog.PlacePolyfork(storageRoot.transform, "wall-torch-bracket-f5ad14", "Storage_Torch_E", new Vector3(43.6f, 0f, 42.45f), 180f, 0f);
-            // [존 규칙 준수] 창고 바닥 오버레이 2장 — [무번호 15] 전 방 공통 석타일(어두운 타일 폐기 — 사용자 지시).
-            InteriorQualityBaseline.AddFloorOverlay(room, "Storage_StoneFloor_Strip",
-                new Vector3((sideHalfWidth + hw) * 0.5f, 0f, 0f), hw - sideHalfWidth - 1f, 16f, stoneMat);
-            InteriorQualityBaseline.AddFloorOverlay(room, "Storage_StoneFloor_NE",
-                new Vector3((northHalfWidth + hw) * 0.5f, 0f, (wingMidY + hd) * 0.5f),
-                hw - northHalfWidth - 1f, hd - wingMidY - 1f, stoneMat);
+            // [220차] 창고 바닥 오버레이 2장 폐지 — [무번호15] 오버레이(절차 floorTile_castleStone)가 기반 바닥(제공사 floor_flagstone,
+            //   IndoorHQ_Floor)과 텍스처 불일치를 일으켜 창고만 타일이 다르게 보임(Storage220Probe 실측). 제거 후 전 구획 기반 바닥 단일 렌더.
+            //   사용자 지시 "창고만 타일이 다르니 동일하게".
             IndoorLighting.AddPointLight(storageRoot, new Vector3(52f, 3.4f, 0f),   // [무번호 88] 날개 스트립 중앙(구 storageX 참조 교체)
                 new Color(1f, 0.72f, 0.50f), 6.8f, 1.2f, true, false);
 
@@ -349,7 +427,13 @@ namespace ProjectName.Systems
             var barracksStrongbox = InteriorPropCatalog.PlacePolyfork(barracksRoot.transform, "iron-banded-strongbox-698383", "Barracks_Strongbox", new Vector3(-30f, 0f, -28.5f), 0f, 0f);
             NormalizeMaxAxis(barracksStrongbox, 5.7f);
             // 훈련 더미 — 동측(설계도 "갑옷을 입힌 목인형" — [무번호 88] Polyfork 신규 수용).
-            InteriorPropCatalog.PlacePolyfork(barracksRoot.transform, "straw-training-dummy-64eeb4", "Barracks_TrainingDummy", new Vector3(-6.8f, 0f, -28f), -15f, 0f);
+            InteriorPropCatalog.PlacePolyfork(barracksRoot.transform, "straw-training-dummy-64eeb4", "Barracks_TrainingDummy", new Vector3(-9.9f, 0f, -24.6f), -15f, 0f);
+            // [219차] 무기 거치대 — 북동(설계도 "창·검 거치대" — 격자 판독 2회 일치). weapon-rack 재배선(Skip 목록 제거).
+            InteriorPropCatalog.PlacePolyfork(barracksRoot.transform, "weapon-rack-082d7f", "Barracks_WeaponRack", new Vector3(-5f, 0f, -12.5f), 90f, 3.2f);
+            // [219차-3] 투구·방패·해골 선반 — 무기 거치대 좌우(설계도 "투구/방패 장식+해골 장식 선반" — Polyfork 대체 수용).
+            InteriorPropCatalog.PlacePolyfork(barracksRoot.transform, "great-helm-2551bc", "Barracks_GreatHelm", new Vector3(-7f, 0f, -11f), 0f, 0.9f);
+            InteriorPropCatalog.PlacePolyfork(barracksRoot.transform, "shield-24b9f0", "Barracks_Shield", new Vector3(-2.8f, 0f, -15f), 30f, 1.4f);
+            InteriorPropCatalog.PlacePolyfork(barracksRoot.transform, "ossuary-skull-shelf-a8fdf0", "Barracks_SkullShelf", new Vector3(-2.5f, 0f, -12.5f), 90f, 2.4f);
             IndoorLighting.AddPointLight(barracksRoot, new Vector3(-34f, 3.0f, -22f),
                 new Color(1f, 0.76f, 0.50f), 6.6f, 1.5f, true, true);
 
@@ -358,15 +442,22 @@ namespace ProjectName.Systems
             //   구 맷돌(saddle-quern)·촛불 제거(설계도 부재) — 수용은 skip 유지 전환.
             var alchemyRoot = Root(room, "QualityFurnish_Alchemy");
             // 시약 선반 2단 — 남서, 남벽 밀착(설계도 "상단 큰 시약병 4+하단 소병 6"). 폭 8.2m(격자 15~22%).
-            BuildShelf(alchemyRoot.transform, "Alchemy_Shelf", new Vector3(13f, 0f, -41.5f), 0f, 8.2f, 4.5f, 1.2f, 3);   // [무번호 88] 시약 선반 8.2m(3단)
+            var alchemyShelf = BuildShelf(alchemyRoot.transform, "Alchemy_Shelf", new Vector3(13f, 0f, -41.5f), 0f, 8.2f, 4.5f, 1.2f, 3);   // [무번호 88] 시약 선반 8.2m(3단)
+            // [219차-3] 약초 다발 — 시약 선반 상단(설계도 "약초가 가득한 실험 선반" — Polyfork 대체 수용).
+            InteriorPropCatalog.PlacePolyfork(alchemyRoot.transform, "healing-herb-bundle-4d9724", "Alchemy_HerbBundle", new Vector3(15.8f, TopY(alchemyShelf, room.transform) - 0.02f, -41.3f), 20f, 0.5f);
             // 가마솥 — 남중앙(설계도 "불 위의 대형 가마솥(녹색 액체)"). 폭 6m(격자 10~12%).
             var alchemyCauldron = InteriorPropCatalog.PlacePolyfork(alchemyRoot.transform, "bubbling-tripod-cauldron-124e15", "Alchemy_Cauldron", new Vector3(27f, 0f, -40f), 0f, 0f);
             NormalizeMaxAxis(alchemyCauldron, 6f);
+            // [219차-3] 재료 항아리 — 가마솥 서측(설계도 "재료 보관함" — Polyfork 대체 수용).
+            InteriorPropCatalog.PlacePolyfork(alchemyRoot.transform, "clay-storage-pot-626452", "Alchemy_ClayPot", new Vector3(21.5f, 0f, -38.2f), 0f, 1.3f);
             // 증류 실험대 + 증류기 + 플라스크 2 — 남중앙(설계도 "삼각대 증류기+수집 플라스크"). 실험대 폭 11.3m(격자 20%).
             var alchemyBench = InteriorQualityBaseline.BuildWoodTable(alchemyRoot.transform, "Alchemy_DistillBench", new Vector3(41f, 0f, -41f), 180f, 11.3f, 2.6f, 2.3f);   // [무번호 88] 절차 실험대(정확 치수)
             float alchemyTopY = TopY(alchemyBench, room.transform);
             var alchemyRetort = InteriorPropCatalog.PlacePolyfork(alchemyRoot.transform, "bubbling-retort-4f9721", "Alchemy_Retort", new Vector3(41f, alchemyTopY - 0.1f, -41.2f), 0f, 0f);
             NormalizeMaxAxis(alchemyRetort, 4f);
+            // [219차-3] 대형 플라스크 — 실험대 동측 끝(설계도 "무지개색 대형 둥근 플라스크" — 물약병 확대 대체 수용).
+            var alchemyBigFlask = InteriorPropCatalog.PlacePolyfork(alchemyRoot.transform, "potion-bottle-099ad7", "Alchemy_BigFlask", new Vector3(46f, TopY(alchemyBench, room.transform) - 0.05f, -41.3f), 0f, 0f);
+            NormalizeMaxAxis(alchemyBigFlask, 1.6f);
             var alchemyFlaskA = InteriorPropCatalog.PlacePolyfork(alchemyRoot.transform, "alchemy-flask-b1b4fb", "Alchemy_Flask_0", new Vector3(37.5f, TopY(alchemyBench, room.transform) - 0.05f, -41.3f), 0f, 0f);
             NormalizeMaxAxis(alchemyFlaskA, 1.2f);
             var alchemyFlaskB = InteriorPropCatalog.PlacePolyfork(alchemyRoot.transform, "alchemy-flask-b1b4fb", "Alchemy_Flask_1", new Vector3(44.5f, TopY(alchemyBench, room.transform) - 0.05f, -41.3f), 30f, 0f);
@@ -387,11 +478,8 @@ namespace ProjectName.Systems
             IndoorLighting.AddPointLight(alchemyRoot, new Vector3(38f, 2.8f, -40f),   // [무번호 88] 남벽 설비 라인(구 alcX/alcZ 참조 교체)
                 new Color(0.62f, 0.40f, 0.95f), 6.4f, 1.7f, true, false);
 
-            // ── 입구홀(남측 중앙) [무번호 15 — 9/29 설계도 정합]: 러그 스트립 + 벽 횔도(조명) — 설계도 외 수납/화로/갑옷 제거 ──
+            // ── 입구홀(남측 중앙) [무번호 15·222차]: 러그 스트립 폐지(설계도 부재 — 입구 돌 타일 통일·T자 카펫 소멸) + 벽 횔도(조명) ──
             var entryRoot = Root(room, "QualityFurnish_Entry");
-            InteriorQualityBaseline.AddRug(room, "Entry_RugStrip", new Vector3(0f, 0f, -(z0 + hd) * 0.5f + 1f),
-                3.2f, (hd - z0) * 0.7f,
-                InteriorQualityBaseline.GetRugMat("entryRug", new Color(0.38f, 0.24f, 0.16f), new Color(0.24f, 0.18f, 0.12f)));
             IndoorLighting.AddPointLight(entryRoot, new Vector3(0f, 3.2f, -(z0 + hd) * 0.5f),
                 new Color(1f, 0.78f, 0.52f), 6.6f, 1.4f, true, true);
             // 벽 횔도 2 — 회랑 E/W 벽(조명 인프라 유지 — origin_y=2.1 빌드·targetHeight 0 필수)

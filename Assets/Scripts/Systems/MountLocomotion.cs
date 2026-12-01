@@ -9,9 +9,34 @@ namespace ProjectName.Systems
     /// </summary>
     public static class MountLocomotion
     {
+        static bool _groundDiagPending = true;   // [215차 P-M1] 접지 진단 1회성 플래그 — Mount()에서 리셋
+
+        /// <summary>[215차 P-M1] 접지 진단 리셋 — 탑승 진입(Mount)마다 호출, 다음 Tick 첫 진입에서 1행 비교 로그.</summary>
+        public static void ResetGroundDiag() { _groundDiagPending = true; }
+
         public static void Tick(Transform horseRoot, Animator anim, float walkSpeed, float gallopSpeed)
         {
             if (horseRoot == null) return;
+
+            // [215차 P-M1] 접지 진단 1행(탑승 첫 Tick 1회) — GetHeightAt(Plains, seed 42)은 씬 무관 순수 수식이라
+            //   실제 씬 지면과 어긋나면 마운트 순간 Y 스냅 위험(계획 §P-M1 수리 3). 수식값 vs 레이캐스트 실측값을
+            //   비교 로그로 남겨 Play에서 어긋남 확인 시 씬 게이트로 레이캐스트 우선 전환 근거로 쓴다.
+            bool firstTick = _groundDiagPending;
+            _groundDiagPending = false;
+            if (firstTick)
+            {
+                float diagFormula;
+                try
+                {
+                    diagFormula = TerrainGenerator.GetHeightAt(horseRoot.position.x, horseRoot.position.z, ProjectName.Core.Data.BiomeType.Plains, 42);
+                }
+                catch (System.Exception) { diagFormula = float.NaN; }
+                float diagRay = float.NaN;
+                if (Physics.Raycast(horseRoot.position + Vector3.up * 10f, Vector3.down, out var diagHit, 40f, ~0, QueryTriggerInteraction.Ignore))
+                    diagRay = diagHit.point.y;
+                Debug.Log($"[MountGround][215차] formula={diagFormula:F2} raycast={diagRay:F2} scene={UnityEngine.SceneManagement.SceneManager.GetActiveScene().name}");
+            }
+
             Vector2 input = new Vector2(Input.GetAxis("Horizontal"), Input.GetAxis("Vertical"));
             bool moving = input.sqrMagnitude > 0.001f;
             float speed = 0f;

@@ -71,9 +71,26 @@ namespace ProjectName.UI.Toolkit
         private const long KeyMs = 50L;    // M키/ESC 폴링
         private const long PollMs = 250L;  // 상태(소유/펄스/플레이어) 갱신
 
+        // [220차] 월드맵 마우스 휠 줌 — 즉시 적용(스무딩/lerp 없음 — 결정론·테스트 용이). 체감 수치는 사용자 트림 단계 후보.
+        private const float MinZoom = 1.0f;             // 줌 하한 = 기본 렌더(개방 기본 상태 — Figma 1920 패리티 보호)
+        private const float MaxZoom = 3.0f;             // 줌 상한
+        private const float ZoomStepPerNotch = 1.15f;   // 노치 1회 배율
+
         // ===== 원본 정규화 산식 (실측 후 동일 적용) =====
         private static float WorldU(Vector3 p) => 0.5f + p.x / WORLD_SPAN;
         private static float WorldV(Vector3 p) => 0.5f + p.z / WORLD_SPAN;
+
+        // ── [220차] 휠 줌 순수 정적 헬퍼 — 결정론 계약(WorldMapZoom220Tests 검증 대상) ──
+        /// <summary>[220차] 줌 클램프(1.0~3.0).</summary>
+        public static float ClampMapZoom(float zoom) => Mathf.Clamp(zoom, MinZoom, MaxZoom);
+
+        /// <summary>[220차] 커서 앵커 translate 산출 — 순수 정적.
+        /// 렌더 규약: rendered(p) = canvasCenter + (p − canvasCenter)·zoom + translate
+        /// (UITK transform 합성과 동일 — scale은 transformOrigin=캔버스 중심 기준 적용, translate는 부모 좌표계 오프셋이라 자기 scale 미곱).
+        /// cursorOffsetFromCenter = 커서 아래 콘텐츠 지점의 캔버스 중심 기준 design 오프셋(px, CursorDesignOffset 참조).
+        /// 앵커 조건 rendered2(p) = rendered1(p) → t2 = t1 + cursorOffsetFromCenter·(oldZoom − newZoom). 항등식은 WorldMapZoom220Tests가 직접 검증.</summary>
+        public static Vector2 ComputeZoomTranslate(float oldZoom, float newZoom, Vector2 cursorOffsetFromCenter, Vector2 oldTranslate)
+            => oldTranslate + cursorOffsetFromCenter * (oldZoom - newZoom);
 
         // ===== 상태 =====
         private readonly VisualElement _mapCanvas;
@@ -124,6 +141,13 @@ namespace ProjectName.UI.Toolkit
         private Transform _playerTransform;
         private float _nextPlayerProbe;
 
+        // [220차] 휠 줌 상태 — _mapCanvas만 스케일(창 크롬/좌우 패널/범례 불변). 캔버스 자식(플레이어·영지·아레나 마커)은 동반 스케일(의도된 동작).
+        private float _mapZoom = 1f;                    // 1 = 기본 렌더 — 기존 렌더와 완전 동일(Figma 1920 패리티 보호)
+        private Vector2 _mapTranslate = Vector2.zero;   // 줌 팬 오프셋(design px, 캔버스 중심 기준 — ComputeZoomTranslate 규약)
+        private bool _wheelEventSeen;                   // WheelEvent 수신 1회부터 폴링 폴백 영구 비활성(더블 스텝 방지)
+        private float _lastPollScrollY;                 // 폴백 엣지 검출 — 동일 노치 재소비 금지
+        private static bool _legacyScrollBroken;        // 레거시 Input 채널 폐기 플래그(예외 1회 후 비활성 — ShowcaseCameraZoom 선례)
+
         // 원본 핫키 런타임 조율 플래그 (소스 무수정)
         private static bool _legacyHotkeySuppressed;
 
@@ -164,6 +188,10 @@ namespace ProjectName.UI.Toolkit
             _content.style.position = Position.Relative;
             _content.style.width = WinW;
             _content.style.height = WinH;
+            // [220차] 줌>1 넘침 클립 — 부모 뷰포트(_content) overflow=hidden. _mapCanvas 자체 overflow=hidden(하단)은
+            //   자식(마커) 클립용이고, 요소 자체의 스케일 페인트 넘침은 부모 클립에만 잘린다(UITK transform 클립 규약).
+            //   기본 렌더(줌 1)는 전 자식이 1920×1080 inset 내 배치라 클립 변화 없음 — Figma 1920 패리티 보호.
+            _content.style.overflow = Overflow.Hidden;
 
             // [124차 Phase A] 폐기: 범례 스트립(구 L134~163 블록) — Figma 95:167은 범례를 아트 배경 장식으로만 보유(계획서 진실치).
             //   배경 2레이어 IMAGE가 그 대체 — 아래 EnsureBackgroundLayers() 참조.
@@ -203,6 +231,11 @@ namespace ProjectName.UI.Toolkit
             _mapCanvas.style.borderBottomColor = new StyleColor(GitHubDark.Stroke);
             _mapCanvas.style.overflow = Overflow.Hidden;
             _content.Add(_mapCanvas);
+
+            // [220차] 휠 줌 배선 — 스케일 기준 = 캔버스 중심(ComputeZoomTranslate 렌더 규약; UITK 기본 origin과 동일해 기본 렌더 무영향).
+            _mapCanvas.style.transformOrigin = new TransformOrigin(Length.Percent(50f), Length.Percent(50f));
+            // [220차] 마우스 휠 줌 — 휠 위=확대, 아래=축소. UITK transform 반영 피킹을 신뢰 — 마커 클릭 로직 무수정.
+            _mapCanvas.RegisterCallback<WheelEvent>(OnMapWheel);
 
             // [124차 Phase A] HUDHeader — (0,0) 1920×77 하단보더 #30363D/0.50 w1.2 (좌 SystemGroup + 우 CoordinatesGroup)
             BuildHudHeader();
@@ -450,6 +483,7 @@ namespace ProjectName.UI.Toolkit
             if (root != null && parent == null)
                 root.Add(this);
             base.Show();   // Register + 표시 + OnWindowOpen
+            ResetMapZoom();   // [220차] 개방 시 줌/팬 리셋 — 기본 렌더 보장(닫힘 사이 상태 잔존 방지)
             EnsureSidePanelWindows();
             _listPanelWindow?.ShowPanel();     // [144차 P0-WM] 패널 창 동기 개방(맵 개방 = 2패널 개복)
             _intelPanelWindow?.ShowPanel();
@@ -546,6 +580,7 @@ namespace ProjectName.UI.Toolkit
             _bgArtHost = new VisualElement { name = "MapBackgroundArt" };
             _bgArtHost.style.position = Position.Absolute;
             _bgArtHost.style.left = 0f; _bgArtHost.style.top = 0f;
+            _bgArtHost.style.transformOrigin = new TransformOrigin(Length.Percent(50f), Length.Percent(50f));   // [220차] 줌 원점 = 캔버스 중심 동일화
             _bgArtHost.style.right = 0f; _bgArtHost.style.bottom = 0f;
             _bgArtHost.pickingMode = PickingMode.Ignore;
 
@@ -1539,6 +1574,8 @@ namespace ProjectName.UI.Toolkit
             schedule.Execute(ApplyCanvasBounds).StartingIn(400);
             schedule.Execute(LogLayoutProbe).StartingIn(500);   // [127차] 레이아웃 프로브 1회 — 수축 수리 수치 확정
             RebuildMarkers();
+            // [220차] 개방 시 줌/팬 리셋 — 기본 렌더(1.0·(0,0)) = 기존 렌더와 완전 동일(Figma 1920 패리티 보호).
+            ResetMapZoom();
             // [124차 Phase A] 지형 베이크 호출 폐기 — 구 RefreshTerrainOverlay() (Figma 아트 2레이어 배경으로 대체, 메서드 잔존)
             RebuildRegionRows();   // [124차 Phase A] 지역 탭 행 재구성(실데이터 소유 상태) — 창 개방 시 1회
             // [폐기 완료] 원본 WorldMapWindow는 아카이브됨 — UTK가 유일 맵 (억제 코드 제거)
@@ -1575,12 +1612,113 @@ namespace ProjectName.UI.Toolkit
                 HandleMKey();
             if (IsOpen && kb.escapeKey.wasPressedThisFrame)
                 Hide();
+            PollWheelZoomFallback();   // [220차] WheelEvent 미수신 동안에만 소비 — 키보드 부재 환경 무관 하단 배치
         }
 
         private void HandleMKey()
         {
             ToggleWindow();
             UnityEngine.Debug.Log($"[WorldMapUTK] M키 토글 → {(IsOpen ? "열림" : "닫힘")}");
+        }
+
+        // =====================================================================
+        //  [220차] 월드맵 휠 줌 — _mapCanvas만 스케일(창 크롬/좌우 패널/범례 불변).
+        //  렌더 규약: rendered(p) = canvasCenter + (p − canvasCenter)·zoom + translate — ComputeZoomTranslate 참조.
+        //  커서 앵커: 휠 줌 시 커서 아래 지도 지점 고정 — translate2 = translate1 + (p − canvasCenter)·(zoom1 − zoom2).
+        // =====================================================================
+        /// <summary>[220차] 휠 이벤트 핸들러 — 휠 위=확대, 아래=축소. 노치 부호만 사용(소수 델타 무시 — 결정론).
+        /// 수신 1회부터 폴링 폴백 영구 비활성 플래그(_wheelEventSeen) 켬.</summary>
+        private void OnMapWheel(WheelEvent evt)
+        {
+            if (!IsOpen) return;
+            _wheelEventSeen = true;   // WheelEvent 수신 확인 — 폴백 폴링 영구 비활성(더블 스텝 방지)
+            // UITK WheelEvent 규약: delta.y < 0 = 휠 위(확대), delta.y > 0 = 휠 아래(축소) — Input/Legacy scroll(+y=휠 위)와 부호 반대.
+            int dir = evt.delta.y < 0f ? 1 : (evt.delta.y > 0f ? -1 : 0);
+            if (dir == 0) return;
+            float oldZoom = _mapZoom;
+            float newZoom = ClampMapZoom(oldZoom * Mathf.Pow(ZoomStepPerNotch, dir));
+            var wb = _mapCanvas.worldBound;
+            // [220차] WheelEvent 좌표 멤버 — 이 버전의 WheelEvent는 position 부재(CS1061 실측), 패널 좌표는 mousePosition
+            //   (MouseEventBase 규약 — UTKDragDrop evt.position과 동일 패널 좌표계, 이벤트 계열만 다름).
+            Vector2? anchor = CursorDesignOffset(evt.mousePosition.x, evt.mousePosition.y, wb);
+            ApplyMapZoom(newZoom, anchor);
+        }
+
+        /// <summary>[220차] 커서 → 캔버스 design 오프셋(중심 기준 px). worldBound 비율 기반 — 캔버스 줌/팬/부모 k 스케일 불변:
+        /// rel = (커서 − worldBound 좌상단)/worldBound 크기, 오프셋 = (rel − 0.5)·design 크기(1920×1080). 레이아웃 미확정이면 null(중심 고정).</summary>
+        private static Vector2? CursorDesignOffset(float cursorX, float cursorY, Rect bound)
+        {
+            if (bound.width < 1f || bound.height < 1f) return null;
+            float relX = (cursorX - bound.x) / bound.width;
+            float relY = (cursorY - bound.y) / bound.height;
+            return new Vector2((relX - 0.5f) * WinW, (relY - 0.5f) * WinH);
+        }
+
+        /// <summary>[220차] 줌 적용 — 앵커(커서 design 오프셋) 아래 지도 지점 고정. null이면 캔버스 중심 고정(translate 불변).
+        /// 경계(1.0/3.0) 멱등 — 동일 줌이면 스타일 갱신 생략. 스무딩/lerp 없이 즉시 적용(결정론).</summary>
+        private void ApplyMapZoom(float newZoom, Vector2? cursorDesignOffset)
+        {
+            float oldZoom = _mapZoom;
+            if (Mathf.Approximately(newZoom, oldZoom)) return;
+            Vector2 newT = ComputeZoomTranslate(oldZoom, newZoom, cursorDesignOffset ?? Vector2.zero, _mapTranslate);
+            _mapZoom = newZoom;
+            _mapTranslate = newT;
+            _mapCanvas.style.scale = new Scale(new Vector2(newZoom, newZoom));
+            _mapCanvas.style.translate = new Translate(new Length(newT.x, LengthUnit.Pixel), new Length(newT.y, LengthUnit.Pixel));
+            // [220차] 배경 아트 동기 — 지도 그림(bgHost)과 마커 캔버스가 동일 기하(inset 0·중심 동일)라
+            //   같은 scale/translate을 적용해야 지도 전체가 확대된다(핀만 커지는 불일치 방지).
+            if (_bgArtHost != null)
+            {
+                _bgArtHost.style.scale = new Scale(new Vector2(newZoom, newZoom));
+                _bgArtHost.style.translate = new Translate(new Length(newT.x, LengthUnit.Pixel), new Length(newT.y, LengthUnit.Pixel));
+            }
+        }
+
+        /// <summary>[220차] 개방 시 줌/팬 리셋 — 기본 렌더(스케일 1·팬 0)는 기존 렌더와 완전 동일(Figma 1920 패리티 보호).</summary>
+        private void ResetMapZoom()
+        {
+            _mapZoom = 1f;
+            _mapTranslate = Vector2.zero;
+            _mapCanvas.style.scale = new Scale(new Vector2(1f, 1f));
+            _mapCanvas.style.translate = new Translate(new Length(0f, LengthUnit.Pixel), new Length(0f, LengthUnit.Pixel));
+            if (_bgArtHost != null)
+            {
+                _bgArtHost.style.scale = new Scale(new Vector2(1f, 1f));
+                _bgArtHost.style.translate = new Translate(new Length(0f, LengthUnit.Pixel), new Length(0f, LengthUnit.Pixel));
+            }
+        }
+
+        /// <summary>[220차] 휠 줌 폴백 — WheelEvent가 한 번도 수신되지 않은 동안에만 폴링 소비(ShowcaseCameraZoom 다채널 선례 단순화판).
+        /// 더블 스텝 방지: ①엣지 검출(직전 폴링과 동일 값 재소비 금지) ②WheelEvent 수신 1회면 영구 비활성(_wheelEventSeen).</summary>
+        private void PollWheelZoomFallback()
+        {
+            if (!IsOpen || _wheelEventSeen) return;
+            float sy = 0f;
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse != null) sy = mouse.scroll.ReadValue().y;
+            if (Mathf.Abs(sy) <= 0.01f && !_legacyScrollBroken)
+            {
+                try { sy = Input.mouseScrollDelta.y; }   // 레거시 채널 — Both 모드 유효(ShowcaseCameraZoom/CameraZoomControllerRuntime 선례)
+                catch (System.Exception) { _legacyScrollBroken = true; }
+            }
+            if (Mathf.Approximately(sy, _lastPollScrollY)) return;   // 엣지 — 동일 노치 재소비 금지
+            _lastPollScrollY = sy;
+            if (Mathf.Abs(sy) <= 0.01f) return;
+            int dir = sy > 0f ? 1 : -1;   // Input/Legacy 규약: +y = 휠 위(확대) — UITK WheelEvent와 부호 반대
+            float newZoom = ClampMapZoom(_mapZoom * Mathf.Pow(ZoomStepPerNotch, dir));
+            Vector2 cursor = MousePanelPos();
+            var wb = _mapCanvas.worldBound;
+            Vector2? anchor = CursorDesignOffset(cursor.x, cursor.y, wb);
+            ApplyMapZoom(newZoom, anchor);
+        }
+
+        /// <summary>[220차] 폴백 커서 위치 — InputSystem 우선, 레거시 폴백. 풀스크린 루트라 화면 좌표 ≈ 패널 좌표.</summary>
+        private static Vector2 MousePanelPos()
+        {
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse != null) return mouse.position.ReadValue();
+            try { var p = Input.mousePosition; return new Vector2(p.x, p.y); }
+            catch (System.Exception) { return Vector2.zero; }
         }
 
         /// <summary>상태 갱신 — 열려 있을 때만. 플레이어 마커 + 소유/펄스.</summary>

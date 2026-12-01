@@ -72,11 +72,12 @@ namespace ProjectName.Tests.EditMode
             Assert.That(room, Is.Not.Null);
             try
             {
-                string[] names = { "StrawMat_Entry_1", "StrawMat_Entry_2", "StrawMat_Kitchen" };
+                // [223차] 입구회랑 2장 폐지 — Kitchen만 유지(설계도 회랑은 문양 석판만).
+                string[] names = { "StrawMat_Kitchen" };
                 foreach (string name in names)
                 {
                     Transform mat = room.transform.Find(name);
-                    Assert.That(mat, Is.Not.Null, name + " 짚 데칼이 존재해야 한다.");
+                    Assert.That(mat, Is.Not.Null, name + " 짚 데칼이 존재해야 한다. [223차] 입구회랑 2장 폐지 — Kitchen만 유지");
                     Assert.That(mat.GetComponent<Collider>(), Is.Null, name + "은 무콜라이더 데칼이어야 한다.");
                     var r = mat.GetComponent<MeshRenderer>();
                     Assert.That(r, Is.Not.Null);

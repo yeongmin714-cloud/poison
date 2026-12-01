@@ -6,7 +6,7 @@ namespace ProjectName.Systems
 {
     /// <summary>
     /// 폭탄 투척 시스템: 마우스 가운데 버튼(Mouse2)으로 충전 후 투척, 투척 궤도 미리보기
-    /// [207차 P4-2] 호 플루언트 고급화 — ①발사점 투명→착지점 진함 cyan 그라디언트 ②폭 테이퍼 곡선(0.03→0.08)
+    /// 호 플루언트 고급화 — ①발사점 반투명(알파 0.25)→착지점 진함 흰색 그라디언트 ②폭 테이퍼 곡선(0.03→0.08)
     /// ③Tile 대시 텍스처 흐름(코드 생성 Texture2D — 절차 파티클 아님, 오프셋 스크롤로 착지 방향 흐름감).
     /// </summary>
     [RequireComponent(typeof(LineRenderer))]
@@ -23,9 +23,9 @@ namespace ProjectName.Systems
         public float aimHeight = 1f; // 발사 시작 높이 (플레이어 머리 정도)
 
         [Header("Trajectory Preview")]
-        public int trajectoryResolution = 30;
+        public int trajectoryResolution = 60;
         public float trajectoryTimeStep = 0.1f; // 각 점 사이의 시간 간격
-        public Color trajectoryColor = Color.cyan;
+        public Color trajectoryColor = Color.white;
         private LineRenderer _lr;
         private Camera _mainCamera;
         private float _chargeStartTime;
@@ -204,8 +204,8 @@ namespace ProjectName.Systems
                 }
             }
 
-            // [207차 P4-2] 호 그라디언트 — 발사점 알파 0(투명)→착지점 알파 1(진함, cyan 유지). 매 프레임 갱신 유지.
-            _lr.startColor = new Color(trajectoryColor.r, trajectoryColor.g, trajectoryColor.b, 0f);
+            // 호 그라디언트 — 발사점 알파 0.25(유백 존재감)→착지점 알파 1(진함). 매 프레임 갱신 유지.
+            _lr.startColor = new Color(trajectoryColor.r, trajectoryColor.g, trajectoryColor.b, 0.25f);
             _lr.endColor = trajectoryColor;
 
             // [207차 P4-2] 대시 흐름 — 텍스처 오프셋 스크롤. 오프셋 감소 = 특징점이 U+로 이동 = 발사→착지 흐름.
@@ -249,7 +249,7 @@ namespace ProjectName.Systems
             _lr.material = _dashMat;
         }
 
-        /// <summary>[207차 P4-2] 대시 텍스처 코드 생성 — 32×4, U축 18px 대시/14px 간격, cyan(trajectoryColor) 기반.
+        /// <summary>대시 텍스처 코드 생성 — 32×4, U축 18px 대시/14px 간격, trajectoryColor 기반 RGB.
         /// ParticleSystem 아닌 텍스처 — 절차 파티클 금지 계약(BombVfxTests) 비충돌.</summary>
         private Texture2D BuildDashTexture()
         {

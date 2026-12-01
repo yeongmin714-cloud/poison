@@ -32,6 +32,18 @@ namespace ProjectName.Tests.EditMode
         }
 
         [Test]
+        public void PlayerController_AttackThrustOpenerRunsAtQuadSpeed()
+        {
+            var controllerPath = System.IO.Path.Combine(UnityEngine.Application.dataPath,
+                "Resources/Animation/Controllers/Player_AC.controller");
+            string controller = System.IO.File.ReadAllText(controllerPath);
+            var state = System.Text.RegularExpressions.Regex.Match(controller,
+                @"(?s)m_Name: AttackThrust\r?\n  m_Speed: 4(?:\.0)?");
+            Assert.That(state.Success, Is.True,
+                "[215-P-S1] AttackThrust 오프너 m_Speed=4(3.77s→~0.94s) — WeaponCombo/AttackCombo3=4와 정합, 팔로업 윈도우 1.8s 내 더블클릭 리듬 보장.");
+        }
+
+        [Test]
         public void WeaponComboStrikeMarkers_AreOneShotAndInsideEachAuthorizedClipSegment()
         {
             var marker = typeof(HumanoidClipDriver).GetMethod("GetMeleeComboStrikeNormalizedTime", PrivateStatic);

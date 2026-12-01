@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="24" result="Passed" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.5325489">
+  <test-suite type="TestSuite" id="1000" name="포이즌" fullname="포이즌" runstate="Runnable" testcasecount="2919" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.532549" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="4301" name="ProjectName.Tests.EditMode.dll" fullname="C:/Unity/code/Library/ScriptAssemblies/ProjectName.Tests.EditMode.dll" runstate="Runnable" testcasecount="2888" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.497344" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="5032" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="4302" name="ProjectName" fullname="ProjectName" runstate="Runnable" testcasecount="2885" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.475626" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="4303" name="Tests" fullname="ProjectName.Tests" runstate="Runnable" testcasecount="2885" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.453794" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="4304" name="EditMode" fullname="ProjectName.Tests.EditMode" runstate="Runnable" testcasecount="2704" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.422678" total="24" passed="24" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1484" name="ArmorVisualFitGuardTests" fullname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" classname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.158095" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1487" name="IsPartPlausible_Armor_Overwide_Rejected" fullname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests.IsPartPlausible_Armor_Overwide_Rejected" methodname="IsPartPlausible_Armor_Overwide_Rejected" classname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" runstate="Runnable" seed="1800630799" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.022845" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1486" name="IsPartPlausible_Helmet_NormalBounds_Accepted" fullname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests.IsPartPlausible_Helmet_NormalBounds_Accepted" methodname="IsPartPlausible_Helmet_NormalBounds_Accepted" classname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" runstate="Runnable" seed="1518745282" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.000796" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1485" name="IsPartPlausible_Helmet_PollutedBounds_Rejected" fullname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests.IsPartPlausible_Helmet_PollutedBounds_Rejected" methodname="IsPartPlausible_Helmet_PollutedBounds_Rejected" classname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" runstate="Runnable" seed="2130609283" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.000356" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1488" name="IsPartPlausible_Shoes_LowBand_Accepted" fullname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests.IsPartPlausible_Shoes_LowBand_Accepted" methodname="IsPartPlausible_Shoes_LowBand_Accepted" classname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" runstate="Runnable" seed="1484819644" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.000320" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1495" name="IsUnityPrimitivePlaceholder_AvatarSkinnedAndNamedMeshes_Kept" fullname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests.IsUnityPrimitivePlaceholder_AvatarSkinnedAndNamedMeshes_Kept" methodname="IsUnityPrimitivePlaceholder_AvatarSkinnedAndNamedMeshes_Kept" classname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" runstate="Runnable" seed="537369303" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.011776" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1496" name="IsUnityPrimitivePlaceholder_NullAndMissingMesh_SafeFalse" fullname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests.IsUnityPrimitivePlaceholder_NullAndMissingMesh_SafeFalse" methodname="IsUnityPrimitivePlaceholder_NullAndMissingMesh_SafeFalse" classname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" runstate="Runnable" seed="1211941648" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.000702" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1494" name="IsUnityPrimitivePlaceholder_PrimitiveRenderers_Detected" fullname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests.IsUnityPrimitivePlaceholder_PrimitiveRenderers_Detected" methodname="IsUnityPrimitivePlaceholder_PrimitiveRenderers_Detected" classname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" runstate="Runnable" seed="263862569" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.035469" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1492" name="Source_Gate_FallbackLog_And_MeasureDiag_Present" fullname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests.Source_Gate_FallbackLog_And_MeasureDiag_Present" methodname="Source_Gate_FallbackLog_And_MeasureDiag_Present" classname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" runstate="Runnable" seed="960289525" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.009896" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1489" name="Source_MeasureExcludes_WeaponVisualRoot_And_PendingDestroyed" fullname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests.Source_MeasureExcludes_WeaponVisualRoot_And_PendingDestroyed" methodname="Source_MeasureExcludes_WeaponVisualRoot_And_PendingDestroyed" classname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" runstate="Runnable" seed="550196589" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.003960" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1490" name="Source_NaturalBodyHeight116_And_BodyScale_Formula" fullname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests.Source_NaturalBodyHeight116_And_BodyScale_Formula" methodname="Source_NaturalBodyHeight116_And_BodyScale_Formula" classname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" runstate="Runnable" seed="720948150" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.011271" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1497" name="Source_P1_InactiveGO_And_Placeholder_Exclusion_Policy_Present" fullname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests.Source_P1_InactiveGO_And_Placeholder_Exclusion_Policy_Present" methodname="Source_P1_InactiveGO_And_Placeholder_Exclusion_Policy_Present" classname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" runstate="Runnable" seed="2028997750" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.007026" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1498" name="Source_P1_VertexSample_Pollution_Attribution_Log_Present" fullname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests.Source_P1_VertexSample_Pollution_Attribution_Log_Present" methodname="Source_P1_VertexSample_Pollution_Attribution_Log_Present" classname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" runstate="Runnable" seed="1666457770" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.001469" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1499" name="Source_P3_MeasureDiag_Enriched_ExcludedNames_And_PollutionCause" fullname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests.Source_P3_MeasureDiag_Enriched_ExcludedNames_And_PollutionCause" methodname="Source_P3_MeasureDiag_Enriched_ExcludedNames_And_PollutionCause" classname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" runstate="Runnable" seed="1750939577" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.008830" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1491" name="Source_TargetSize_And_WorldAnchor_Uses_BodyScale" fullname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests.Source_TargetSize_And_WorldAnchor_Uses_BodyScale" methodname="Source_TargetSize_And_WorldAnchor_Uses_BodyScale" classname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" runstate="Runnable" seed="526079544" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.011980" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1493" name="WeaponEquipManager_Exposes_CurrentVisual" fullname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests.WeaponEquipManager_Exposes_CurrentVisual" methodname="WeaponEquipManager_Exposes_CurrentVisual" classname="ProjectName.Tests.EditMode.ArmorVisualFitGuardTests" runstate="Runnable" seed="2008655099" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.006467" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2514" name="GuardBodyFitTests" fullname="ProjectName.Tests.EditMode.GuardBodyFitTests" classname="ProjectName.Tests.EditMode.GuardBodyFitTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.030073" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2515" name="AttachVisuals_BodySlots_NormalizeCallWired" fullname="ProjectName.Tests.EditMode.GuardBodyFitTests.AttachVisuals_BodySlots_NormalizeCallWired" methodname="AttachVisuals_BodySlots_NormalizeCallWired" classname="ProjectName.Tests.EditMode.GuardBodyFitTests" runstate="Runnable" seed="1109061317" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.003923" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="2517" name="BodyGearSizeRatios_AllPositive_ForFourBodySlots" fullname="ProjectName.Tests.EditMode.GuardBodyFitTests.BodyGearSizeRatios_AllPositive_ForFourBodySlots" methodname="BodyGearSizeRatios_AllPositive_ForFourBodySlots" classname="ProjectName.Tests.EditMode.GuardBodyFitTests" runstate="Runnable" seed="936005056" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.010544" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="2518" name="BodyGearSizeRatios_DerivedFromAvasRawValues_ConstPinned" fullname="ProjectName.Tests.EditMode.GuardBodyFitTests.BodyGearSizeRatios_DerivedFromAvasRawValues_ConstPinned" methodname="BodyGearSizeRatios_DerivedFromAvasRawValues_ConstPinned" classname="ProjectName.Tests.EditMode.GuardBodyFitTests" runstate="Runnable" seed="647649023" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.003792" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="2516" name="NormalizeBodyGearScale_AvasPort_ClampAndNoOpGuards" fullname="ProjectName.Tests.EditMode.GuardBodyFitTests.NormalizeBodyGearScale_AvasPort_ClampAndNoOpGuards" methodname="NormalizeBodyGearScale_AvasPort_ClampAndNoOpGuards" classname="ProjectName.Tests.EditMode.GuardBodyFitTests" runstate="Runnable" seed="2081333729" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.003618" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="2519" name="WeaponBack_201Path_NoRegression" fullname="ProjectName.Tests.EditMode.GuardBodyFitTests.WeaponBack_201Path_NoRegression" methodname="WeaponBack_201Path_NoRegression" classname="ProjectName.Tests.EditMode.GuardBodyFitTests" runstate="Runnable" seed="774843653" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.005155" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="2520" name="GuardEquipFlow202Tests" fullname="ProjectName.Tests.EditMode.GuardEquipFlow202Tests" classname="ProjectName.Tests.EditMode.GuardEquipFlow202Tests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.026871" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2523" name="EquipAllyItem_SlotSwapInventoryReturnAndVisualRefresh" fullname="ProjectName.Tests.EditMode.GuardEquipFlow202Tests.EquipAllyItem_SlotSwapInventoryReturnAndVisualRefresh" methodname="EquipAllyItem_SlotSwapInventoryReturnAndVisualRefresh" classname="ProjectName.Tests.EditMode.GuardEquipFlow202Tests" runstate="Runnable" seed="552931370" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.006529" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="2522" name="GuardPlaceholder_EquipmentSelectionMode_AndFilter" fullname="ProjectName.Tests.EditMode.GuardEquipFlow202Tests.GuardPlaceholder_EquipmentSelectionMode_AndFilter" methodname="GuardPlaceholder_EquipmentSelectionMode_AndFilter" classname="ProjectName.Tests.EditMode.GuardEquipFlow202Tests" runstate="Runnable" seed="1155977057" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.003135" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="2521" name="InteractWindow_EquipmentMode_ButtonAndGiveWired" fullname="ProjectName.Tests.EditMode.GuardEquipFlow202Tests.InteractWindow_EquipmentMode_ButtonAndGiveWired" methodname="InteractWindow_EquipmentMode_ButtonAndGiveWired" classname="ProjectName.Tests.EditMode.GuardEquipFlow202Tests" runstate="Runnable" seed="702748073" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.007585" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="2524" name="Test10_SpawnChain_GuardsEquippedVia201Wiring" fullname="ProjectName.Tests.EditMode.GuardEquipFlow202Tests.Test10_SpawnChain_GuardsEquippedVia201Wiring" methodname="Test10_SpawnChain_GuardsEquippedVia201Wiring" classname="ProjectName.Tests.EditMode.GuardEquipFlow202Tests" runstate="Runnable" seed="95857135" result="Passed" start-time="2026-11-28 08:12:15Z" end-time="2026-11-28 08:12:15Z" duration="0.007525" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[Saving results to: C:/Users/korea/AppData/LocalLow/DefaultCompany/포이즌\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

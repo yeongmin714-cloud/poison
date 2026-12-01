@@ -402,49 +402,11 @@ namespace ProjectName.Systems
             AddNameplate(bannerRoot, "🚩 플레이어 영지");
 
             // ===================================================================
-            // 3. 저장고 (왼쪽 벽 — 선반 + 상자) — [122차 빈 실내 규칙] FurnishStations=false 시 미구성
-            //    (저장고는 건설 관리 UI로 직접 건설 — WarehouseSystem.MarkWarehouseBuilt 연동)
+            // 3. 저장고 — [221차] 레거시 소품 세트(선반 2·상자 5·통 1·안내판) 폐지(설계도 정합).
+            //    창고 방 가구는 InteriorFurnishingPass 창고 섹션이 단일 소스로 구성하며, 창고 UI 앵커도
+            //    패스 물류 책상(Storage_Desk)으로 승계했다. 저장고 건설 게이트(WarehouseSystem.MarkWarehouseBuilt
+            //    연동 — 빈 실내 배치 프롬프트 포함)는 변함없다.
             // ===================================================================
-            if (FurnishStations)
-            {
-            GameObject storageShelf1 = IndoorFurnitureCatalog.CreateShelf(2.2f, 2.2f, 0.6f, shelfMat, 3);
-            storageShelf1.name = "StorageShelf_1";
-            storageShelf1.transform.SetParent(room.transform);
-            storageShelf1.transform.localPosition = new Vector3(16f, 0f, 1.5f);
-            storageShelf1.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
-
-            GameObject storageShelf2 = IndoorFurnitureCatalog.CreateShelf(2.2f, 2.2f, 0.6f, shelfMat, 3);
-            storageShelf2.name = "StorageShelf_2";
-            storageShelf2.transform.SetParent(room.transform);
-            storageShelf2.transform.localPosition = new Vector3(16f, 0f, 4.0f);
-            storageShelf2.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
-
-            // Phase B: 저장고 상호작용 — StorageShelf_2 기준점에 TerritoryWarehouse 부착.
-            // E키 근접 상호작용으로 창고 UI를 열며, 실제 데이터는 WarehouseSystem(영지 키)에 위임.
-            // Systems asmdef는 UI asmdef를 참조할 수 없으므로(순환 참조) 리플렉션으로 부착.
-            AttachUiComponent(storageShelf2, TerritoryWarehouseTypeName, territoryKey);
-
-            // 창고 상자 더미 (큐브 프리미티브) — 좌우 대칭(mx) 적용
-            CreateBoxPrimitive(room, "StorageCrate_1", new Vector3(0.7f, 0.7f, 0.7f),
-                new Vector3(13f, 0.35f, 1.5f), crateMat);
-            CreateBoxPrimitive(room, "StorageCrate_2", new Vector3(0.7f, 0.7f, 0.7f),
-                new Vector3(13f, 0.35f, 2.5f), crateMat);
-            CreateBoxPrimitive(room, "StorageCrate_3", new Vector3(0.7f, 0.7f, 0.7f),
-                new Vector3(13f, 1.05f, 2.0f), crateMat);
-            CreateBoxPrimitive(room, "StorageCrate_4", new Vector3(0.9f, 0.9f, 0.9f),
-                new Vector3(12f, 0.45f, 3.3f), crateMat);
-            CreateBoxPrimitive(room, "StorageCrate_5", new Vector3(0.5f, 0.5f, 0.5f),
-                new Vector3(13.5f, 0.25f, 3.5f), crateMat);
-
-            // 저장고 통 (Cylinder)
-            CreateCylinderPrimitive(room, "StorageBarrel", 0.4f, 1.0f,
-                new Vector3(12f, 0.5f, 1.2f), crateMat);
-
-            // 저장고 안내 팻말 (벽)
-            GameObject storageSign = CreateBoxPrimitive(room, "StorageSign", new Vector3(0.05f, 0.7f, 2.4f),
-                new Vector3(8.5f, 2.5f, 3f), bannerMat);
-            AddNameplate(storageSign, "🎒 저장고");
-            }   // FurnishStations — 저장고 섹션 종료
 
             // ===================================================================
             // 4. 무기고 (오른쪽 벽 — 무기 스탠드 3개 + 벽걸이 무기고) — 좌우 대칭(mx) 적용
@@ -706,11 +668,8 @@ namespace ProjectName.Systems
                     new Vector3(sx * (roomWidth * 0.5f - 0.10f), 2.9f, -4.5f), rugMat);
             }
 
-            // 바닥 러그 (붉은 카펫 — 바닥에서 0.005 위 부착, z-fighting 방지)
-            CreateBoxPrimitive(room, "Rug_CentralAisle", new Vector3(2.8f, 0.03f, 6.0f),
-                new Vector3(0f, 0.02f, -3.5f), rugMat);
-            CreateBoxPrimitive(room, "Rug_Throne", new Vector3(4.0f, 0.03f, 2.4f),
-                new Vector3(0f, 0.02f, 4.2f), rugMat);
+            // 바닥 러그 — [222차] 레거시 카펫 2건(Rug_CentralAisle·Rug_Throne) 폐지: 설계도 로비 카펫은 중앙 1장(InteriorFurnishingPass Lobby_Rug 21.6×7.6)뿐.
+            //   구 레거시 스트립이 남측 T자 카펫(사용자 재보고)과 북측 무늬 없는 붉은 띠를 만들던 근원 — Entrance 문양 석판(Lobby_Decal_*)만 유지.
 
             // ===================================================================
             // 8b. 추가 장식 가구 (variant별 — 측벽 공백/복도 모서리 고정 좌표)
@@ -845,11 +804,10 @@ namespace ProjectName.Systems
             // [2026-10-14 Phase 4] 기능 앵커는 선택 정의의 좌표를 소비한다(기준형 정적 래퍼
             //   GetAnchorPosition는 구 호출자용 KeepOctagon 래퍼로 유지 — 본문에서 미사용).
             SetAnchorPosition(room, "Workbench", layoutDefinition.GetAnchorPosition("Workbench"));
-            SetAnchorPosition(room, "StorageShelf_2", layoutDefinition.GetAnchorPosition("StorageShelf_2"));
+            // [221차] 구 저장고 선반 앵커 2건 폐지 — 창고 UI 앵커는 가구 패스 물류 책상(Storage_Desk)으로 승계.
             SetAnchorPosition(room, "WeaponStand_0", layoutDefinition.GetAnchorPosition("WeaponStand_0"));
             SetAnchorPosition(room, "AlchemyTable", layoutDefinition.GetAnchorPosition("AlchemyTable"));
             SetAnchorPosition(room, "LordBed", new Vector2(0f, 35.5f));   // [무번호 88] 설계도 북벽 밀착(침실 최종 좌표 — 침략 영주 스폰 앵커는 정의값 유지)
-            SetAnchorPosition(room, "StorageShelf_1", new Vector2(40f, 18f));
             SetAnchorPosition(room, "CookingTable", layoutDefinition.GetAnchorPosition("CookingTable"));
             SetAnchorPosition(room, "CookingIngredientWarehouse",
                 layoutDefinition.GetAnchorPosition("CookingIngredientWarehouse"));
@@ -858,13 +816,7 @@ namespace ProjectName.Systems
             SetAnchorPosition(room, "WeaponStand_1", new Vector2(-45f, -25f));
             SetAnchorPosition(room, "WeaponStand_2", new Vector2(-50f, -25f));
             SetAnchorPosition(room, "WorkbenchSign", new Vector2(-40f, 21.5f));
-            SetAnchorPosition(room, "StorageCrate_1", new Vector2(35f, 20f));
-            SetAnchorPosition(room, "StorageCrate_2", new Vector2(37f, 20f));
-            SetAnchorPosition(room, "StorageCrate_3", new Vector2(36f, 21f));
-            SetAnchorPosition(room, "StorageCrate_4", new Vector2(34f, 22f));
-            SetAnchorPosition(room, "StorageCrate_5", new Vector2(38f, 22f));
-            SetAnchorPosition(room, "StorageBarrel", new Vector2(44f, 20f));
-            SetAnchorPosition(room, "StorageSign", new Vector2(40f, 15f));
+            // [221차] 구 저장고 소품 앵커 7건(상자 5·통 1·안내판 1) 폐지 — 소품은 패스 창고 섹션이 배치.
             SetAnchorPosition(room, "WeaponWallRack", new Vector2(-40f, -20f));
             SetAnchorPosition(room, "ArmorySign", new Vector2(-45f, -18f));
             for (int i = 0; i < 4; i++)
@@ -872,7 +824,7 @@ namespace ProjectName.Systems
             SetAnchorPosition(room, "CommandDesk", new Vector2(12.8f, 39.3f));   // [무번호 88] 침실 북동 책상 자리(설계도)
             SetAnchorPosition(room, "CommandChair", new Vector2(12.8f, 37.6f));   // [무번호 88]
             SetAnchorPosition(room, "Sign_Craft", new Vector2(-43f, 24f));
-            SetAnchorPosition(room, "Sign_Storage", new Vector2(45f, 22f));
+            SetAnchorPosition(room, "Sign_Storage", new Vector2(47f, 11.5f));   // [221차] 패스 물류 책상 옆 — 네비게이션 보조 유지
             SetAnchorPosition(room, "Sign_Armory", new Vector2(-45f, -22f));
             SetAnchorPosition(room, "Sign_Bedroom", new Vector2(0f, 25f));
             SetAnchorPosition(room, "Sign_Kitchen", new Vector2(45f, 34f));
@@ -893,7 +845,8 @@ namespace ProjectName.Systems
 
             // [실내 고품질화 P1] 가구/조명/소품 가산 패스 — 토폴로지·앵커 무수정(렌더러 전용 장식).
             //   기존 지오메트리 뒤에서 실내 골격 계약(InteriorQualityBaseline)의 방별 구성을 부착한다.
-            InteriorFurnishingPass.ApplyCastle(room, layoutDefinition, nationStyle);
+            // [221차] territoryKey 전달 — 창고 UI 앵커가 패스 물류 책상으로 승계되며 영지 키를 그대로 흘린다.
+            InteriorFurnishingPass.ApplyCastle(room, layoutDefinition, nationStyle, territoryKey);
             return room;
         }
 
@@ -976,7 +929,8 @@ namespace ProjectName.Systems
         /// <summary>ProjectName.UI 어셈블리 상호작용 컴포넌트의 어셈블리 정식 타입 이름 (리플렉션 전용).</summary>
         private const string TerritoryCraftingStationTypeName =
             "ProjectName.UI.TerritoryCraftingStation, ProjectName.UI";
-        private const string TerritoryWarehouseTypeName =
+        /// <summary>[221차] 창고 UI 어셈블리 정식 타입 이름 — 패스 물류 책상 앵커에서 동일 값 소비(internal 노출).</summary>
+        internal const string TerritoryWarehouseTypeName =
             "ProjectName.UI.TerritoryWarehouse, ProjectName.UI";
         private const string CookingStationTypeName =
             "ProjectName.UI.CookingStation, ProjectName.UI";
@@ -998,7 +952,8 @@ namespace ProjectName.Systems
         /// 예: "ProjectName.UI.TerritoryWarehouse, ProjectName.UI" (asmdef name과 정확히 일치)
         /// </param>
         /// <param name="configureArgs">Configure에 전달할 앞쪽 인자들 (나머지는 선언된 기본값 사용)</param>
-        private static void AttachUiComponent(GameObject target, string assemblyQualifiedTypeName,
+        /// <summary>[221차] 창고 UI 리플렉션 부착 헬퍼 — 가구 패스(물류 책상 승계 앵커)에서 재사용하기 위해 internal 노출.</summary>
+        internal static void AttachUiComponent(GameObject target, string assemblyQualifiedTypeName,
             params object[] configureArgs)
         {
             if (target == null) return;
@@ -1262,7 +1217,8 @@ namespace ProjectName.Systems
 
         // ==================================================================================================
         // [2026-10-10 F1] 짚단 바닥 데칼 — 미사용이던 floor_straw_decal 적용기.
-        //   엔트리홀(x=±2 복도) 2장 + 부엌 앞 1장. 렌더러 전용 투명 쿼드(무콜라이더), 최종 좌표(스케일 패스 후).
+        //   부엌 앞 1장. 렌더러 전용 투명 쿼드(무콜라이더), 최종 좌표(스케일 패스 후).
+        //   [223차] 입구회랑 2장 폐지 — 설계도 회랑은 문양 석판만(사용자 지시 "입구 가구 정리").
         // ==================================================================================================
         private static void AddStrawFloorDecals(GameObject room)
         {
@@ -1271,8 +1227,6 @@ namespace ProjectName.Systems
             if (strawMat == null) return;
 
             float s = DecalSideMeters;   // 1.2m 계약(DecalSizeMeters)과 동일
-            AddDecalQuad(room, "StrawMat_Entry_1", new Vector3(-0.5f, 0.015f, -22f), s, strawMat);
-            AddDecalQuad(room, "StrawMat_Entry_2", new Vector3(0.5f, 0.015f, -31f), s, strawMat);
             // 부엌(요리 테이블 authored (1,14) → 최종 ×2.45 ≈ (2.45, 34.3)) 옆 바닥
             AddDecalQuad(room, "StrawMat_Kitchen", new Vector3(4.8f, 0.015f, 31.5f), s, strawMat);
         }
@@ -1775,8 +1729,8 @@ namespace ProjectName.Systems
             }
         }
 
-        /// <summary>NameplateDisplay 부착 (잠금문 없음 — 기능 안내 전용 라벨).</summary>
-        private static void AddNameplate(GameObject target, string label)
+        /// <summary>NameplateDisplay 부착 (잠금문 없음 — 기능 안내 전용 라벨). [221차] 가구 패스 물류 책상 라벨 재사용 — internal 노출.</summary>
+        internal static void AddNameplate(GameObject target, string label)
         {
             if (target == null) return;
 

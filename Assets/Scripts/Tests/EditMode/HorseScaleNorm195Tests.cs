@@ -6,7 +6,7 @@ namespace ProjectName.Tests.EditMode
     /// <summary>
     /// [195차 P5] 말 크기 정규화 계약 — "찌그러진 로드" 수리 고정.
     /// 실측: 적토마 GLB 원본 수평차원 ~0.45m(HorseScale 2.4 배 후에도 bounds 1.09m — horse195 프로브 실측) →
-    /// 렌더러 bounds 기반 정규화(HorseTargetLength 2.3m)로 교체. 렌더러 부재 시 HorseScale 폴백 유지.
+    /// 렌더러 bounds 기반 정규화(목표 체장 상수 — 2.3m에서 2.6m로 확대 승인)로 교체. 렌더러 부재 시 HorseScale 폴백 유지.
     /// [206차] 갱신 — 205차 y축 별도 보정(전신 world-Y 압축)이 "찌그러짐"의 근원으로 확인되어 제거 →
     /// 균일 스케일(Vector3.one * factor) 복귀. 원본 GLB 비율(체고/체장 0.74~0.76)은 정상 — 모델 원본 비율 유지 계약.
     /// </summary>
@@ -39,8 +39,8 @@ namespace ProjectName.Tests.EditMode
         public void H2_TargetLength_Contract()
         {
             string src = S("Assets/Scripts/Systems/HorseMountSystem.cs");
-            Assert.That(src, Does.Contain("public const float HorseTargetLength = 2.3f;"),
-                "[195차 P5] 목표 체장 상수 고정(Play 트림 대상 — 값 변경은 이 테스트 갱신으로 승인 기록). [206차] 균일 스케일 복귀 후에도 성립.");
+            Assert.That(src, Does.Contain("public const float HorseTargetLength = 2.6f;"),
+                "[195차 P5] 목표 체장 상수 고정(Play 트림 대상 — 값 변경은 이 테스트 갱신으로 승인 기록). [206차] 균일 스케일 복귀 후에도 성립. [체장 확대] 2.6m 승인(시인성/탑승감) — 핀 동기 갱신.");
             Assert.That(src, Does.Contain("HorseTargetLength / maxDim"),
                 "[195차 P5] 체장 비율 산식 존재. [206차] factor 전축 균일 적용.");
         }
@@ -58,7 +58,7 @@ namespace ProjectName.Tests.EditMode
         {
             string src = File.ReadAllText("Assets/Scripts/Systems/HorseMountSystem.cs");
             Assert.That(src, Does.Contain("go.transform.localScale = Vector3.one * factor;"),
-                "[206차] 균일 스케일 — x/y/z 전축 동일 factor(목표 체장 2.3m, 원본 비율 유지).");
+                "[206차] 균일 스케일 — x/y/z 전축 동일 factor(목표 체장 2.6m, 원본 비율 유지).");
             Assert.That(src, Does.Not.Contain("HorseTargetHeightRatio"),
                 "[206차] 체고 비율 상수 부재 핀 — y보정 산식 소멸.");
             Assert.That(src, Does.Not.Contain("yScale"),

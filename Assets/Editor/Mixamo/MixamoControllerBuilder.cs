@@ -226,7 +226,8 @@ namespace ProjectName.EditorTools
 
             // Phase D/E/F/G/H/I/L: 시스템 연동 상태 일괄 등록
             var sitDown = AddState(sm, "SitDown", Clip("meshy:Stand_to_Sit_Transition_M.fbx"));
-            var sitHold = AddState(sm, "SitHold", Clip("meshy:Sit_Lie_Bed.fbx"));
+            // P215: SitHold → 베이크 루프 .asset(BakeSitHold215 원샷 산출, AnimationClip 내장 — meshy: 분기가 .asset도 로드) — Sit_Lie_Bed 근사 폴백 대체
+            var sitHold = AddState(sm, "SitHold", Clip("meshy:SitHoldLoop215.asset"));
             var sitUp = AddState(sm, "SitUp", Clip("meshy:Sit_to_Stand_Transition_M.fbx"));
             var toss = AddState(sm, "Toss", Clip("meshy:Toss_and_Turn.fbx"));
             var drink = AddState(sm, "Drink", Clip("meshy:Stand_and_Drink.fbx"));
@@ -238,6 +239,7 @@ namespace ProjectName.EditorTools
             var swimF = AddState(sm, "SwimF", Clip("meshy:Swim_Forward.fbx"));
             var swimI = AddState(sm, "SwimI", Clip("meshy:Swim_Idle.fbx"));
             var attackThrust = AddState(sm, "AttackThrust", Clip("meshy:Thrust_Slash.fbx"));
+            attackThrust.speed = 4f; // P215: 오프너 3.77s→~0.94s(WeaponCombo/AttackCombo3=4와 정합) — 재빌드 시 m_Speed 회귀 방지(컨트롤러 YAML과 동기)
             var attackBase = AddState(sm, "AttackBase", Clip("meshy:Attack.fbx"));
             var charged = AddState(sm, "Charged", Clip("meshy:Charged_Upward_Slash.fbx"));
             var parry = AddState(sm, "Parry", Clip("meshy:Sword_Parry_Backward_1.fbx"));

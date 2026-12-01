@@ -5,7 +5,8 @@ namespace ProjectName.Tests.EditMode
     /// <summary>
     /// [201차] 투척 폭탄 GLB 부착 계약 — 구형(Sphere)은 물리 전용 유지, 시각은 bomb GLB로 대체.
     /// 실제 렌더/투척은 Play 영역 — EditMode에서는 소스계약만 검증(UTKClickRippleTests 관례 동일).
-    /// 폴백 계약: GLB 부재/bounds 무효 시 구형 렌더 유지 무음 폴백(177차 발사체 시각 계약 준용).
+    /// 폴백 계약: GLB 부재/bounds 무효 시 구형 렌더 유지 + 폴백 로그 1행(177차 발사체 시각 계약 준용 —
+    /// [214차] 무음 폴백 폐지 — 성패 로그 1행씩 추가, 진단 가능성 계약).
     /// </summary>
     public class BombThrownVisual201Tests
     {
@@ -38,7 +39,8 @@ namespace ProjectName.Tests.EditMode
             string s = System.IO.File.ReadAllText(Src);
             Assert.That(s, Does.Contain("bombScale / maxDim"), "GLB 최대축 → 구형 지름(bombScale) 정규화");
             Assert.That(s, Does.Contain("Destroy(vis);"), "bounds 무효 시 비주얼 제거(구형 유지) 가드");
-            Assert.That(s, Does.Contain("무음 폴백"), "폴백 계약 주석 핀(구형 렌더 유지)");
+            Assert.That(s, Does.Contain("투척 폭탄 GLB 부재 — 구형 시각 유지(폴백)"),
+                "[214차 갱신] 폴백 계약 로그 핀(구형 렌더 유지 — 무음 폴백 폐지, 폴백 성패 로그 1행)");
         }
     }
 

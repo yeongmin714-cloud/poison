@@ -19,24 +19,41 @@ namespace ProjectName.Tests.EditMode
         private static int Count(string src, string needle) =>
             src.Split(new[] { needle }, System.StringSplitOptions.None).Length - 1;
 
-        // ── 로비: 벽난로 북벽(12.7m)·사대각 벤치 4(10.6m)·카펫 24×11·데칼 3·벽 횃불 E/W ──
+        // ── 로비: 벽난로 북벽(12.7m)·사대각 벤치 4(6.8m·변의 정중앙)·카펫 24×11·데칼 3·벽 횃불 E/W ──
 
         [Test]
         public void Lobby_BlueprintContract()
         {
             string src = Read(PassRelPath);
+            string builder = Read(BuilderRelPath);
             Assert.That(Count(src, "Lobby_Bench_NE") + Count(src, "Lobby_Bench_SE")
                 + Count(src, "Lobby_Bench_SW") + Count(src, "Lobby_Bench_NW"), Is.EqualTo(4),
                 "[88] 사대각 벤치 4(구 N/S/E/W 직교 배치 교체).");
-            Assert.That(src, Does.Contain("BuildFireplace(lobbyRoot.transform, \"Lobby_Fireplace\", new Vector3(0f, 0f, z0 - 1.6f), 0f, 12.7f)"),
-                "[88] 로비 벽난로 북벽 밀착 12.7m(절차 석재 — 정확 치수).");
-            Assert.That(src, Does.Contain("24f, 11f"), "[88] 로비 카펫 24×11m(격자 36%×27%).");
+            Assert.That(src, Does.Contain("PlaceWallBench(lobbyRoot.transform, \"Lobby_Bench_NE\", lobby[1], lobby[2], 6.8f, 5.0f)"),
+                "[223차-후2] NE 벤치 6.8m(대각벽 51%)·팔각 변의 정중앙(포탈 +5.0 모서리측).");
+            Assert.That(src, Does.Contain("PlaceWallBench(lobbyRoot.transform, \"Lobby_Bench_NW\", lobby[7], lobby[0], 6.8f, -5.0f)"),
+                "[223차-후2] NW 벤치 6.8m(대각벽 51%)·팔각 변의 정중앙(포탈 -5.0 모서리측).");
+            Assert.That(src, Does.Contain("float benchCoord = 0f"), "[223차-후2] 벤치 변의 정중앙 배치 계약.");
+            Assert.That(src, Does.Contain("inward.x * 2.2f"), "[223차-후2] 벤치-벽 간격 확대(인셋 2.2m) 계약.");
+            Assert.That(src, Does.Contain("float doorwayOffset"),
+                "[223차] 벤치 배치는 포탈 오프셋 인지형(문 반대편 밀착 계약).");
+            Assert.That(builder, Does.Not.Contain("StrawMat_Entry"),
+                "[223차] 입구회랑 짚 데칼 폐지(Builder — 설계도 회랑은 문양 석판만).");
+            Assert.That(src, Does.Contain("BuildFireplace(lobbyRoot.transform, \"Lobby_Fireplace\", new Vector3(0f, 0f, z0 - 1.6f), 180f, 12.7f)"),
+                "[88→223차-후속] 로비 벽난로 북벽 밀착 12.7m·개구부 방 쪽(yaw 180 — 구 0f는 화구가 벽면 향해 뒷면 노출).");
+            Assert.That(src, Does.Contain("21.6f, 7.6f"), "[88→219차] 로비 카펫 21.6×7.6m(격자 36%×27% — 60×28m 배수, 구현 24×11 과대 정정).");
             Assert.That(Count(src, "Lobby_Decal_"), Is.EqualTo(3), "[88] 바닥 석판 데칼 3(입구 좌우 2+중앙 1).");
             Assert.That(Count(src, "Lobby_Torch_W") + Count(src, "Lobby_Torch_E"), Is.EqualTo(2),
                 "[88] 로비 벽부착 횃불 2(E/W).");
             Assert.That(Count(src, "Lobby_Torch_NW") + Count(src, "Lobby_Torch_NE")
                 + Count(src, "Lobby_Torch_SW") + Count(src, "Lobby_Torch_SE"), Is.EqualTo(0),
                 "[88] 구 모서리 브레이저 스탠드 4 제거 역어서션.");
+            Assert.That(Count(src, "Lobby_Torch_FP_"), Is.EqualTo(2), "[222차] 벽난로 좌우 횃불 2 — 설계도 6횃불 누락분 보강.");
+            Assert.That(src, Does.Contain("Lobby_FireplaceLog"), "[222차] 벽난로 통나무 1개+화구 점광(설계도 '불타는 통나무 1').");
+            Assert.That(src, Does.Not.Contain("Entry_RugStrip"), "[222차] 입구 러그 스트립 폐지 — 입구 돌 타일 통일(T자 카펫 소멸).");
+            Assert.That(src, Does.Contain("Mathf.Atan2(inward.x, inward.y)"), "[222차] 벤치 요우 = inward 기준(등받이 벽측 — 구 dir 기준 수직 오류 수리).");
+            Assert.That(src, Does.Contain("new Vector3(pos.x + off.x, 0f, pos.z + off.y)"), "[222차-후속] 벤치 좌표 z성분 = pos.z(구 pos.y=Vector3.y 상시 0 → 벤치 z가 ±1.83 방 중앙선 고정 — 변 배치 실패 수리).");
+            Assert.That(src, Does.Not.Contain("pos.y + off.y"), "[222차-후속] 벤치 z좌표 pos.y 오용 회귀 금지(변 위치 계약).");
         }
 
         // ── 침실: 캐노피 기능침대 9×11 북벽 밀착·옷장 10m·책상 2세트·소파+벽난로·카펫 15.5×9.3·횃불 4 ──
@@ -102,6 +119,16 @@ namespace ProjectName.Tests.EditMode
             Assert.That(Count(src, "Storage_Crate_"), Is.EqualTo(3), "[88] 상자 3.");
             Assert.That(Count(src, "Storage_Barrel_"), Is.EqualTo(3), "[88] 통 3.");
             Assert.That(Count(src, "Storage_Jar_"), Is.EqualTo(0), "[88] 구 항아리 3 제거 역어서션(설계도 부재).");
+        }
+
+        // ── [220차] 창고 바닥 오버레이 폐지 — 전 구획 기반 바닥 단일 렌더 ──
+
+        [Test]
+        public void Storage_StoneFloor_Overlay_Removed_220()
+        {
+            string src = Read(PassRelPath);
+            Assert.That(src, Does.Not.Contain("Storage_StoneFloor_"),
+                "[220차] 창고 전용 바닥 오버레이 폐지 — 전 구획 기반 바닥 단일 렌더(사용자 지시 동일화).");
         }
 
         // ── 병영: 작전 테이블 2(지도)+집무 책상+보관함+훈련 더미(기능침대 20 = 기능 계약 유지) ──

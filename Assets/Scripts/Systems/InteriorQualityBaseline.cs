@@ -131,28 +131,45 @@ namespace ProjectName.Systems
             return mat;
         }
 
-        /// <summary>러그 머티리얼 — 테두리 밴드 + 중앙 단색(설계도 붉은 카펫 패턴).</summary>
+        /// <summary>러그 머티리얼 — [223차] 고품질 러그 — 직조 질감+이중 테두리+금장식선(설계도 단색+테두리 질감 강조).
+        ///   512² 절차 텍스처: 외곽 밴드(벽면비율 10%) + 밴드 안쪽 무광 금장식선 + 직조 스레드 교차/결정론 노이즈/큰 얼룩.
+        ///   시그니처·텍스처 이름·캐시 키·머티리얼 구조 기존 유지.</summary>
         public static Material GetRugMat(string key, Color base_, Color border)
         {
             string cacheKey = $"rug_{key}";
             if (_matCache.TryGetValue(cacheKey, out var cached)) return cached;
 
-            int size = 256;
+            int size = 512;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = cacheKey };
             var px = new Color[size * size];
-            int band = (int)(size * 0.08f);
+            float band = 0.10f;      // 외곽 테두리 밴드 (벽면비율)
+            float accent = 0.014f;   // 밴드 안쪽 장식선 폭
+            float pxStep = 1f / size;   // [223차] 밴드 경계 1px 접촉 그림자 폭
+            Color gold = new Color(0.55f, 0.42f, 0.25f);   // 무광 금장식선
             for (int y = 0; y < size; y++)
             {
                 for (int x = 0; x < size; x++)
                 {
-                    bool isBorder = x < band || y < band || x >= size - band || y >= size - band;
-                    px[y * size + x] = isBorder ? border : base_;
+                    float dEdge = Mathf.Min(x, y, size - 1 - x, size - 1 - y) / (float)size;   // 0=가장자리
+                    // 결정론 노이즈(StableHash 문자열 키 — 기존 구현 재용, 엔진 난수 미사용)
+                    float nFine = (Mathf.Abs(StableHash($"{x / 2}_{y / 2}_{key}")) % 1000) / 1000f - 0.5f;         // ±스레드 노이즈
+                    float weave = ((x + ((y % 4) < 2 ? 0 : 2)) % 4 < 2) ? +0.025f : -0.025f;                       // 직조 스레드 교차
+                    float coarse = (Mathf.Abs(StableHash($"{x / 32}_{y / 32}_{key}_c")) % 1000) / 1000f - 0.5f;    // 큰 얼룩 ±0.02
+                    Color c;
+                    if (dEdge < band - pxStep)
+                        c = border * (1f + weave * 0.6f + nFine * 0.05f + coarse * 0.03f);
+                    else if (dEdge < band)
+                        c = border * 0.85f;   // [223차] 밴드 경계 1px 접촉 그림자
+                    else if (dEdge < band + accent)
+                        c = gold * (1f + nFine * 0.08f);
+                    else
+                        c = base_ * (1f + weave + nFine * 0.07f + coarse * 0.04f);
+                    px[y * size + x] = c;
                 }
             }
-            var tex2 = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = cacheKey };
-            tex2.SetPixels(px);
-            tex2.Apply();
-            var mat = new Material(GetLitShader()) { name = cacheKey, mainTexture = tex2 };
+            tex.SetPixels(px);
+            tex.Apply();
+            var mat = new Material(GetLitShader()) { name = cacheKey, mainTexture = tex };
             _matCache[cacheKey] = mat;
             return mat;
         }
@@ -173,7 +190,7 @@ namespace ProjectName.Systems
         /// <summary>바닥 오버레이 쿼드 — UV를 미터/타일 모듈로 스케일(1m 그리드 실현).
         ///   기존 바닥 위 얇게(yOffset) — 기존 지오메트리 무수정 계약(데칼 선례).</summary>
         public static GameObject AddFloorOverlay(GameObject parent, string name, Vector3 center,
-            float sizeX, float sizeZ, Material mat, float yOffset = 0.02f)
+            float sizeX, float sizeZ, Material mat, float yOffset = 0.02f, bool meterUV = true)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent.transform, false);
@@ -187,8 +204,9 @@ namespace ProjectName.Systems
                 new Vector3(-hx, -hz, 0f), new Vector3(hx, -hz, 0f),
                 new Vector3(-hx,  hz, 0f), new Vector3(hx,  hz, 0f),
             };
-            // UV = 미터/타일 — 타일 텍스처가 1m당 1회 반복
-            float ux = sizeX / TileSizeM, uz = sizeZ / TileSizeM;
+            // UV = 미터/타일 — 타일 텍스처가 1m당 1회 반복. meterUV=false면 0..1 단일 매핑(러그 등 1장분 텍스처).
+            float ux = meterUV ? sizeX / TileSizeM : 1f;
+            float uz = meterUV ? sizeZ / TileSizeM : 1f;
             mesh.uv = new[]
             {
                 new Vector2(0f, 0f), new Vector2(ux, 0f),
@@ -207,7 +225,8 @@ namespace ProjectName.Systems
         /// <summary>러그 쿼드 — 바닥 오버레이와 동일 기하(머티리얼만 러그).</summary>
         public static GameObject AddRug(GameObject parent, string name, Vector3 center,
             float sizeX, float sizeZ, Material mat) =>
-            AddFloorOverlay(parent, name, center, sizeX, sizeZ, mat, 0.025f);
+            AddFloorOverlay(parent, name, center, sizeX, sizeZ, mat, 0.025f, meterUV: false);
+            // [222차] 러그는 텍스처 1회 매핑(테두리 1바퀴 설계) — 미터 UV 반복 시 테두리 밴드가 격자로 렌더(사용자 재보고 수리).
 
         /// <summary>절차 침대 — 목재 프레임+다리+매트리스+베개+이불(침대 GLB 부재 대체 — 상향 교체 여지 기록).</summary>
         public static GameObject BuildBed(Transform parent, string name, Vector3 localPos, float yawDeg,

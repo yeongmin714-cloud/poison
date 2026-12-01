@@ -307,6 +307,14 @@ namespace ProjectName.Systems
                 //   신체 착용 슬롯(Helmet/Armor/Shoes/Gloves)은 부모 스케일 자동 전파 유지(본 핏 보존).
                 if (slot == VisualSlot.Weapon || slot == VisualSlot.Back)
                     NormalizeHandItemScale(visual, body, visualId);
+                // [218차] 신체 착용 슬롯(Helmet/Armor/Shoes/Gloves)도 병사 신장 비율 정규화 적용 —
+                //   위 201차 주석의 "신체 슬롯은 부모 스케일 전파 유지(무정규화)" 방침을 폐지한 것(Weapon/Back
+                //   경로 2줄 자체는 무손상). AVAS _targetSize 원값 환산 배수 사용 — 아래 BodyGearSizeRatio 주석 참조.
+                if (slot == VisualSlot.Helmet || slot == VisualSlot.Armor
+                    || slot == VisualSlot.Shoes || slot == VisualSlot.Gloves)
+                    NormalizeBodyGearScale(visual, body, slot);
+                // [218차] 위치 피팅(앵커 스냅+덩치 재중심화) — 위 크기 정규화 후 단계. 비신체 슬롯은 내부 무동작.
+                FitBodyGearPosition(visual, bone, body, slot);
                 st.visuals.Add(visual);
 
                 // [무번호 26-ST3] 병사 스윙 휘적 리본 부착 — 무기 GLB 인스턴스 자식으로 팁 트레일(플레이어 WeaponSwingTrail과 별개 인스턴스)
@@ -373,6 +381,132 @@ namespace ProjectName.Systems
                 else b.Encapsulate(r.bounds);
             }
             return any ? b.size.y : 0f;
+        }
+
+        // ────── [218차] 신체 착용 장비(투구/갑옷/신발/장갑) 신장 비율 정규화 — AVAS 기법 이식 ──────
+
+        // [218차] 슬롯별 목표 최대 치수의 "병사 신장 배수" — AVAS(ArmorVisualAttachSystem) _targetSize 원값 환산.
+        //   유도식: AVAS 목표치 = 원값 × BodyScale, BodyScale = TerritoryBuilder.SoldierTargetHeight(1.8m) / NaturalBodyHeight(1.16m).
+        //   병사 신장 H 기준 목표 = 원값 × (1.8/1.16) = (원값 / 1.16) × H  →  배수 = AVAS 원값 / NaturalBodyHeight(1.16).
+        //   즉 1.16m 자연 신장 기준 비율(원값)을 신장 배수로 그대로 환산 — 플레이어(AVAS)와 병사(GVS) 착용 비율 등비 일치.
+        //   원값 출처: ArmorVisualAttachSystem.cs _targetSize — Helmet 0.34 / Armor 0.62 / Shoes 0.36 / Gloves 0.24.
+        //   ※ AVAS의 HelmetSizeTrim(×1.25)은 플레이어 경로 전용 트림 — 병사 경로는 원값 유지(미이식).
+        internal const float HelmetBodySizeRatio = 0.34f / 1.16f;   // ≈0.2931
+        internal const float ArmorBodySizeRatio  = 0.62f / 1.16f;   // ≈0.5345
+        internal const float ShoesBodySizeRatio  = 0.36f / 1.16f;   // ≈0.3103
+        internal const float GlovesBodySizeRatio = 0.24f / 1.16f;   // ≈0.2069
+
+        /// <summary>[218차] 신체 슬롯 → 신장 배수. 정규화 대상 외 슬롯은 0(무동작 신호).</summary>
+        internal static float BodyGearSizeRatio(VisualSlot slot)
+        {
+            switch (slot)
+            {
+                case VisualSlot.Helmet: return HelmetBodySizeRatio;
+                case VisualSlot.Armor:  return ArmorBodySizeRatio;
+                case VisualSlot.Shoes:  return ShoesBodySizeRatio;
+                case VisualSlot.Gloves: return GlovesBodySizeRatio;
+                default: return 0f;
+            }
+        }
+
+        /// <summary>
+        /// [218차] 신체 착용 슬롯 정규화 — AVAS NormalizeVisualScale 선례 포트.
+        /// 비주얼 전 렌더러 bounds 최장축을 (병사 신장 × 슬롯 배수)로 균일 스케일 1회.
+        /// 보정 계수 Clamp 0.12~5.0(AVAS 동일), bounds 무효(최장축 < 0.01)·신장 측정 실패는 무동작 — 파손 방지.
+        /// localScale 곱셈(본 공간 one 기준 재배수 — 부모 스케일 전파와 합산되지 않게 명시 배수).
+        /// </summary>
+        void NormalizeBodyGearScale(GameObject visual, GameObject body, VisualSlot slot)
+        {
+            float guardH = MeasureGuardHeight(body);
+            if (guardH <= 0.01f) return;
+            float ratio = BodyGearSizeRatio(slot);
+            if (ratio <= 0f) return;
+
+            var rends = visual.GetComponentsInChildren<Renderer>();
+            if (rends.Length == 0) return;
+            var b = rends[0].bounds;
+            foreach (var r in rends)
+                if (r != null && r.enabled) b.Encapsulate(r.bounds);
+            float maxDim = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            if (maxDim < 0.01f) return;
+
+            float scale = Mathf.Clamp(guardH * ratio / maxDim, 0.12f, 5f);
+            visual.transform.localScale *= scale;
+        }
+
+        // ────── [218차] 신체 착용 장비 위치 피팅(앵커 스냅+덩치 재중심화) — AVAS 기법 이식 ──────
+
+        // [218차] 슬롯별 위치 앵커의 "병사 신장 배수" — AVAS(ArmorVisualAttachSystem) 105차 월드 앵커 원값 환산.
+        //   유도식: AVAS 앵커 오프셋 = 원값(m, 자연 신장 1.16m 기준) × BodyScale = 원값 × (1.8/1.16)
+        //         = (원값 / 1.16) × 병사 신장 H  →  배수 = AVAS 원값 / NaturalBodyHeight(1.16).
+        //   (218차 크기 정규화 BodyGearSizeRatio와 동일 유도식 — 플레이어(AVAS)·병사(GVS) 착용 위치 비율 등비 일치.)
+        //   원값 출처: ArmorVisualAttachSystem.cs AttachVisuals 월드 앵커 —
+        //     Helmet 본+0.26×BodyScale(Center) / Armor 본+0.15·전방+0.10×BodyScale /
+        //     Gloves 본-0.02×BodyScale / Shoes 본-0.05×BodyScale(Bottom 접지).
+        internal const float HelmetAnchorUpRatio   = 0.26f / 1.16f;   // ≈0.2241 — 투구 중심 = 크라운 본 + 상향
+        internal const float ArmorAnchorUpRatio    = 0.15f / 1.16f;   // ≈0.1293 — 갑옷 중심 = 가슴 본 + 상향
+        internal const float ArmorAnchorFwdRatio   = 0.10f / 1.16f;   // ≈0.0862 — 갑옷 전방 당깨기(캐릭터 전방)
+        internal const float GlovesAnchorDownRatio = 0.02f / 1.16f;   // ≈0.0172 — 장갑 중심 = 손 본 - 하향
+        internal const float ShoesAnchorDownRatio  = 0.05f / 1.16f;   // ≈0.0431 — 신발 바닥 = 발 본 - 하향(접지)
+
+        /// <summary>[218차] 신체 슬롯 Bottom 접지 앵커 여부 — AVAS GetBottomAnchor 선례(:856): Shoes만 Bottom, Helmet 등 나머지 Center.</summary>
+        static bool BodyGearUsesBottomAnchor(VisualSlot slot) => slot == VisualSlot.Shoes;
+
+        /// <summary>
+        /// [218차] 신체 착용 슬롯 위치 피팅 — AVAS 앵커 스냅(SnapVisualToBone :997) + 렌더 덩치 재중심화(:756) 포트.
+        /// 비주얼 bounds의 대조점(Shoes=최하단 중심 Bottom / 나머지=중심 Center)을 슬롯별 앵커 월드점(본 ± 신장 배수)으로 이동.
+        /// Armor는 캐릭터 전방(AVAS pFwd 선례 — body.transform.forward)으로 당깨기. 변환은 AVAS 패턴 준용(월드 델타 이동
+        /// → 부모 본 localPosition에 반영). 스냅 후 [무번호 29-P13] 선례와 동일하게 렌더 덩치(정점 중앙값) 중심 보정.
+        /// 본/bounds/신장 측정 실패 시 무동작(부착 자체는 유지 — 201·218차 선례). Weapon/Back은 비대상 무동작.
+        /// </summary>
+        void FitBodyGearPosition(GameObject visual, Transform bone, GameObject body, VisualSlot slot)
+        {
+            if (visual == null || bone == null || body == null) return;
+            float guardH = MeasureGuardHeight(body);
+            if (guardH <= 0.01f) return;
+
+            // [218차] AVAS internal 헬퍼 직접 호출(동일 어셈블리 ProjectName.Systems — 접근성 조정 불필요)
+            var abOpt = ArmorVisualAttachSystem.AggregateVisualBounds(visual);
+            if (abOpt == null) return;
+            Bounds b = abOpt.Value;
+            if (b.size.x < 0.001f && b.size.y < 0.001f && b.size.z < 0.001f) return;
+
+            // 앵커 월드점 = 본 ± (신장 배수 × 병사 신장) — AVAS 원값×BodyScale과 동값(위 유도식)
+            Vector3 desired;
+            switch (slot)
+            {
+                case VisualSlot.Helmet:
+                    desired = bone.position + Vector3.up * (HelmetAnchorUpRatio * guardH);   // Center(본+상향) — AVAS :720
+                    break;
+                case VisualSlot.Armor:
+                    desired = bone.position + Vector3.up * (ArmorAnchorUpRatio * guardH)
+                                              + body.transform.forward * (ArmorAnchorFwdRatio * guardH);   // 가슴(상향+전방) — AVAS :728
+                    break;
+                case VisualSlot.Gloves:
+                    desired = bone.position - Vector3.up * (GlovesAnchorDownRatio * guardH); // 손 본-하향 — AVAS :734
+                    break;
+                case VisualSlot.Shoes:
+                    desired = bone.position - Vector3.up * (ShoesAnchorDownRatio * guardH);  // 발 본-하향 접지 — AVAS :750
+                    break;
+                default:
+                    return;   // Weapon/Back 등 비대상 — 무동작(201차 경로 무손상)
+            }
+
+            // 스냅 — AVAS SnapVisualToBone(:997) 동일 기하: 앵커 모드별 대조점을 desired로 이동
+            Vector3 anchorPoint = BodyGearUsesBottomAnchor(slot)
+                ? new Vector3(b.center.x, b.min.y, b.center.z)   // 최하단 중심 — 부츠는 발에 "신는" 배치
+                : b.center;                                      // 중심 — 투구/갑옷/장갑
+            visual.transform.position += desired - anchorPoint;
+
+            // [218차] 덩치 재중심화 — AVAS :756-764([무번호 29-P13]) 포트: 스냅 후 bounds 재계산 →
+            //   bounds 중심(스냅 배치 기준)과 렌더 덩치 중앙값 중심의 차이만큼 이동 — 머리/몸통 뭉치가 앵커에 안착.
+            if (ArmorVisualAttachSystem.TryMeasureVisualBulk(visual, out var bulkC, out _)
+                && ArmorVisualAttachSystem.AggregateVisualBounds(visual) is Bounds ab2)
+            {
+                Vector3 shift = ab2.center - bulkC;
+                if (shift.sqrMagnitude > 0.000001f)
+                    visual.transform.position += shift;
+            }
         }
 
         /// <summary>

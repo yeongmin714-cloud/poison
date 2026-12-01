@@ -8,7 +8,9 @@ namespace ProjectName.EditorTools
 {
     /// <summary>
     /// [무번호 91] 갈색말 컨트롤러 에디터 배치 — 백마_AC 구조 클론(상태 4·전이 임계·Speed 파라미터 승계)
-    /// + 모션만 갈색말 FBX 4종(대기/걷기/질주/앞발 들고 서기)으로 교체. 결정론 게이트 —
+    /// + 모션만 교체. [217차 P2] 모션 소스 전환 — 원 리그 직결 클립은 GLB 골격 회전 채널 불호환으로 철수하고
+    /// 황마 대상 리그 전용 보정 클립(Retarget217) 4종을 배선한다(갈색말_AC = BreedSpec 상 황마 슬롯, 경로 유지).
+    /// 결정론 게이트 —
     /// 클립 부재/상태 누락/전이 임계 불일치 시 배치 실패(예외 → 배치 exit 1).
     /// 수용 배경: 갈색말은 애니 FBX 4종 존재·GLB 부재가 no85 블로크였고, [무번호 90] 백마
     /// baseColorFactor 틴트 파생 GLB로 해소됨. 본 스크립트는 남은 컨트롤러 1종을 채운다.
@@ -17,15 +19,15 @@ namespace ProjectName.EditorTools
     {
         const string SrcCtrlPath = "Assets/Resources/Animation/Controllers/백마_AC.controller";
         const string DstCtrlPath = "Assets/Resources/Animation/Controllers/갈색말_AC.controller";
-        const string AnimDir = "Assets/Animations/말/";
+        const string AnimDir = "Assets/Animations/Retarget217/";
 
-        // 상태 → 모션 FBX 매핑(결정론).
+        // 상태 → 모션 보정 클립 매핑(결정론).
         static readonly (string state, string fbx)[] StateClips =
         {
-            ("Idle", "갈색말 대기"),
-            ("Walk", "갈색말 걷기"),
-            ("Gallop", "갈색말 질주"),
-            ("Rear", "갈색말 앞발 들고 서기"),
+            ("Idle", "황마_idle.asset"),
+            ("Walk", "황마_walk.asset"),
+            ("Gallop", "황마_gallop.asset"),
+            ("Rear", "황마_rear.asset"),
         };
 
         [MenuItem("Tools/No91/Build Brown Horse Controller")]
@@ -40,11 +42,11 @@ namespace ProjectName.EditorTools
             var clips = new Dictionary<string, AnimationClip>();
             foreach (var (state, fbx) in StateClips)
             {
-                var all = AssetDatabase.LoadAllAssetsAtPath(AnimDir + fbx + ".fbx")
+                var all = AssetDatabase.LoadAllAssetsAtPath(AnimDir + fbx)
                     .OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview")).ToList();
                 var clip = all.OrderByDescending(c => c.length).FirstOrDefault();
                 if (clip == null)
-                    throw new System.InvalidOperationException($"갈색말 클립 부재 — {fbx}.fbx (상태 {state})");
+                    throw new System.InvalidOperationException($"보정 클립 부재 — {fbx} (상태 {state})");
                 clips[state] = clip;
                 Debug.Log($"[No91] 클립 매핑 {state} ← {clip.name} ({clip.length:0.00}s)");
             }

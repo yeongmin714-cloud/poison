@@ -52,6 +52,47 @@ namespace ProjectName.Systems
         /// <summary>bounds 지정축 성분 추출 헬퍼 (그립부/피벗 위치 판정용).</summary>
         static float AxisComponent(Vector3 v, int axis) => axis == 0 ? v.x : axis == 1 ? v.y : v.z;
 
+        internal static void SolveSwordTipAndGrip(System.Func<int, float> cross, int slices, out int tipEnd, out float gripT)
+        {
+            // [214차] 검 판정 교정 2차(사용자 리포트: wood_sword 손잡이 반대) — 가드=최대 단면 앵커는
+            // wood_sword에서 실패한다(칼날부 단면 0.57~0.70이 argmax — 실측 T≈0.175, 진가드 범프 T≈0.72~0.78은
+            // 그보다 작음) → tipEnd가 손잡이 쪽 끝으로 선언되고 그립이 칼날 끝단에 스냅.
+            // 1차 판정 = 끝 상대 비교(미러 불변 — glTFast 런타임 X축 미러에서도 동일 물리 끝 지칭; 창 headMinus/headPlus 계열):
+            // 끝 5슬라이스 최대 단면이 1.5배 이상 큰 쪽 = 칼날. 판별이 근소(1.5배 미만)하면 기존 가드-스팬 규칙 폴백.
+            float endMinus = 0f, endPlus = 0f;
+            for (int s = 0; s < 5; s++) endMinus = Mathf.Max(endMinus, cross(s));
+            for (int s = slices - 5; s < slices; s++) endPlus = Mathf.Max(endPlus, cross(s));
+            float wideEnd = Mathf.Max(endMinus, endPlus);
+            float narrowEnd = Mathf.Min(endMinus, endPlus);
+            if (narrowEnd > 0f && wideEnd >= narrowEnd * 1.5f)
+            {
+                tipEnd = endMinus > endPlus ? -1 : +1;
+                // 그립 앵커 = 손잡이(칼끝 반대쪽) 끝에서 안쪽으로 걸어 칼날 최대 단면 60% 미만의 좁은 런 무게중심
+                float bladeMax = wideEnd;
+                float sumT = 0f; int runN = 0;
+                if (tipEnd < 0)
+                {
+                    for (int s = slices - 1; s >= 0; s--) { if (cross(s) >= bladeMax * 0.6f) break; sumT += (s + 0.5f) / slices; runN++; }
+                }
+                else
+                {
+                    for (int s = 0; s < slices; s++) { if (cross(s) >= bladeMax * 0.6f) break; sumT += (s + 0.5f) / slices; runN++; }
+                }
+                gripT = runN > 0 ? sumT / runN : (tipEnd < 0 ? 0.85f : 0.15f);
+                return;
+            }
+            // [176차] 근소 차 폴백 — 기존 가드-스팬 규칙 무변경(stone_sword 등 끝 단면 차가 근소한 케이스 유지)
+            float endMinus3 = (cross(0) + cross(1) + cross(2)) / 3f;
+            float endPlus3 = (cross(slices - 3) + cross(slices - 2) + cross(slices - 1)) / 3f;
+            int guardSlice = 0; float bestCross = -1f;
+            for (int s = 0; s < slices; s++) { if (cross(s) > bestCross) { bestCross = cross(s); guardSlice = s; } }
+            float guardT = (guardSlice + 0.5f) / slices;
+            int taperTip = endPlus3 <= endMinus3 ? +1 : -1;
+            int spanTip = guardT < 0.5f ? +1 : -1;
+            tipEnd = Mathf.Abs(guardT - 0.5f) > 0.1f ? spanTip : taperTip;
+            gripT = guardT + 0.45f * ((tipEnd < 0 ? 1f : 0f) - guardT);   // 가드→손잡이 끝 45% (계약 유지)
+        }
+
         static readonly Dictionary<WeaponType, GripPose> _gripTable = new Dictionary<WeaponType, GripPose>
         {
             // [TEST28-69차 후속6] 전 무기 GripStrategy=3(DATA 모드) — 유형별 규칙으로 칼끝/그립점을 런타임 정점에서
@@ -561,24 +602,7 @@ namespace ProjectName.Systems
                     tipEnd = headMinus >= headPlus ? -1 : +1;
                     gripT = tipEnd < 0 ? 0.67f : 0.33f;   // 버트에서 33% — 실측 그립(스팬 0.62~0.67)
                 }
-                else
-                {
-                    // [176차] 검 판정 교정(사용자 리포트: stone_sword 칼날/손잡이 반대) — 기존 테이퍼 단판정
-                    // (끝 3슬라이스 평균 단면이 작은 쪽 = 칼끝)은 끝 단면 차가 근소하면 뒤집힌다(GLB 정점 실측:
-                    // stone_sword 끝 단면 −0.100 vs +0.090 — 10% 차로 오판 → 그립이 칼날 쪽에 스냅).
-                    // 검의 기하 진실 = 가드(최대 단면)에서 칼날 쪽 스팬이 손잡이보다 길다 → 가드가 스팬 중앙에서
-                    // 유의하게 벗어나면(±0.1 초과) 스팬 판정을 따르고, 중앙 근처면 기존 테이퍼 판정을 유지한다
-                    // (wood_sword 가드 T0.47 중앙 실측 대응 — 16종 GLB 전수 대조에서 기존 15종 판정 무변경 확인).
-                    float endMinus = (Cross(0) + Cross(1) + Cross(2)) / 3f;
-                    float endPlus = (Cross(Slices - 3) + Cross(Slices - 2) + Cross(Slices - 1)) / 3f;
-                    int guardSlice = 0; float bestCross = -1f;
-                    for (int s = 0; s < Slices; s++) { if (Cross(s) > bestCross) { bestCross = Cross(s); guardSlice = s; } }
-                    float guardT = (guardSlice + 0.5f) / Slices;
-                    int taperTip = endPlus <= endMinus ? +1 : -1;
-                    int spanTip = guardT < 0.5f ? +1 : -1;
-                    tipEnd = Mathf.Abs(guardT - 0.5f) > 0.1f ? spanTip : taperTip;
-                    gripT = guardT + 0.45f * ((tipEnd < 0 ? 1f : 0f) - guardT);   // 가드→손잡이 끝 45% (계약 유지)
-                }
+                else SolveSwordTipAndGrip(Cross, Slices, out tipEnd, out gripT);
 
                 // 그립점 = gripT 위치 ±2슬라이스 정점 무게중심(메시 로컬)
                 float gLo = lo + len * Mathf.Clamp01(gripT - 2f / Slices);
@@ -636,6 +660,15 @@ namespace ProjectName.Systems
                 {
                     NormalizePlayerBowScale(weapon, handBone, best);
                     // 스케일 보정으로 그립점이 이동할 수 있으므로 재스냅 — 그립=손 원점 유지(무보정 시 무동작)
+                    gripWorld = best.transform.TransformPoint(gripMesh);
+                    weapon.transform.localPosition -= handBone.InverseTransformPoint(gripWorld);
+                }
+                // [224S 후속] 비-활 DATA 경로(검/단검/창) 스케일 정규화 — DATA 분기 성공 시 ApplyBoundsGripAlignment가
+                //   조기 반환해 구 bounds 경로의 TargetLen 스케일 보정에 도달하지 못하던 결함 수리.
+                //   활 블록과 동일 순서 규약: 회전 보정 → 그립 재스냅 → 스케일 보정 → 손 원점 재스냅.
+                else if (NormalizeDataWeaponScale(weapon, pose.TargetLen))
+                {
+                    // 스케일 보정으로 그립점이 이동 → 직전 재스냅 2줄 재용 — 그립=손 원점 유지
                     gripWorld = best.transform.TransformPoint(gripMesh);
                     weapon.transform.localPosition -= handBone.InverseTransformPoint(gripWorld);
                 }
@@ -702,6 +735,35 @@ namespace ProjectName.Systems
             }
             weapon.transform.localScale *= k;
             Debug.Log($"[Weapon] 활 스케일 정규화[207차 P3]: 실측 장축 {worldLen:F2}m → ×{k:F3} (목표 {targetLen:F2}m = 0.75×1.8m)");
+            return true;
+        }
+
+        /// <summary>
+        /// [224S 후속] 비-활 DATA 그립 경로 스케일 정규화 — 구 bounds 경로의 TargetLen 스케일 보정 계약을
+        /// DATA 경로에서 재현한다. 실측 기준은 무기 렌더러 union world AABB 최장축 — 정점 최다 단일 메시는
+        /// 다중 노드 스케일 혼합 GLB에서 시각 진실과 어긋난다(224차 Play 실측: 대표 메시 1.56m vs union 2.16m).
+        /// union 최장축이 TargetLen의 GripScaleMinRatio~GripScaleMaxRatio 허용 밴드 밖일 때만 TargetLen로
+        /// 균등 배수 보정 1회(밴드 내 원본 스케일 존중 — 창 현측 불변). 실측 무효/배율 상식 밖이면 무동작(false) —
+        /// NormalizePlayerBowScale 가드 선례 준용. 적용 성공 시 true — 호출부는 그립점을 손 원점에 재스냅한다.
+        /// </summary>
+        static bool NormalizeDataWeaponScale(GameObject weapon, float targetLen)
+        {
+            if (weapon == null || targetLen <= 0.01f) return false;
+            var rends = weapon.GetComponentsInChildren<MeshRenderer>();
+            if (rends.Length == 0) return false;
+            Bounds pb = rends[0].bounds;
+            for (int i = 1; i < rends.Length; i++) pb.Encapsulate(rends[i].bounds);
+            float worldLen = Mathf.Max(pb.size.x, pb.size.y, pb.size.z);
+            if (worldLen <= 0.01f) return false;
+            if (worldLen >= targetLen * GripScaleMinRatio && worldLen <= targetLen * GripScaleMaxRatio) return false;
+            float k = targetLen / worldLen;
+            if (float.IsNaN(k) || k < 0.05f || k > 20f)
+            {
+                Debug.LogWarning($"[Weapon] DATA 스케일 정규화 스킵: 실측 최장축 {worldLen:F2}m → 배율 {k:F3} 상식 밖 — 무동작");
+                return false;
+            }
+            weapon.transform.localScale *= k;
+            Debug.Log($"[Weapon] DATA 스케일 정규화: 실측 최장축 {worldLen:F2}m → ×{k:F3} (목표 {targetLen:F2}m, 허용 밴드 {GripScaleMinRatio:F1}~{GripScaleMaxRatio:F1}배)");
             return true;
         }
 

@@ -238,7 +238,6 @@ namespace ProjectName.Tests.EditMode
         {
             "stone-sarcophagus-cc96a4",
             "barred-cell-door-571e9c",
-            "ossuary-skull-shelf-a8fdf0",
             "iron-bound-door-e0e953",
             "mimic-chest-57e440",
         };
@@ -248,11 +247,11 @@ namespace ProjectName.Tests.EditMode
         /// + 야외 수용분 3(수용만·미배치) + 야외 배선 10(PolyforkOutdoorStructures T12) + 실내 미배선 수용분 1(향후 배선 대기)
         /// + [무번호 15] 설계도 외 제거 46종(수용 유지·재배선 대기).
         /// 실내 배선 검증 대상 = 169 − 77 = 92종(T4).</summary>
+        // [219차-3] 실내 부족 가구 Polyfork 대체 수용 9종 재배선(bellows/quench-barrel/scroll-rack/herb-bundle/clay-pot/potion-bottle/great-helm/shield/ossuary-skull-shelf) — 본 목록에서 제거.
         private static readonly string[] SkipWiringCheckIds =
         {
             "stone-sarcophagus-cc96a4",
             "barred-cell-door-571e9c",
-            "ossuary-skull-shelf-a8fdf0",
             "iron-bound-door-e0e953",
             "mimic-chest-57e440",
             "rope-bridge-span-159f8c",
@@ -347,10 +346,7 @@ namespace ProjectName.Tests.EditMode
             "dressing-mirror-7c0871",
             "framed-wall-art-d2c8a2",
             "fern-plant-1559b8",
-            "leather-forge-bellows-7f6d42",
-            "quench-barrel-0c78fd",
             "milk-churn-895735",
-            "scroll-rack-f465dd",
             "ventilated-hide-food-larder-f53174",
             "flame-brazier-bbf74a",
             "hand-lantern-cdbe1a",
@@ -365,10 +361,8 @@ namespace ProjectName.Tests.EditMode
             "quiver-722a40",
             "bow-9a225d",
             "commander-s-camp-stool-d7fa4c",
-            "great-helm-2551bc",
-            "weapon-rack-082d7f",
+            // [219차] weapon-rack 병영 북동 재배선 — 본 Skip 목록에서 제거(배선 계약 T4 대상 전환).
             "greatsword-a956f3",
-            "shield-24b9f0",
             "hanging-plant-basket-66a002",
             "jewel-casket-975ecc",
             "spilled-coin-pile-caccf6",
@@ -381,7 +375,6 @@ namespace ProjectName.Tests.EditMode
             "wardrobe-f3b2f2",
             "alchemy-workbench-117b73",
             // [무번호 90] 약초/약재 소품 6종 — 수용만 완료(연금술실 배치는 별도 승인 라운드).
-            "healing-herb-bundle-4d9724",
             "mushroom-cluster-18dc1d",
             "mushroom-cluster-f2e3ba",
             "mushroom-679e55",
@@ -389,10 +382,8 @@ namespace ProjectName.Tests.EditMode
             "pastel-flowering-plant-d16a03",
             // [무번호 91] clay-storage-pot — MP_Jar_1_A(Interior/Props 파생 복제본) 원본 수용.
             //   Polyfork 경로 자체는 미배선(게임은 MP 경로 사용) — 재배선 시 본 집합에서 제거.
-            "clay-storage-pot-626452",
             // [무번호 92] potion-bottle — UserProvided 물약 4종(potion_hp/mp/stealth/sedative) 파생의 원본 수용.
             //   Polyfork 경로 자체는 미배선(게임은 UserProvided 파생본 사용) — 재배선 시 본 집합에서 제거.
-            "potion-bottle-099ad7",
         
             "copper-ore-chunk-258509", // [162차] 아이템 시각용 수용 — 실내 배선 비대상(UserProvided 게임 경로 복제본 사용)
             "crystal-shard-9e0a83", // [162차] 아이템 시각용 수용 — 실내 배선 비대상(UserProvided 게임 경로 복제본 사용)

@@ -4291,7 +4291,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: AttackThrust
-  m_Speed: 1
+  m_Speed: 4
   m_CycleOffset: 0
   m_Transitions:
   - {fileID: 4531775360716360963}
@@ -6846,7 +6846,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: -8615707841244488050, guid: 9c068013b8da2e441b031d6dc0a4960d, type: 3}
+  m_Motion: {fileID: 7400000, guid: 8e3d75027ab813349964394d42dc5710, type: 2}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 

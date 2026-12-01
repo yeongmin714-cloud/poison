@@ -163,7 +163,13 @@ namespace ProjectName.Tests.EditMode
                 }
 
                 AssertAnchor(room, "Workbench", "Craft");
-                AssertAnchor(room, "StorageShelf_2", "Storage");
+                // [221차] 구 저장고 선반 오브젝트 폐지 — 창고 UI 앵커는 가구 패스 물류 책상으로 승계.
+                //   패스 가구는 QualityFurnish_* 루트 하위이므로 경로 Find로 검사(존 규칙은 정의 계약 재사용).
+                Transform storageDesk = room.transform.Find("QualityFurnish_Storage/Storage_Desk");
+                Assert.That(storageDesk, Is.Not.Null, "[221차] 창고 UI 승계 앵커 — 패스 물류 책상 부재");
+                Vector2 storageDeskPos = new Vector2(storageDesk.localPosition.x, storageDesk.localPosition.z);
+                Assert.That(PlayerCastleInteriorBuilder.GetTopologyZoneAt(storageDeskPos), Is.EqualTo("Storage"),
+                    "[221차] 물류 책상(창고 UI 앵커)은 창고 존 안에 위치해야 한다");
                 AssertAnchor(room, "WeaponStand_0", "Barracks");
                 AssertAnchor(room, "AlchemyTable", "Alchemy");
                 AssertAnchor(room, "LordBed", "Bedroom");
@@ -242,7 +248,10 @@ namespace ProjectName.Tests.EditMode
                 foreach (var portal in PlayerCastleInteriorBuilder.GetPortalConnections())
                 {
                     var wall = FindWall(walls, portal.WallName);
-                    Vector2 center = (wall.Start + wall.End) * 0.5f;
+                    // [223차-후2] 개구부 중심 = 스팬 중앙 + DoorwayOffset(대각벽 포탈은 모서리측 ±5.0 이동 — 설계도 정합).
+                    Vector2 delta = wall.End - wall.Start;
+                    Vector2 center = (wall.Start + wall.End) * 0.5f +
+                        (delta.sqrMagnitude > 0.0001f ? delta.normalized * wall.DoorwayOffset : Vector2.zero);
                     Transform wallTransform = room.transform.Find(portal.WallName);
                     MeshCollider collider = wallTransform.GetComponent<MeshCollider>();
                     Vector3 point = new Vector3(center.x, 1.2f, center.y);
