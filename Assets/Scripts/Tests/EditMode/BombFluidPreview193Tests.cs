@@ -19,11 +19,11 @@ namespace ProjectName.Tests.EditMode
         [Test]
         public void Arc_Has_Gradient_Smooth_To_Fade()
         {
-            // [193차] 호 그라디언트 — 손(선명) → 착지(페이드)
-            Assert.That(Src(), Does.Contain("startColor = AimPreviewGold"),
-                "[193] 호 시작 색 = 선명 골드");
-            Assert.That(Src(), Does.Contain("new Color(AimPreviewGold.r, AimPreviewGold.g, AimPreviewGold.b, 0.15f)"),
-                "[193] 호 끝 색 = 알파 0.15 페이드 — 비행 방향 흐름 계약");
+            // [163차] 호 그라디언트 — 손(선명 흰색) → 착지(페이드) — 193차 골드 계약은 흰색으로 진화
+            Assert.That(Src(), Does.Contain("startColor = AimPreviewWhite"),
+                "[163차] 계약 진화 — 사용자 지시: 폭탄 조준 호 흰색 플루언트 (호 시작 = 선명 흰색)");
+            Assert.That(Src(), Does.Contain("new Color(AimPreviewWhite.r, AimPreviewWhite.g, AimPreviewWhite.b, 0.15f)"),
+                "[163차] 계약 진화 — 사용자 지시: 폭탄 조준 호 흰색 플루언트 (호 끝 = 알파 0.15 페이드)");
         }
 
         [Test]
@@ -41,15 +41,17 @@ namespace ProjectName.Tests.EditMode
         }
 
         [Test]
-        public void Landing_Ring_Is_Red()
+        public void Landing_Ring_Is_White()
         {
-            // [193차] 폭발 범위 = 빨간색(위험 구역 — 사용자 지시)
-            Assert.That(Src(), Does.Contain("private static readonly Color AimPreviewRed = new Color(1f, 0.25f, 0.2f, 0.85f)"),
-                "[193] 폭발 범위 링 색 = 빨간색");
-            Assert.That(Src(), Does.Contain("ConfigureAimLine(_aimLandingLine, AimLandingSegments, 0.06f, AimPreviewRed, loop: true)"),
-                "[193] 착지 링 = AimPreviewRed 적용");
-            Assert.That(Src(), Does.Not.Contain("ConfigureAimLine(_aimLandingLine, AimLandingSegments, 0.06f, AimPreviewGoldRing"),
-                "[193] 착지 링 골드 잔존 금지 — 빨간색 전용으로 교체");
+            // [163차] 폭발 범위 링 = 흰색 통일 — 193차 적색 지시 정정(플루언트 흰색 계열)
+            Assert.That(Src(), Does.Contain("public static readonly Color AimPreviewWhiteRing2 = new Color(1f, 1f, 1f, 0.6f)"),
+                "[163차] 계약 진화 — 사용자 지시: 폭탄 조준 호 흰색 플루언트 (폭발 범위 링 = 흰색 알파 0.6)");
+            Assert.That(Src(), Does.Contain("ConfigureAimLine(_aimLandingLine, AimLandingSegments, 0.06f, AimPreviewWhiteRing2, loop: true)"),
+                "[163차] 계약 진화 — 사용자 지시: 폭탄 조준 호 흰색 플루언트 (착지 링 = AimPreviewWhiteRing2 적용)");
+            Assert.That(Src(), Does.Not.Contain("AimPreviewGold"),
+                "[163차] 구 골드 상수 부재 계약 — AimPreviewGold/GoldRing 잔존 금지(흰색 통일 진화)");
+            Assert.That(Src(), Does.Not.Contain("AimPreviewRed"),
+                "[163차] 구 적색 상수 부재 계약 — 193차 적색 지시 정정(플루언트 흰색 계열)");
         }
 
         [Test]
@@ -60,8 +62,8 @@ namespace ProjectName.Tests.EditMode
                 "[193] 펄스 링 = 반지름 ±6% 진동");
             Assert.That(Src(), Does.Contain("EnsureAimLandingFill()"),
                 "[193] 착지 내부 필 생성");
-            Assert.That(Src(), Does.Contain("AimPreviewRedFill"),
-                "[193] 내부 필 = 투명 빨간 디스크");
+            Assert.That(Src(), Does.Contain("AimPreviewWhiteFill"),
+                "[163차] 계약 진화 — 사용자 지시: 폭탄 조준 호 흰색 플루언트 (내부 필 = 흰색 알파 0.25 반투명 디스크)");
             Assert.That(Src(), Does.Contain("float d = radius * 2f;"),
                 "[193] 내부 필 반지름 = 펄스 링 동기");
         }

@@ -15,6 +15,10 @@ namespace ProjectName.Tests.EditMode
     ///   herb_seed_red/purple/yellow/silver/green(sunflower-seed 색 틴트 파생)+seed_herb(sunflower-seed 원본).
     /// [176차] 고기 5종 시각 교체+meat_raw 가산 — RG Poly Medieval Megapack(CC0) 원본 수용, 174차 잔여
     ///   "raw고기 원재" 해소. 교체분에 BIN 청크/파생원 대조 어서션은 미존재 — 기존 존재+해석체인 계약 그대로 유효.
+    /// [238차] 재료·음식 인벤 아이콘 GLB 수용 12종 — 습득 시각(픽업/팝업, AcquisitionItemVisualResolver)은
+    ///   기존 연결 완료 상태이나, 인벤 아이콘 체인(GblItemIconRenderer.ResolveModelKey)은 후보 1~3 전부 실패 →
+    ///   절차 폴백이던 12종(crop_* 4종+씨앗 4종+fruit_apple+herb_yellow/silver+flower_wild)을 UserProvided에
+    ///   id 이름으로 수용해 관례 후보 1(id 그대로) 자동 적용 — 코드 변경 0.
     /// 해석 계약: GblItemIconRenderer.ResolveModelKey 관례 후보 1(id 그대로) — 코드 변경 0, 파일 수용만으로 자동 적용.
     /// </summary>
     public class FoodGlbCoverageTests
@@ -173,6 +177,36 @@ namespace ProjectName.Tests.EditMode
                 Assert.That(GlbBinChunkLength(tinted), Is.EqualTo(baseBin),
                     "[163b] 씨앗 틴트 BIN 청크 크기 불변(정점 구조 동일): " + name);
                 Assert.That(tinted, Is.Not.EqualTo(baseSeed), "[163b] 색 틴트 실제 반영: " + name);
+            }
+        }
+
+        /// <summary>[238차] 재료·음식 인벤 아이콘 GLB 수용 12종 — 습득 시각(픽업/팝업, AcquisitionItemVisualResolver)은
+        /// 기존 연결 완료 상태이나, 인벤 아이콘 체인(GblItemIconRenderer.ResolveModelKey)은 후보 1~3 전부 실패 →
+        /// 절차 폴백이던 12종(crop_* 4종+씨앗 4종+fruit_apple+herb_yellow/silver+flower_wild)을 UserProvided에
+        /// id 이름으로 수용. 씨앗 4종은 습득 경로와 정합(resolver가 _seed를 제거하고 작물 GLB를 그대로 사용),
+        /// herb_yellow/silver는 resolver 색 매핑 원본(herb_gold/herb_blue) 복제, flower_wild는 FlowerWildEditorPath
+        /// 동일 원본. 해석 계약: 관례 후보 1(id 그대로) 통과+실로드 가능 — 코드 변경 0(163/175/176차 선례 동일).</summary>
+        [Test]
+        public void IngredientFoodIcon_12Ids_UserProvidedCoverage_238()
+        {
+            string[] ids =
+            {
+                "crop_carrot", "crop_corn", "crop_pumpkin", "crop_radish",
+                "crop_carrot_seed", "crop_corn_seed", "crop_pumpkin_seed", "crop_radish_seed",
+                "fruit_apple", "herb_yellow", "herb_silver", "flower_wild",
+            };
+            foreach (var id in ids)
+            {
+                // ① UserProvided GLB 리소스 수용(WiredFoodIds 선례 동일).
+                var go = Resources.Load<GameObject>("Models/UserProvided/" + id);
+                Assert.That(go, Is.Not.Null, "[238] 재료·음식 GLB 리소스: " + id);
+                // ② 관례 후보 1(id 그대로) 해석 계약.
+                var item = new PlayerInventory.ItemData { id = id, displayName = id };
+                string key = ProjectName.UI.GblItemIconRenderer.ResolveModelKey(item);
+                Assert.That(key, Is.EqualTo(id), "[238] 관례 후보 1(id 그대로) 해석 통과: " + id);
+                // ③ 해석키 실로드 가능.
+                Assert.That(RuntimeModelLoader.HasModel(key), Is.True,
+                    "[238] 해석된 모델키 실로드 가능: " + id + " → " + key);
             }
         }
     }

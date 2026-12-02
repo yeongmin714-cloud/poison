@@ -166,11 +166,14 @@ namespace ProjectName.Tests.EditMode
         public void Resolver_NoGlbIds_StayNull_144()
         {
             // GLB 실측 부재 id — 매핑 null 유지(위조 경로 금지) → 호출처 폴백(아이콘+텍스트)이 담당.
-            foreach (string id in new[] { "iron_ore", "mat_silver_ore", "mat_gold_ore", "mat_mythril_ore", "meat_rabbit", "herb_seed_red" })
+            // [165차] meat_rabbit/herb_seed_red 졸업 — 단품/씨앗 GLB 실측 수용으로 음식 재료 직결 집합에
+            //   편입(AcquisitionItemVisualResolver.DirectMeatGlbIds/IngredientPassthroughGlbIds, 잠금은
+            //   IngredientGlbCoverageTests로 이동). 진짜 부재분(광석류)만 본 계약에 잔류.
+            foreach (string id in new[] { "iron_ore", "mat_silver_ore", "mat_gold_ore", "mat_mythril_ore" })
             {
                 var item = new PlayerInventory.ItemData { id = id };
                 Assert.That(AcquisitionItemVisualResolver.ResolveEditorAssetPath(item), Is.Null,
-                    $"[144차 P9-ACQ] {id} — GLB 실측 부재 → 매핑 null(폴백 담당, 위조 경로 금지).");
+                    $"[144차 P9-ACQ→165차] {id} — GLB 실측 부재 → 매핑 null(폴백 담당, 위조 경로 금지).");
             }
         }
 

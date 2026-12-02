@@ -1654,6 +1654,11 @@ namespace ProjectName.Systems
         // ================================================================
         // 카메라 / 지면 / 조명 / 이벤트
         // ================================================================
+        // [239차] 신규 생성 카메라의 초기 오빗 위치 — 관측된 최초 팔로우 오빗 위치([FollowProbe#1]
+        //   camPos=(1.1,11.5,-6.0)·[CamProbe] 실렌더 (0.3,11.5,-6.0) 실측) 기준. 원점 매몰 기각(조준
+        //   가드) 회피 + 첫 프레임부터 팔로우 오빗 부근 — 이후 ApplyFollowCamera가 매 프레임 인수.
+        private static readonly Vector3 InitialCameraOrbitPosition = new Vector3(0.3f, 11.5f, -6f);
+
         private void SetupCamera()
         {
             GameObject camGO = GameObject.FindGameObjectWithTag("MainCamera");
@@ -1673,10 +1678,11 @@ namespace ProjectName.Systems
                 {
                     camGO = new GameObject("Main Camera");
                     camGO.tag = "MainCamera";
-                    // [207차 P1] 생성 위치 명시 — 원점(0,0,0) 생성임을 로그로 남긴다(로직 무변경 —
-                    // 테스트 213건 의존). 원점 생성 카메라가 세션 잔존 시 조준을 원점 고정시킨 P0 실측
-                    // (camId -2578, rayO=(0.03,-0.08,0.06)) 재발 판별용 좌표.
-                    Debug.LogWarning($"[TestTerritoryCombat] 씬에 카메라 부재 — 원점에 새 Main Camera 생성 (생성 위치=({camGO.transform.position}))");
+                    // [239차] 생성 즉시 초기 오빗 위치 배치 — 원점 매몰 기각(조준 가드) 회피 + 첫 프레임부터
+                    // 팔로우 오빗 부근(이후 ApplyFollowCamera가 매 프레임 인수). 위치 근거는 상수 주석 참조.
+                    camGO.transform.position = InitialCameraOrbitPosition;
+                    // [239차] 생성 위치 로그 — 신규 카메라가 상수 오빗 위치에서 태어남을 기록(로직 무변경).
+                    Debug.LogWarning($"[TestTerritoryCombat] 씬에 카메라 부재 — 새 Main Camera 생성 (생성 위치=({camGO.transform.position}))");
                 }
             }
 

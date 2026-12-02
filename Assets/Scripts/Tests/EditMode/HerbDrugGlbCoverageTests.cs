@@ -16,6 +16,7 @@ namespace ProjectName.Tests.EditMode
     ///  ③ 조합 82종 — HerbComboDatabase resultId(combo_{재료1id}_{재료2id}) ↔ GLB 파일명 1:1 (Phase 4 id 정비와 정합).
     ///  ④ 버프 5종 — PotionBuffData 표준 id ↔ GLB 파일명 1:1.
     ///  ⑤ 조합 파생 병 구조 — 유리/액체/코르크 분리 렌더러 유지([92차] 계약 동일 기준).
+    ///  ⑥ [163차] 손끝 연출 진입 — 약초 아이템 id 40종 전수 LoadVisual 해석(씬 인스턴스) + 색 id 무손상/씨앗 null 유지.
     /// </summary>
     public class HerbDrugGlbCoverageTests
     {
@@ -123,6 +124,77 @@ namespace ProjectName.Tests.EditMode
             Assert.That(dups.Length, Is.EqualTo(0),
                 "[162-2차] 허브 40종 모양 서명 유니크 위반:\n" + dups);
             Assert.That(count, Is.EqualTo(40), "[162-2차] 허브 전종 수");
+        }
+
+        [Test]
+        public void HerbItemId_LoadVisual_AllForty_SceneInstance_163()
+        {
+            // [163차] 손끝 연출 진입 확장 계약 — 약초 아이템 id(HerbDatabase 40종) 전수가
+            // LoadVisual에서 GLB 해석에 성공한다(id 소문자 파일명 직결 — 아이콘 경로 관례와 정합).
+            // [150차 P1] 반환 계약 동시 검증 — 반환은 씬 인스턴스(프리팹 에셋 직반환 금지, SetParent 가능).
+            var created = new System.Collections.Generic.List<GameObject>();
+            try
+            {
+                int count = 0;
+                foreach (var herb in HerbDatabase.AllHerbs)
+                {
+                    var item = new PlayerInventory.ItemData { id = herb.id, displayName = herb.displayName };
+                    Assert.That(AcquisitionItemVisualResolver.ResolveResourcesPath(item),
+                        Is.EqualTo(AcquisitionItemVisualResolver.UserProvidedResourcesDir + "/" + herb.id.ToLowerInvariant()),
+                        "[163] Resources 규칙(id 소문자 직결): " + herb.id);
+                    var go = AcquisitionItemVisualResolver.LoadVisual(item);
+                    Assert.That(go, Is.Not.Null, "[163] 손끝 연출 GLB 해석 성공: " + herb.id);
+                    Assert.That(go.scene.IsValid(), Is.True,
+                        "[150차 P1/163] 씬 인스턴스 반환(프리팹 에셋 직반환 금지): " + herb.id);
+                    created.Add(go);
+                    count++;
+                }
+                Assert.That(count, Is.EqualTo(40), "[163] 약초 전종 수");
+            }
+            finally
+            {
+                foreach (var go in created)
+                    if (go != null) Object.DestroyImmediate(go);   // 씬 오염 정리(작성 패턴 §3 위생)
+            }
+        }
+
+        [Test]
+        public void HerbItemId_LoadVisual_ColorPathIntact_SeedUnknownNull_163()
+        {
+            // [163차] 무손상 계약 — herb_* 색 id는 기존 색 매핑 경로 그대로(신규 분기와 무충돌),
+            // herb_green은 LoadVisual 종단(에디터 경로 → Resources 폴백 → 씬 인스턴스)까지 통과.
+            // [165차] 메서드명의 SeedUnknownNull은 [165차] 이후 "미상 id null"만 가진다(씨앗은
+            //   UserProvided 단품 GLB 수용으로 패스스루 졸업 — 하단 졸업 주석 참조).
+            foreach (var colorId in AcquisitionItemVisualResolver.HerbGlbIds)
+            {
+                var item = new PlayerInventory.ItemData { id = colorId, displayName = colorId };
+                Assert.That(AcquisitionItemVisualResolver.ResolveResourcesPath(item),
+                    Does.StartWith(AcquisitionItemVisualResolver.UserProvidedResourcesDir + "/herb_"),
+                    "[163] 색 id 기존 경로 무손상: " + colorId);
+            }
+            var green = new PlayerInventory.ItemData { id = "herb_green", displayName = "녹색 약초" };
+            var goGreen = AcquisitionItemVisualResolver.LoadVisual(green);
+            Assert.That(goGreen, Is.Not.Null, "[163] 색 id 기존 경로 종단 통과");
+            Assert.That(goGreen.scene.IsValid(), Is.True, "[163] 색 id도 씬 인스턴스 계약");
+            Object.DestroyImmediate(goGreen);
+
+            // [163차] 씨앗/미상 id null 유지 — 신규 분기 오포함 금지([144차 P9-ACQ] null 계약과 정합).
+            // [165차] seed_herb/herb_seed_red 졸업 — UserProvided 단품 GLB 실측 수용으로 재료 패스스루 집합에
+            //   편입(IngredientPassthroughGlbIds, 경로/로드 계약은 IngredientGlbCoverageTests로 이동).
+            //   IsHerbItemId 판정기 계약은 무변경 — 약초 DB 등록분만 참(씨앗은 계속 비매칭).
+            Assert.That(AcquisitionItemVisualResolver.IsHerbItemId(null), Is.False, "[163] null id 비매칭");
+            foreach (string id in new[] { "seed_herb", "herb_seed_red", "totally_unknown_item" })
+            {
+                Assert.That(AcquisitionItemVisualResolver.IsHerbItemId(id), Is.False,
+                    "[163] 비대상 id 판정기 비매칭: " + id);
+            }
+            var unknownItem = new PlayerInventory.ItemData { id = "totally_unknown_item", displayName = "totally_unknown_item" };
+            Assert.That(AcquisitionItemVisualResolver.ResolveEditorAssetPath(unknownItem), Is.Null,
+                "[163→165] 미상 id 에디터 경로 null 유지.");
+            Assert.That(AcquisitionItemVisualResolver.ResolveResourcesPath(unknownItem), Is.Null,
+                "[163→165] 미상 id Resources 경로 null 유지.");
+            Assert.That(AcquisitionItemVisualResolver.LoadVisual(unknownItem), Is.Null,
+                "[163→165] 미상 id LoadVisual null 유지(연출 중단 없음).");
         }
     }
 }

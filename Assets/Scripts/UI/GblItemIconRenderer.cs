@@ -418,6 +418,63 @@ namespace ProjectName.UI
             { "chemical_pack_steel",  "steel_chemical_pack" },
             { "chemical_pack_stone",  "stone_chemical_pack" },
             { "chemical_pack_crystal","crystal_chemical_pack" },
+
+            // ── [165차] 음식 재료 — 몬스터 재료 23종(monster_meat_<SanitizeId(한글)>) → 버킷 GLB ──
+            // 현 관례로는 한글 id가 파일명 불일치로 영구 폴백 → 동일 버킷 GLB로 명시 연결.
+            // 버킷 승계 원칙/주의사항은 AcquisitionItemVisualResolver.MonsterMeatBucketById 주석 참조.
+            { "monster_meat_토끼고기",        "meat_bucket_regular" },   // 보통 육류
+            { "monster_meat_늑대고기",        "meat_bucket_regular" },
+            { "monster_meat_멧돼지고기",      "meat_bucket_regular" },
+            { "monster_meat_사슴고기",        "meat_bucket_regular" },
+            { "monster_meat_뱀고기",          "meat_bucket_reptile" },   // 파충류·용
+            { "monster_meat_악어고기",        "meat_bucket_reptile" },
+            { "monster_meat_화염도마뱀고기",  "meat_bucket_reptile" },
+            { "monster_meat_용의_고기",       "meat_bucket_reptile" },   // SanitizeId 공백→_
+            { "monster_meat_까마귀고기",      "meat_bucket_poultry" },   // 조류·익룡
+            { "monster_meat_그리폰고기",      "meat_bucket_poultry" },
+            { "monster_meat_박쥐고기",        "meat_bucket_poultry" },
+            { "monster_meat_슬라임_점액",     "meat_bucket_slime" },     // 점액·피·액체
+            { "monster_meat_트롤_혈액",       "meat_bucket_slime" },
+            { "monster_meat_정령의_즙",       "meat_bucket_slime" },
+            { "monster_meat_오우거_살점",     "meat_bucket_flesh" },     // 살점·잔해
+            { "monster_meat_밴시_살점",       "meat_bucket_flesh" },
+            { "monster_meat_만티코어_살점",   "meat_bucket_flesh" },
+            { "monster_meat_거대쥐_꼬리",     "meat_bucket_flesh" },
+            { "monster_meat_내장_조각",       "meat_bucket_flesh" },
+            { "monster_meat_골렘_심장",       "meat_bucket_mystic" },    // 영묘·뿔·비늘
+            { "monster_meat_전기_가시",       "meat_bucket_mystic" },
+            { "monster_meat_미노타우로스_뿔", "meat_bucket_mystic" },
+            { "monster_meat_샐러맨더_비늘",   "meat_bucket_mystic" },
+
+            // ── [165차] 수렴 고기 meat_<monsterId>(AnimalAI 기본 드랍) 전수 → 버킷 GLB ──
+            // monsterId → 버킷은 MonsterGroups 재료 카테고리 승계(shadow_assassin은 휴먼형 살점 계열).
+            { "meat_deer",               "meat_bucket_regular" },
+            { "meat_poison_snake",       "meat_bucket_reptile" },
+            { "meat_swamp_croc",         "meat_bucket_reptile" },
+            { "meat_fire_lizard",        "meat_bucket_reptile" },
+            { "meat_bat",                "meat_bucket_poultry" },
+            { "meat_crow",               "meat_bucket_poultry" },
+            { "meat_griffin",            "meat_bucket_poultry" },
+            { "meat_slime",              "meat_bucket_slime" },
+            { "meat_forest_spirit",      "meat_bucket_slime" },
+            { "meat_wild_troll",         "meat_bucket_slime" },
+            { "meat_giant_rat",          "meat_bucket_flesh" },
+            { "meat_ogre",               "meat_bucket_flesh" },
+            { "meat_banshee",            "meat_bucket_flesh" },
+            { "meat_manticore",          "meat_bucket_flesh" },
+            { "meat_shadow_assassin",    "meat_bucket_flesh" },
+            { "meat_stone_golem",        "meat_bucket_mystic" },
+            { "meat_electric_porcupine", "meat_bucket_mystic" },
+            { "meat_minotaur",           "meat_bucket_mystic" },
+            { "meat_salamander",         "meat_bucket_mystic" },
+
+            // ── [165차] 기존 단품 GLB 1:1(고기 6종 — id = 파일명, 관례 후보 1과 동값 명시화) ──
+            { "meat_rabbit",   "meat_rabbit" },
+            { "meat_wolf",     "meat_wolf" },
+            { "meat_boar",     "meat_boar" },
+            { "meat_raw",      "meat_raw" },
+            { "meat_grilled",  "meat_grilled" },
+            { "meat_horse",    "meat_horse" },
         };
 
         /// <summary>

@@ -4,7 +4,7 @@ namespace ProjectName.Tests.EditMode
 {
     /// <summary>
     /// [말 시트/회복] 탑승 좌석 스냅 + 애니 리셋 + Rear 회복 계약 — 소스 문자열 핀(MountKickTests 관행).
-    ///  ① 탑승 좌석 = 안장 상면 bounds 스냅(부재 시 기존 고정 높이 폴백) + 상면 트림 상수 SeatYInset
+    ///  ① 탑승 좌석 = 안장 상면 bounds 스냅(부재 시 기존 고정 높이 폴백) + 상면 트림 SeatYInset + 전방 오프셋 SeatZOffset [164차 H2]
     ///  ② 탑승 진입 애니 리셋 — Rear 잔존 상태로 탑승 차단(CrossFade "Idle")
     ///  ③ 길들이기 실패 Rear 회복 스케줄 — 무한 앞들기 방지(출구 전이 0건+클립 루프 보정)
     ///  ④ 발길질 후 직전 로코모션 복귀 — Speed 임계(질주/걷기/정지) 재개
@@ -18,10 +18,12 @@ namespace ProjectName.Tests.EditMode
         public void C1_SeatSnap_SaddleTop_With_Fallback()
         {
             string src = Read("Assets/Scripts/Systems/HorseMountSystem.cs");
-            Assert.That(src, Does.Contain("public const float SeatYInset = 0f;"),
-                "[말 시트/회복] 상면 트림 상수 신설 — Play 튜닝 대기(현재 0).");
-            Assert.That(src, Does.Contain("new Vector3(0f, ResolveSeatY(h), 0f)"),
-                "[말 시트/회복] 탑승 좌석 — 안장 상면 스냅 산출값 사용(x/z는 말 중심 유지).");
+            Assert.That(src, Does.Contain("public const float SeatYInset = 0.08f;"),
+                "[164차 H2] 상면 트림 상수 — 안장 파묻힘 접합 강화(0→0.08, Play 튜닝 대기). 값 변경 시 본 핀 동시 갱신.");
+            Assert.That(src, Does.Contain("new Vector3(0f, ResolveSeatY(h), SeatZOffset)"),
+                "[164차 H2] 탑승 좌석 — 안장 상면 스냅 산출값 사용(x는 말 중심 유지, z는 전방 오프셋 SeatZOffset — 말 중심 고정 체감 수리).");
+            Assert.That(src, Does.Contain("public const float SeatZOffset = 0.2f;"),
+                "[164차 H2] 좌석 전방 오프셋 상수 — 말 로컬 +Z(전방) 안장 중심보다 앞쪽 착석(체장 2.6m 기준 0.15~0.25m 제안 대역 초안, Play 튜닝 대기).");
             Assert.That(src, Does.Contain("InverseTransformPoint(sb.center.x, sb.max.y, sb.center.z)"),
                 "[말 시트/회복] 안장 bounds 상단(월드) → 말 로컬 Y 환산 — 회전/스케일 반영 역변환.");
             Assert.That(src, Does.Contain("return SeatFallbackY;"),

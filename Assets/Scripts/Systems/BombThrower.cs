@@ -41,6 +41,24 @@ namespace ProjectName.Systems
         private Material _dashMat;                    // 라인 전용 인스턴스 머티리얼(오프셋 스크롤)
         private float _dashOffset;                    // 누적 스크롤 오프셋(음수 누적 = 착지 방향 흐름)
 
+        // ── [237차 P4c] 조준 VFX 고급화 — 절차 파티클 금지 계약 준수(LineRenderer/런타임 Material만, 에셋 파일 생성 금지) ──
+        private const float GlowWidthMultiplier = 2.2f;          // 글로우 = 코어 폭의 ~2.2배(호 본체 흰색 유지 — 색 계약)
+        private const float GlowAlpha = 0.22f;                   // 글로우 알파(낮음 — 코어 뒤 부드러운 후광)
+        private const int LandingMarkerSegments = 32;            // 예상 착지점 마커 원형 루프 세그먼트
+        private const float LandingMarkerRadius = 3f;            // 마커 반경(m) — Bomb.explosionRadius 기본값 3f 기반 상수(신규 필드는 코드 기본값 통용 — 씬 직렬화 영향 없음)
+        private const float LandingMarkerPulseHz = 2.4f;         // 마커 사인 펄스 주파수(Hz)
+        private const float LandingMarkerPulseAmplitude = 0.08f; // 마커 펄스 진폭(반지름 ±8%)
+        private const float LandingMarkerWidth = 0.02f;          // 마커 라인 폭(m) — 착지 텔레그래프(빨간 원)보다 더 얇게(톤 구분)
+        private const float LandingMarkerGroundY = 0.03f;        // 마커 y — 지면 근방(z-fight 회피, 착지 링 0.05 선례)
+        // [237차 P4c] 마커 색 = 연한 빨강 — 193차 "폭발 범위=빨간색" 사용자 결정 준용(조준 프리뷰 전용 · 더 얇게 — 착지 텔레그래프와 톤 구분)
+        private static readonly Color LandingMarkerColor = new Color(1f, 0.38f, 0.32f, 0.55f);
+        private GameObject _glowGo;                   // 글로우 호스트(자기 자식 GameObject — 신규 자식 LineRenderer)
+        private LineRenderer _glowLr;                 // 글로우 라인 — 코어와 동일 포인트 배열 공유(매 프레임 동기 갱신)
+        private Material _glowMat;                    // 글로우 런타임 머티리얼(additive)
+        private GameObject _markerGo;                 // 착지 마커 호스트(자기 자식 GameObject)
+        private LineRenderer _markerLr;               // 마커 라인(원형 루프 — 32 세그먼트)
+        private Material _markerMat;                  // 마커 런타임 머티리얼(additive)
+
         private void Awake()
         {
             _lr = GetComponent<LineRenderer>();
@@ -170,8 +188,14 @@ namespace ProjectName.Systems
             if (!_isCharging)
             {
                 _lr.enabled = false;
+                // [237차 P4c] 표시 게이트 동기 — 비활성 시 글로우/마커도 함께 숨김(IsAiming 게이트 유지)
+                if (_glowLr != null) _glowLr.enabled = false;
+                if (_markerLr != null) _markerLr.enabled = false;
                 return;
             }
+
+            // [237차 P4c] 글로우/마커 지연 생성 — 런타임 전용 가드 내부(EditMode 계약테스트 무영향)
+            EnsureGlowAndMarker();
 
             // 충전 비율에 따른 힘 계산
             float chargeDuration = Time.time - _chargeStartTime;
@@ -191,6 +215,9 @@ namespace ProjectName.Systems
 
             // 궤도 점 계산
             _lr.positionCount = trajectoryResolution;
+            // [237차 P4c] 착지점 추적 — 시뮬레이션상 지면(y<0) 진입 지점을 예상 착지점으로 마커 중심에 사용
+            Vector3 landingPoint = launchPos;
+            bool landingFound = false;
             for (int i = 0; i < trajectoryResolution; i++)
             {
                 float t = i * trajectoryTimeStep;
@@ -200,6 +227,8 @@ namespace ProjectName.Systems
                 if (pos.y < 0f)
                 {
                     _lr.positionCount = i + 1;
+                    landingPoint = new Vector3(pos.x, 0f, pos.z);
+                    landingFound = true;
                     break;
                 }
             }
@@ -207,6 +236,49 @@ namespace ProjectName.Systems
             // 호 그라디언트 — 발사점 알파 0.25(유백 존재감)→착지점 알파 1(진함). 매 프레임 갱신 유지.
             _lr.startColor = new Color(trajectoryColor.r, trajectoryColor.g, trajectoryColor.b, 0.25f);
             _lr.endColor = trajectoryColor;
+
+            // [237차 P4c] 글로우 동기 갱신 — 코어와 동일 포인트 배열 공유(기존 갱신 경로에 추가 — 매 프레임 동기),
+            //   코어(흰색·기존 그라디언트/대시/스크롤 유지) 뒤에 부드러운 후광 2겹 구성.
+            if (_glowLr != null)
+            {
+                _glowLr.enabled = true;
+                _glowLr.positionCount = _lr.positionCount;
+                for (int i = 0; i < _lr.positionCount; i++)
+                    _glowLr.SetPosition(i, _lr.GetPosition(i));
+                _glowLr.startColor = new Color(trajectoryColor.r, trajectoryColor.g, trajectoryColor.b, GlowAlpha);
+                _glowLr.endColor = new Color(trajectoryColor.r, trajectoryColor.g, trajectoryColor.b,
+                    Mathf.Min(1f, GlowAlpha * 1.5f));
+            }
+
+            // [237차 P4c] 예상 착지점 마커 — 궤적 시뮬레이션 결과 착지점에 얇은 원형 LineRenderer 루프
+            //   + 사인 펄스(스케일/알파 — useWorldSpace 라인은 트랜스폼 스케일 무시하므로 반지름+알파 동조, 착지 링 선례).
+            if (_markerLr != null)
+            {
+                if (landingFound)
+                {
+                    float pulse = 1f + LandingMarkerPulseAmplitude *
+                        Mathf.Sin(Time.unscaledTime * LandingMarkerPulseHz * 2f * Mathf.PI);
+                    float markerRadius = LandingMarkerRadius * pulse;
+                    _markerLr.enabled = true;
+                    for (int i = 0; i < LandingMarkerSegments; i++)
+                    {
+                        float ang = (i / (float)LandingMarkerSegments) * Mathf.PI * 2f;
+                        _markerLr.SetPosition(i, new Vector3(
+                            landingPoint.x + Mathf.Cos(ang) * markerRadius,
+                            LandingMarkerGroundY,
+                            landingPoint.z + Mathf.Sin(ang) * markerRadius));
+                    }
+                    if (_markerMat != null)
+                        _markerMat.color = new Color(LandingMarkerColor.r, LandingMarkerColor.g, LandingMarkerColor.b,
+                            Mathf.Clamp01(LandingMarkerColor.a * pulse));
+                    _markerLr.startColor = LandingMarkerColor;
+                    _markerLr.endColor = LandingMarkerColor;
+                }
+                else
+                {
+                    _markerLr.enabled = false;   // 상한 내 착지 미도달 — 마커 숨김
+                }
+            }
 
             // [207차 P4-2] 대시 흐름 — 텍스처 오프셋 스크롤. 오프셋 감소 = 특징점이 U+로 이동 = 발사→착지 흐름.
             if (_dashMat != null)
@@ -222,6 +294,86 @@ namespace ProjectName.Systems
             // [207차 P4-2] 런타임 자원 해제(누출 금지 — TelegraphArcIndicator.OnDestroy 선례)
             if (_dashMat != null) Destroy(_dashMat);
             if (_dashTex != null) Destroy(_dashTex);
+            // [237차 P4c] 글로우/마커 런타임 머티리얼 해제 — 동일 누출 0 계약(호스트 GO는 자식으로 동행 소멸, 머티리얼만 별도 Destroy)
+            if (_glowMat != null) Destroy(_glowMat);
+            if (_markerMat != null) Destroy(_markerMat);
+        }
+
+        /// <summary>[237차 P4c] 글로우+착지 마커 지연 생성 — 런타임 전용(Application.isPlaying 가드: AttachDashMaterial
+        /// EditMode 무영향 선례). 글로우 = 신규 자식 GameObject+LineRenderer(코어 폭의 ~2.2배·낮은 알파·additive —
+        /// 런타임 new Material만, 에셋 파일 생성 금지). 마커 = 원형 루프 LineRenderer(32 세그먼트·연한 빨강·얇은 폭).
+        /// LineRenderer/런타임 Material만 사용 — 절차 파티클 금지 계약(BombVfxTests) 비충돌.</summary>
+        private void EnsureGlowAndMarker()
+        {
+            if (!Application.isPlaying) return;   // EditMode 계약테스트 무영향 가드
+            if (_lr == null) return;
+
+            if (_glowGo == null)
+            {
+                _glowGo = new GameObject("BombAimGlow");
+                _glowGo.transform.SetParent(transform, false);
+                _glowLr = _glowGo.AddComponent<LineRenderer>();
+                _glowLr.useWorldSpace = true;
+                _glowLr.loop = false;
+                // 코어 폭의 ~2.2배 — 테이퍼 곡선은 코어 승계, 배수만 확대(코어 0.03→0.08 대비 후광 느낌)
+                _glowLr.widthCurve = _lr.widthCurve;
+                _glowLr.widthMultiplier = ArcWidthEnd * GlowWidthMultiplier;
+                _glowLr.textureMode = LineTextureMode.Tile;
+                _glowLr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _glowLr.receiveShadows = false;
+                _glowLr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+                _glowLr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+                _glowMat = CreateAdditiveGlowMaterial("BombArcGlowMat[237차 P4c]");
+                if (_glowMat != null) _glowLr.material = _glowMat;
+                _glowLr.enabled = false;
+            }
+
+            if (_markerGo == null)
+            {
+                _markerGo = new GameObject("BombAimLandingMarker");
+                _markerGo.transform.SetParent(transform, false);
+                _markerLr = _markerGo.AddComponent<LineRenderer>();
+                _markerLr.useWorldSpace = true;
+                _markerLr.loop = true;   // 원형 루프
+                _markerLr.positionCount = LandingMarkerSegments;
+                _markerLr.startWidth = LandingMarkerWidth;
+                _markerLr.endWidth = LandingMarkerWidth;
+                _markerLr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _markerLr.receiveShadows = false;
+                _markerLr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+                _markerLr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+                _markerMat = CreateAdditiveGlowMaterial("BombLandingMarkerMat[237차 P4c]");
+                if (_markerMat != null)
+                {
+                    _markerMat.color = LandingMarkerColor;
+                    _markerLr.material = _markerMat;
+                }
+                _markerLr.startColor = LandingMarkerColor;   // 머티리얼 부재 시에도 정점색으로 색 계약 유지
+                _markerLr.endColor = LandingMarkerColor;
+                _markerLr.enabled = false;
+            }
+        }
+
+        /// <summary>[237차 P4c] additive 런타임 머티리얼 — 셰이더 2단 폴백(URP Particles/Unlit → Sprites/Default,
+        /// AttachDashMaterial 폴백 선례 축약). SrcAlpha/One 블렌드 직접 설정(URP 프로퍼티 존재 시만), 에셋 파일 생성 금지 —
+        /// new Material 런타임 인스턴스만. 셰이더 부재 시 null 가드(기본 머티리얼 렌더 — CreateUnlitTransparentMaterial 선례).</summary>
+        private Material CreateAdditiveGlowMaterial(string matName)
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
+            if (shader == null) return null;   // 셰이더 부재 가드 — null 머티리얼 허용
+
+            var mat = new Material(shader);
+            mat.name = matName;
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 2f);   // URP 파티클 서피스 2 = Additive
+            if (mat.HasProperty("_SrcBlend"))
+                mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend"))
+                mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            return mat;
         }
 
         /// <summary>[207차 P4-2] 대시 머티리얼 부착 — 런타임 전용(Application.isPlaying 가드: EditMode 계약테스트

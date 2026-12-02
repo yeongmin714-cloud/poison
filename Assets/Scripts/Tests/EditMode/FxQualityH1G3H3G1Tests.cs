@@ -68,10 +68,10 @@ namespace ProjectName.Tests.EditMode
             Assert.That(src, Does.Contain("[무번호 37-G1]"), "[37-G1] 마커.");
             Assert.That(src, Does.Contain("FXMotion.Afterglow(Mathf.Clamp01(_rb.linearVelocity.magnitude / 24f))"),
                 "[37-G1] Afterglow 이징(24m/s 기준 정규화).");
-            Assert.That(src, Does.Contain("public const float TrailTimeMin = 0.15f;"),
-                "[37-G1 갱신] 트레일 증강 — 기본 수명 상수(잔상 가시성 상향 트림값).");
-            Assert.That(src, Does.Contain("public const float TrailTimeMax = 0.35f;"),
-                "[37-G1 갱신] 트레일 증강 — Afterglow 최대 수명 상수.");
+            Assert.That(src, Does.Contain("public const float TrailTimeMin = 0.6f;"),
+                "[37-G1 갱신→164차 B2] 트레일 가시성 — 기본 수명 0.15f→0.6f(수명 실측: 0.15s는 잔상이 사실상 안 보임).");
+            Assert.That(src, Does.Contain("public const float TrailTimeMax = 0.9f;"),
+                "[37-G1 갱신→164차 B2] 트레일 가시성 — Afterglow 최대 수명 0.35f→0.9f.");
             Assert.That(src, Does.Contain("public const float TrailStartWidth = 0.15f;"),
                 "[37-G1 갱신] 트레일 증강 — 시작 폭 상수(선명한 네온 라인).");
             Assert.That(src, Does.Contain("public const float TrailHeadAlpha = 1.0f;"),
@@ -80,8 +80,8 @@ namespace ProjectName.Tests.EditMode
                 "[37-G1 갱신] 네온 완성형 테일 컬러키 상수 — 옅은청 종결색.");
             Assert.That(src, Does.Contain("_trail.time = Mathf.Lerp(TrailTimeMin, TrailTimeMax, glow);"),
                 "[37-G1 갱신] 트레일 길이 속도 비례 — 트림 상수 경유 형태로 갱신(트레일 증강 배치).");
-            Assert.That(src, Does.Contain("new GradientColorKey(Color.white, 0f), new GradientColorKey(TrailTailColor, 1f)"),
-                "[37-G1 갱신] 2키 컬러키(흰 헤드→옅은청 테일) — EnsureTrailRenderer/ApplyArrowVisuals 양 램프 동일 정합(티어 무관 단일 램프).");
+            Assert.That(src, Does.Contain("new GradientColorKey(head, 0f), new GradientColorKey(tail, 1f)"),
+                "[163차 네온 계약 진화] 2키 컬러키 — Lerp(TrailColor, white, 0.55) 뜨거운 헤드→TrailColor 테일(사용자 지시 '화살이 네온빛으로'), EnsureTrailRenderer/ApplyArrowVisuals 양 램프 동일 정합.");
         }
 
         // ── 전체 결정론/존재 스윕 ──

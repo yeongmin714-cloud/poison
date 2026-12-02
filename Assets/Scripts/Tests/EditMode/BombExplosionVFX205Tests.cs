@@ -171,11 +171,11 @@ namespace ProjectName.Tests.EditMode
                 "[205] 히트스톱 0.05s 계약 무손상(195차 P6)");
             Assert.That(arm, Does.Contain("CameraShake.Instance.Shake(0.25f, 0.25f);"),
                 "[205] 카메라 셰이크 계약 무손상(195차 P6)");
-            // [193차] 빨간 폭발범위 텔레그래프 링 + 내부 필
-            Assert.That(arm, Does.Contain("ConfigureAimLine(_aimLandingLine, AimLandingSegments, 0.06f, AimPreviewRed, loop: true)"),
-                "[205] 빨간 폭발범위 텔레그래프 링 무손상(193차)");
-            Assert.That(arm, Does.Contain("AimPreviewRedFill"),
-                "[205] 착지 내부 필 무손상(193차)");
+            // [163차] 흰색 폭발범위 텔레그래프 링 + 내부 필 — 193차 적색 계약은 흰색으로 진화
+            Assert.That(arm, Does.Contain("ConfigureAimLine(_aimLandingLine, AimLandingSegments, 0.06f, AimPreviewWhiteRing2, loop: true)"),
+                "[205][163차] 계약 진화 — 사용자 지시: 폭탄 조준 호 흰색 플루언트 (폭발범위 텔레그래프 링 = 흰색)");
+            Assert.That(arm, Does.Contain("AimPreviewWhiteFill"),
+                "[205][163차] 계약 진화 — 사용자 지시: 폭탄 조준 호 흰색 플루언트 (착지 내부 필 = 흰색 반투명)");
             // [189/195차] 착지 링 sin 펄스 2Hz + 호 그레이딩
             Assert.That(arm, Does.Contain("LandingPulseHz = 2f"),
                 "[205] 착지 링 sin 펄스 2Hz 무손상(189/195차)");

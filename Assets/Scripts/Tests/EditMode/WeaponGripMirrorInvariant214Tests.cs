@@ -10,7 +10,8 @@ namespace ProjectName.Tests.EditMode
     /// 수리: 1차 판정 = 끝 상대 비교(미러 불변 — glTFast 런타임 X축 미러에서도 동일 물리 끝 지칭;
     /// 창 headMinus/headPlus 계열) — 끝 5슬라이스 최대 단면이 1.5배 이상 큰 쪽 = 칼날.
     /// 그립 앵커 = 손잡이(칼끝 반대쪽) 끝에서 안쪽으로 걸어 칼날 최대 단면 60% 미만의 좁은 런 무게중심.
-    /// 판별이 근소(1.5배 미만)하면 [176차] 가드-스팬 규칙 폴백(무변경 계약 — stone_sword 등 유지).
+    /// 판별이 근소(1.5배 미만)하면 폴백 — [237차]에서 폴백도 끝 상대 비교(미러 불변)로 교체되어
+    /// 근소 차 케이스도 같은 철학의 연속판으로 판정한다(구 스팬 규칙 폐기).
     /// </summary>
     public class WeaponGripMirrorInvariant214Tests
     {
@@ -78,15 +79,41 @@ namespace ProjectName.Tests.EditMode
             Assert.That(wideEnd, Is.LessThan(narrowEnd * 1.5f),
                 "전제 — stone_sword 끝 단면 비 0.100/0.090 ≈1.11 < 1.5 → 1차 판정 미트리거(폴백 진입).");
 
-            // 폴백 경로 진입 증명 = [176차] 공식값과의 동일성(1차 판정 그립 앵커값 0.80과 구별됨)
+            // 폴백 경로 진입 증명 = [237차] 폴백 공식값과의 동일성(1차 판정 그립 앵커값 0.80과 구별됨).
+            // [237차] 폴백 미러불변화 — 판정이 스팬 기반에서 끝 상대 비교로 교체: 끝 5슬라이스 최대 단면이
+            // 넓은 쪽 = 칼끝. stone_sword 형태(−쪽 0.100 vs +쪽 0.090)는 −쪽이 넓어 tipEnd=−1로 반전되며,
+            // 그립 앵커 산식(가드→손잡이 끝 45%)은 계약 유지라 tipEnd 거울쌍과 gripT=1−값 쌍으로 재계산된다.
             int guardSlice = 0; float best = -1f;
             for (int s = 0; s < Slices; s++) { if (arr[s] > best) { best = arr[s]; guardSlice = s; } }
             float guardT = (guardSlice + 0.5f) / Slices;
-            float expectedGrip = guardT + 0.45f * (0f - guardT);   // tipEnd=+1 → (0−guardT) 분기 — 구현과 동일 분기([176차] 폴백)
-            Assert.AreEqual(+1, tipEnd,
-                "[176차] 가드 T0.425 < 0.5 → 스팬 판정 tipEnd=+1 유지(근소 차 폴백 — 판정 결과 계약 무변경).");
+            float expectedGrip = guardT + 0.45f * (1f - guardT);   // tipEnd=−1 → (1−guardT) 분기 — [237차] 폴백 공식
+            Assert.AreEqual(-1, tipEnd,
+                "[237차] 폴백 미러불변화 — 끝 5슬라이스 최대 단면이 넓은 쪽(−쪽 0.100) = 칼끝(구 스팬 판정 +1 폐기).");
             Assert.That(gripT, Is.EqualTo(expectedGrip).Within(0.0001f),
-                "[176차] 폴백 gripT = 가드→손잡이 끝 45% 공식값과 동일해야 한다(폴백 경로 진입 핀).");
+                "[237차] 폴백 gripT = 가드→손잡이 끝 45% 공식값(tipEnd 거울쌍 분기) — 폴백 경로 진입 핀.");
+        }
+
+        [Test]
+        public void MirroredStoneSword_FallbackStaysMirrorInvariant_237()
+        {
+            // [237차] 폴백 미러 불변 보강 — 근소 차 프로필의 원본/X미러 입력이 동일 물리 끝·그립점을 지칭.
+            var arr = new float[]
+            {
+                0.10f, 0.10f, 0.10f, 0.10f, 0.10f, 0.10f, 0.10f, 0.10f,   // 샤프트 s0~7(−쪽 끝 0.100)
+                0.50f,                                                    // 가드 s8(T0.425)
+                0.10f, 0.10f, 0.10f, 0.10f, 0.10f, 0.10f,                 // 샤프트 s9~14
+                0.09f, 0.09f, 0.09f, 0.09f, 0.09f,                        // 샤프트 s15~19(+쪽 끝 0.090)
+            };
+            var mirrored = new float[Slices];
+            for (int i = 0; i < Slices; i++) mirrored[i] = arr[Slices - 1 - i];
+
+            WeaponEquipManager.SolveSwordTipAndGrip(Indexer(arr), Slices, out int tipEnd0, out float gripT0);
+            WeaponEquipManager.SolveSwordTipAndGrip(Indexer(mirrored), Slices, out int tipEndM, out float gripTM);
+
+            Assert.AreEqual(-tipEnd0, tipEndM,
+                "[237차] 폴백 미러 불변 — X미러 입력도 동일 물리 끝 지칭(부호 반전 쌍).");
+            Assert.That(gripT0 + gripTM, Is.EqualTo(1f).Within(0.01f),
+                "[237차] 폴백 그립 거울 쌍 — 합 1: 근소 차 케이스도 동일 물리 그립점.");
         }
 
         [Test]

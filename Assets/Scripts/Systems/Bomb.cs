@@ -115,17 +115,27 @@ namespace ProjectName.Systems
         {
             // 원형 범위 내의 충돌체 탐지
             Collider[] hits = Physics.OverlapSphere(transform.position, explosionRadius, targetLayers);
+
+            // [237차 P4a] 폭발 진단 로그 — 폭발당 1행(위치/히트 수 + 대상별 name·거리·최종 데미지).
+            //   사용자 재보고("몬스터에 데미지가 안 들어감") 시점에 진단 로그 0건이라 폭발 위치/히트 여부 판별 불가 —
+            //   재발 진단 시간 단축용. 대상 필터/자폭 등 기존 의미 무변경(로그+클램프만 — 동작 로직 변경 아님).
+            var diag = new System.Text.StringBuilder();
+            diag.Append($"[Bomb] 폭발 진단 — pos={transform.position}, 히트수={hits.Length}");
+
             foreach (var hit in hits)
             {
                 // 데미지 적용 가능한 인터페이스 찾기
                 IDamageable damageable = hit.GetComponentInParent<IDamageable>();   // [193차] 루트 탐색 — 근접(AttackSystem)과 동일 단일소스(자식 히트박스 → 루트 IDamageable 해석)
                 if (damageable != null)
                 {
-                    // 거리 기반 데미지 감쇠 (선택)
-                    float distance = Vector3.Distance(transform.position, hit.transform.position);
-                    float damage = bombDamage * (1f - distance / explosionRadius);   // [193차] 스탯 기반 피해량 — 하드코딩 10f 폐지(ItemData.bombDamage 주입)
+                    // [237차 P4a] 거리 = 콜라이더 최근접점 기준 교체 + 감쇠 결과 클램프(하한 0 · 상한 bombDamage).
+                    //   구 거리 측정은 히트박스 트랜스폼 원점 기준이라 루트/히트박스 원점이 반경 밖일 때 음수 데미지 가능 —
+                    //   최근접점으로 실제 표면 거리 감쇠. 스탯 기반 피해량 공식은 [193차] 그대로(클램프 래퍼 추가만).
+                    float distance = Vector3.Distance(transform.position, hit.ClosestPoint(transform.position));
+                    float damage = Mathf.Clamp(bombDamage * (1f - distance / explosionRadius), 0f, bombDamage);
                     Vector3 hitDir = (hit.transform.position - transform.position).normalized;
                     damageable.TakeDamage(damage, hitDir, "Explosion");
+                    diag.Append($", {hit.name}: dist={distance:F2}m dmg={damage:F1}");
                 }
 
                 // 폭발력 적용 (Rigidbody가 있으면)
@@ -134,6 +144,8 @@ namespace ProjectName.Systems
                     hit.attachedRigidbody.AddExplosionForce(explosionForce, transform.position, explosionRadius, 1f, ForceMode.Impulse);
                 }
             }
+
+            Debug.Log(diag.ToString());   // [237차 P4a] 히트 0건일 때도 1행 출력(진단 공백 방지)
         }
 
         private void ApplyPoisonGas()

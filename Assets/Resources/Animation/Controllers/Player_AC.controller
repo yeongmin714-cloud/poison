@@ -3652,7 +3652,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: BowIdle
-  m_Speed: 1
+  m_Speed: 0
   m_CycleOffset: 0
   m_Transitions: []
   m_StateMachineBehaviours: []
@@ -3664,7 +3664,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: -7398648089407923336, guid: c119395da0a69ee4e9c413455cd99003, type: 3}
+  m_Motion: {fileID: 1827226128182048838, guid: 772a9018cdb8e5d4b97f98af822798d6, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 

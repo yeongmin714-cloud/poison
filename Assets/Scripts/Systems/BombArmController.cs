@@ -55,6 +55,12 @@ namespace ProjectName.Systems
 
         // 손 고정점 (손에 쥔 폭탄 표시 위치) — 없으면 플레이어 기준 사용
         private Transform _handAnchor;
+        private Transform _handBoneAnchor;   // [237차 P4d] RightHand 본 앵커 실재 플래그 — 본 부착 오프셋 분기용
+
+        // [237차 P4d] 손 본 부착 오프셋 — 손바닥 근방 소형 상수(public const — Play 육안 확인 후 튜닝 대기)
+        public const float HandBoneOffsetX = 0.03f;
+        public const float HandBoneOffsetY = 0.05f;
+        public const float HandBoneOffsetZ = 0.06f;
 
         // [189차] 조준 상태 — press=조준(궤적 프리뷰) → release=투척(활 드로→릴리즈 선례와 동일 패턴)
         private bool _isAiming;
@@ -70,19 +76,20 @@ namespace ProjectName.Systems
         private const int AimLandingSegments = 48;   // 착지 링 세그먼트 수
         private const float AimSampleDt = 1f / 24f;  // 샘플 간격(초)
         private const float AimMaxFlightTime = 3.0f; // 시뮬레이션 상한(초)
-        // 확립된 FX 골드 패밀리 — 따뜻한 금색(패망 개방 링 등 기존 골드 FX와 동일 톤)
-        private static readonly Color AimPreviewGold = new Color(1f, 0.85f, 0.45f);
-        private static readonly Color AimPreviewGoldRing = new Color(1f, 0.85f, 0.45f, 0.8f);
-        // [193차] 플루언트 프리뷰 — 도트 흐름 + 착지 내부 필 + 폭발 범위 빨간색(위험 구역 — 사용자 지시)
+        // [163차 사용자 지시] 폭탄 조준 호 = 흰색 플루언트 스타일 — 조준 프리뷰 4색 흰색 통일(투척 연출 흰색 계열 동보)
+        public static readonly Color AimPreviewWhite = new Color(1f, 1f, 1f);
+        public static readonly Color AimPreviewWhiteRing = new Color(1f, 1f, 1f, 0.8f);
+        // [193차→163차 정정] 플루언트 프리뷰 — 도트 흐름 + 착지 내부 필 + 폭발 범위 링도 흰색 통일
         private GameObject[] _aimDots;        // 궤적 흐름 도트 (AimDotCount개)
-        private GameObject _aimLandingFill;   // 착지 내부 필 (투명 빨간 디스크)
+        private GameObject _aimLandingFill;   // 착지 내부 필 (투명 흰색 디스크)
         private const int AimDotCount = 3;    // 흐름 도트 수
         private const float AimDotSize = 0.07f;   // 도트 크기(m)
         private const float AimDotFlowSpeed = 0.8f;  // 도트 흐름 속도(경로/초)
         private const float AimPulseSpeed = 4f;      // 착지 링 펄스 속도
         private const float AimPulseAmplitude = 0.06f;  // 펄스 진폭(반지름 ±6%)
-        private static readonly Color AimPreviewRed = new Color(1f, 0.25f, 0.2f, 0.85f);
-        private static readonly Color AimPreviewRedFill = new Color(1f, 0.25f, 0.2f, 0.18f);
+        // [163차] 착지 링도 흰색 통일 — 193차 적색 지시 정정(플루언트 흰색 계열)
+        public static readonly Color AimPreviewWhiteRing2 = new Color(1f, 1f, 1f, 0.6f);
+        public static readonly Color AimPreviewWhiteFill = new Color(1f, 1f, 1f, 0.25f);
         // [195차 P6] 착지 링 스케일 펄스 — base*(1+A*sin(2π*Hz*t)), 라인 알파 동조
         private const float LandingPulseAmplitude = 0.05f;   // 펄스 진폭(±5%)
         private const float LandingPulseHz = 2f;             // 펄스 주파수(Hz)
@@ -120,11 +127,36 @@ namespace ProjectName.Systems
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
 
-            // 손 고정점 탐색 — WeaponMount / PlayerModel / 자기 자신 순서
-            _handAnchor = transform.Find("WeaponMount")
-                ?? transform.Find("PlayerModel/WeaponMount")
-                ?? transform.Find("PlayerModel");
-            if (_handAnchor == null) _handAnchor = transform;
+            // [237차 P4d] 앵커 해상도 — 손 본 1순위(RightHand) → 기존 WeaponMount 체인 → transform.
+            //   정적 마운트 고정 부착은 던지기 애니 중 손이 움직여도 폭탄이 제자리 = "공중에 떠있는 것 처럼 보인다" 근원 —
+            //   본 부착으로 손 움직임 추종. ⚠ WeaponEquipManager.GetBoneTransform는 타 파일 소관 — Animator 직접 경로 사용.
+            var anim = GetComponentInParent<Animator>() ?? GetComponentInChildren<Animator>();   // Player_AC 휴머노이드 — 드라이버 조회(루트/자식 양쪽) 선례 동일
+            Transform handBone = anim != null ? anim.GetBoneTransform(HumanBodyBones.RightHand) : null;
+            if (handBone != null)
+            {
+                _handAnchor = handBone;
+                _handBoneAnchor = handBone;
+                Debug.Log($"[BombArm] 손 폭탄 앵커 = RightHand 본({handBone.name}) — 던지기 애니 추종 [237차 P4d]");
+            }
+            else
+            {
+                // 1순위 실패 — 기존 WeaponMount 폴백 체인으로 강등(무음 폴백 폐지 규약 — 성패 로그 1행씩)
+                if (anim == null)
+                    Debug.Log("[BombArm] 손 폭탄 앵커 — Animator 미발견, RightHand 본 해석 불가 [237차 P4d]");
+                else
+                    Debug.Log("[BombArm] 손 폭탄 앵커 — RightHand 본 미발견(휴머노이드 아바타 확인 필요) [237차 P4d]");
+
+                _handAnchor = transform.Find("WeaponMount")
+                    ?? transform.Find("PlayerModel/WeaponMount")
+                    ?? transform.Find("PlayerModel");
+                if (_handAnchor != null)
+                    Debug.Log($"[BombArm] 손 폭탄 앵커 = 정적 마운트({_handAnchor.name}) — 기존 경로 폴백 [237차 P4d]");
+            }
+            if (_handAnchor == null)
+            {
+                _handAnchor = transform;   // 최종 폴백 — 기존 동작 유지
+                Debug.Log("[BombArm] 손 폭탄 앵커 = 자기 자신(transform) 최종 폴백 [237차 P4d]");
+            }
         }
 
         /// <summary>[189차] 조준 중 매 프레임 궤적/착지 프리뷰 갱신 — 커서 방향 따라 실시간 재계산.</summary>
@@ -251,18 +283,18 @@ namespace ProjectName.Systems
                 _aimArcGo = new GameObject("BombAimPreview_Arc");
                 _aimArcGo.transform.SetParent(transform, false);
                 _aimArcLine = _aimArcGo.AddComponent<LineRenderer>();
-                ConfigureAimLine(_aimArcLine, AimArcSampleCount, 0.05f, AimPreviewGold, loop: false);
-                // [193차] 호 그라디언트 — 손(선명) → 착지(페이드) 비행 방향 흐름
-                _aimArcLine.startColor = AimPreviewGold;
-                _aimArcLine.endColor = new Color(AimPreviewGold.r, AimPreviewGold.g, AimPreviewGold.b, 0.15f);
+                ConfigureAimLine(_aimArcLine, AimArcSampleCount, 0.05f, AimPreviewWhite, loop: false);
+                // [163차] 호 그라디언트 — 손(선명 흰색) → 착지(페이드) 비행 방향 흐름
+                _aimArcLine.startColor = AimPreviewWhite;
+                _aimArcLine.endColor = new Color(AimPreviewWhite.r, AimPreviewWhite.g, AimPreviewWhite.b, 0.15f);
                 // [195차 P6] 호 그레이딩 — widthCurve(시작 두께 → 끝 60% 감쇠) + colorGradient(선두 알파 1.0 → 끝단 0.35 글로우).
-                //   웜골드 계열 유지(AimPreviewGold 재사용), 점 배열 로직 무수정. 그레이디언트가 단색 페이드 설정을 시각적으로 승계(193차 문자열 계약은 그대로 유지).
+                //   흰색 계열 유지(AimPreviewWhite 재사용 — [163차] 골드→흰색 정정), 점 배열 로직 무수정. 그레이디언트가 단색 페이드 설정을 시각적으로 승계.
                 _aimArcLine.widthCurve = new AnimationCurve(
                     new Keyframe(0f, 1f), new Keyframe(1f, 0.4f));   // 끝 두께 = 시작의 40%(60% 감쇠)
                 _aimArcLine.widthMultiplier = 0.05f;   // 호 기본 두께(ConfigureAimLine 호 width 동일값)
                 var arcGrade = new Gradient();
                 arcGrade.SetKeys(
-                    new[] { new GradientColorKey(AimPreviewGold, 0f), new GradientColorKey(AimPreviewGold, 1f) },
+                    new[] { new GradientColorKey(AimPreviewWhite, 0f), new GradientColorKey(AimPreviewWhite, 1f) },
                     new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.35f, 1f) });
                 _aimArcLine.colorGradient = arcGrade;
             }
@@ -271,14 +303,14 @@ namespace ProjectName.Systems
                 _aimLandingGo = new GameObject("BombAimPreview_Landing");
                 _aimLandingGo.transform.SetParent(transform, false);
                 _aimLandingLine = _aimLandingGo.AddComponent<LineRenderer>();
-                // [193차] 폭발 범위 = 빨간색 (위험 구역 — 사용자 지시 "폭발 범위는 빨간색")
-                ConfigureAimLine(_aimLandingLine, AimLandingSegments, 0.06f, AimPreviewRed, loop: true);
+                // [163차] 폭발 범위 링 = 흰색 통일 — 193차 적색 지시 정정(플루언트 흰색 계열)
+                ConfigureAimLine(_aimLandingLine, AimLandingSegments, 0.06f, AimPreviewWhiteRing2, loop: true);
             }
             EnsureAimDots();         // [193차] 흐름 도트
             EnsureAimLandingFill();  // [193차] 착지 내부 필
         }
 
-        /// <summary>[193차] 궤적 흐름 도트 — 라인 위를 시간 기반으로 흐르는 작은 골드 점(프리미티브, 충돌 없음).</summary>
+        /// <summary>[193차→163차 정정] 궤적 흐름 도트 — 라인 위를 시간 기반으로 흐르는 작은 흰색 점(프리미티브, 충돌 없음).</summary>
         private void EnsureAimDots()
         {
             if (_aimDots != null) return;
@@ -292,12 +324,12 @@ namespace ProjectName.Systems
                 dot.transform.SetParent(_aimArcGo.transform, false);
                 dot.transform.localScale = Vector3.one * AimDotSize;
                 var ren = dot.GetComponent<MeshRenderer>();
-                if (ren != null) ren.material = CreateUnlitTransparentMaterial(AimPreviewGold);
+                if (ren != null) ren.material = CreateUnlitTransparentMaterial(AimPreviewWhite);
                 _aimDots[i] = dot;
             }
         }
 
-        /// <summary>[193차] 착지 내부 필 — 폭발 범위 내부를 채우는 투명 빨간 디스크(프리미티브 납작 스피어).</summary>
+        /// <summary>[193차→163차 정정] 착지 내부 필 — 폭발 범위 내부를 채우는 투명 흰색 디스크(알파 0.25, 프리미티브 납작 스피어).</summary>
         private void EnsureAimLandingFill()
         {
             if (_aimLandingFill != null) return;
@@ -308,7 +340,7 @@ namespace ProjectName.Systems
             fill.transform.SetParent(_aimLandingGo.transform, false);
             fill.transform.localScale = new Vector3(2f, 0.004f, 2f);   // 납작 디스크 — 반지름은 UpdateLandingRing에서 동기
             var ren = fill.GetComponent<MeshRenderer>();
-            if (ren != null) ren.material = CreateUnlitTransparentMaterial(AimPreviewRedFill);
+            if (ren != null) ren.material = CreateUnlitTransparentMaterial(AimPreviewWhiteFill);
             _aimLandingFill = fill;
         }
 
@@ -440,7 +472,7 @@ namespace ProjectName.Systems
             if (_aimLandingGo != null) _aimLandingGo.transform.localScale = Vector3.one * ringScale;
             if (_aimLandingLine != null && _aimLandingLine.material != null)
             {
-                var c = AimPreviewRed;
+                var c = AimPreviewWhiteRing2;
                 _aimLandingLine.material.color = new Color(c.r, c.g, c.b, Mathf.Clamp01(c.a * ringScale));
             }
             for (int i = 0; i < AimLandingSegments; i++)
@@ -519,6 +551,7 @@ namespace ProjectName.Systems
         private void CreateHandVisual(PlayerInventory.ItemData item)
         {
             var holder = _handAnchor != null ? _handAnchor : transform;
+            bool boneAnchored = _handBoneAnchor != null && holder == _handBoneAnchor;   // [237차 P4d] 본 부착 여부 — 오프셋 분기
 
             var prefab = EnsureBombVisualPrefab();
             if (prefab == null)
@@ -530,7 +563,10 @@ namespace ProjectName.Systems
 
             _handVisual = Instantiate(prefab, holder, false);   // worldPositionStays=false — 앵커 로컬 부착
             _handVisual.name = "Bomb_InHand";
-            _handVisual.transform.localPosition = new Vector3(0.2f, 1.1f, 0.25f);
+            // [237차 P4d] 본 부착 시 손바닥 근방 소형 오프셋(public const — Play 튜닝 대기), 정적 마운트는 기존 고정 오프셋 유지
+            _handVisual.transform.localPosition = boneAnchored
+                ? new Vector3(HandBoneOffsetX, HandBoneOffsetY, HandBoneOffsetZ)
+                : new Vector3(0.2f, 1.1f, 0.25f);
             _handVisual.transform.localRotation = Quaternion.identity;
             if (!NormalizeBombVisualScale(_handVisual, bombScale))
             {
@@ -546,15 +582,19 @@ namespace ProjectName.Systems
             Debug.Log($"[BombArm] 손 폭탄 GLB 부착 성공 — 지름 {bombScale}m 정규화");
         }
 
-        /// <summary>[214차] 손 폭탄 스피어 폴백 — 기존 프리미티브 스피어 경로 그대로(충돌 비활성·검은색).</summary>
+        /// <summary>[214차] 손 폭탄 스피어 폴백 — 기존 프리미티브 스피어 경로 그대로(충돌 비활성·검은색).
+        /// [237차 P4d] GLB 경로와 동일 앵커 오프셋 공유 — 폴백 시에도 손 본 추종 유지.</summary>
         private void CreateHandSphereFallback(Transform holder)
         {
+            bool boneAnchored = _handBoneAnchor != null && holder == _handBoneAnchor;   // [237차 P4d] 본 부착 여부 — 오프셋 분기
             _handVisual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             _handVisual.name = "Bomb_InHand";
             var col = _handVisual.GetComponent<Collider>();
             if (col != null) Object.Destroy(col); // 장식용 — 물리 충돌 불필요
             _handVisual.transform.SetParent(holder, false);
-            _handVisual.transform.localPosition = new Vector3(0.2f, 1.1f, 0.25f);
+            _handVisual.transform.localPosition = boneAnchored
+                ? new Vector3(HandBoneOffsetX, HandBoneOffsetY, HandBoneOffsetZ)
+                : new Vector3(0.2f, 1.1f, 0.25f);
             _handVisual.transform.localScale = Vector3.one * bombScale;
             var ren = _handVisual.GetComponent<MeshRenderer>();
             if (ren != null && ren.material != null)

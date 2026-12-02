@@ -19,9 +19,9 @@ namespace ProjectName.Systems
         public static float GetSpeedForPower(float power) => BaseSpeed * (0.7f + 0.5f * Mathf.Clamp01(power));
 
         /// <summary>[트레일 증강] 비행 트레일 트림 상수 — 폭/수명/선명도를 한 곳에서 조정(트림용 public const).</summary>
-        public const float TrailTimeMin = 0.15f;            // 기본 트레일 수명 — 스폰/저속 기본 잔상
-        public const float TrailTimeMax = 0.35f;            // Afterglow 최대 트레일 수명 — 고속 잔상 상한
-        public const float TrailStartWidth = 0.15f;         // 트레일 시작 폭 — 선명한 네온 라인
+        public const float TrailTimeMin = 0.6f;             // [164차 B2 갱신] 0.15f→0.6f — 수명 실측상 0.15s는 잔상이 사실상 안 보임
+        public const float TrailTimeMax = 0.9f;             // [164차 B2 갱신] 0.35f→0.9f — 고속 잔상 상한(트레일 가시성 증가)
+        public const float TrailStartWidth = 0.15f;         // 트레일 시작 폭 — 선명한 네온 라인(164차 유지)
         public const float TrailEndWidth = 0.006f;          // 꼬리 테이퍼 폭(시작 폭과 비례 유지)
         public const float TrailMinVertexDistance = 0.02f;  // 잔상 연속성 최소 정점 간격
         public const float TrailHeadAlpha = 1.0f;           // 색상 램프 헤드 알파 — 네온 완성형 풀 브라이트 헤드
@@ -32,6 +32,16 @@ namespace ProjectName.Systems
         public const float TrailGlowAlphaMax = 1f;          // Afterglow 고속 최대 알파
         /// <summary>[네온 완성형] 트레일 테일 컬러키 — 흰 헤드에서 이어지는 옅은청 종결색(티어 무관 단일 램프).</summary>
         public static readonly Color TrailTailColor = new Color(0.75f, 0.82f, 1f);
+
+        /// <summary>[163차] 스폰 주입 트레일 색 — 3티어 네온 팔레트(일반 시안/강화 골드/마법 마젠타). 기본=네온 시안.</summary>
+        public Color TrailColor { get; private set; } = new Color(0.2f, 0.95f, 1f);
+
+        /// <summary>[164차 B2] 헤드 네온 트림 — 본체 선단(로컬 +Y 앞쪽) 발광 구체 지름(월드 m).</summary>
+        public const float HeadGlowDiameter = 0.1f;
+        /// <summary>[164차 B2] TrailColor 미지정(투명 a<=0.01) 시 헤드 폴백 — 3티어 팔레트 기본 시안.</summary>
+        public static readonly Color HeadGlowFallbackColor = new Color(0.2f, 0.95f, 1f);
+
+        private MeshRenderer _head;        // [164차 B2] 본체 헤드(앞쪽) 발광 렌더러
 
         private float _damage = 10f;
         private float _lifetime = FlightLifetime;
@@ -60,16 +70,19 @@ namespace ProjectName.Systems
         /// SetArrowData가 실제 티어를 주입하므로 여기서 재색/보강한다.</summary>
         private void ApplyArrowVisuals()
         {
+            if (_head != null) ApplyHeadGlowColor();   // [164차 B2] 티어 주입 시 헤드 네온 재색 — 트레일 램프와 동일 정합
             if (_trail == null) return;
+            // [163차] 3티어 네온 램프 — Lerp(TrailColor, white, 0.55) 뜨거운 헤드 → TrailColor 종결 테일.
+            Color head = Color.Lerp(TrailColor, Color.white, 0.55f);
+            Color tail = TrailColor;
             var tgrad = new Gradient();
             tgrad.SetKeys(
-                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(TrailTailColor, 1f) },
+                new[] { new GradientColorKey(head, 0f), new GradientColorKey(tail, 1f) },
                 new[] { new GradientAlphaKey(TrailHeadAlpha, 0f), new GradientAlphaKey(TrailMidAlpha, 0.15f), new GradientAlphaKey(TrailLateAlpha, 0.45f), new GradientAlphaKey(TrailTailAlpha, 1f) });
             _trail.colorGradient = tgrad;
 
-            // 화살 종류별 색상 변형 없이 모든 화살을 네온 완성형 단일 램프(흰 헤드→옅은청 테일)로 정합.
-            _trail.startColor = Color.white;
-            _trail.endColor = TrailTailColor;
+            _trail.startColor = head;
+            _trail.endColor = tail;
         }
 
         // [C 고품질] 3티어 파라미터(ArrowManager가 주입, Spawn 오버로드 경유)
@@ -84,6 +97,7 @@ namespace ProjectName.Systems
             _rb = GetComponent<Rigidbody>();
             _collider = GetComponent<Collider>();
             EnsureTrailRenderer();
+            EnsureHeadGlow();   // [164차 B2] 본체 헤드 네온 — 트레일과 함께 Awake 완성
         }
 
         private void EnsureTrailRenderer()
@@ -91,7 +105,7 @@ namespace ProjectName.Systems
             // Awake may not run for objects created by EditMode tooling; keep Spawn visuals complete too.
             if (_trail != null) return;
 
-            // 흰 헤드→옅은청 테일 애더티브 네온 잔상 — 폭/수명/선명도는 클래스 트레일 상수로 트림.
+            // [163차] 티어 네온 램프 애더티브 잔상 — Lerp(TrailColor, white, 0.55) 헤드→TrailColor 테일.
             _trail = GetComponent<TrailRenderer>();
             if (_trail == null) _trail = gameObject.AddComponent<TrailRenderer>();
             _trail.time = TrailTimeMin;                        // [테스트45 P3 → 증강] 발사~도착점까지 잔상 유지
@@ -112,11 +126,87 @@ namespace ProjectName.Systems
             if (tmat.HasProperty("_ZWrite")) tmat.SetFloat("_ZWrite", 0f);
             tmat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
             _trail.material = tmat;
+            // [163차] 3티어 네온 램프 — Lerp(TrailColor, white, 0.55) 뜨거운 헤드 → TrailColor 종결 테일.
+            Color head = Color.Lerp(TrailColor, Color.white, 0.55f);
+            Color tail = TrailColor;
             var tgrad = new Gradient();
             tgrad.SetKeys(
-                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(TrailTailColor, 1f) },
+                new[] { new GradientColorKey(head, 0f), new GradientColorKey(tail, 1f) },
                 new[] { new GradientAlphaKey(TrailHeadAlpha, 0f), new GradientAlphaKey(TrailMidAlpha, 0.15f), new GradientAlphaKey(TrailLateAlpha, 0.45f), new GradientAlphaKey(TrailTailAlpha, 1f) });
             _trail.colorGradient = tgrad;
+        }
+
+        /// <summary>[164차 B2] 화살 본체 헤드 네온 — 자식 렌더러 중 헤드(앞쪽, 로컬 +Y 선단) MeshRenderer에
+        /// TrailColor 기반 발광 머티리얼을 적용한다. 자식 렌더러 부재 시(스폰 트리글 = 렌더러 무본체) 신설:
+        /// SpawnStarFlare(CreatePrimitive+MeshRenderer)·tmat(URP 파티클 언릿 애더티브) 파일 내 선례 준용.
+        /// TrailColor 미지정(투명 a<=0.01) 시 HeadGlowFallbackColor(기본 시안) 폴백.</summary>
+        private void EnsureHeadGlow()
+        {
+            if (_head == null)
+            {
+                // 헤드 선단 로컬 Y — 캡슐 콜리이더 실측(로컬 +Y 축 = 비행 방향), 부재 시 스케일 축 절반 폴백.
+                float tipLocalY = transform.localScale.y * 0.5f;
+                var cap = GetComponent<CapsuleCollider>();
+                if (cap != null) tipLocalY = cap.height * 0.5f * 0.98f;
+
+                // 기존 자식 MeshRenderer 중 앞쪽(로컬 +Y 최대) 것을 헤드로 승급 — 외부 스폰 변형 대응.
+                foreach (var r in GetComponentsInChildren<MeshRenderer>(false))
+                {
+                    if (r.transform == transform) continue;
+                    if (_head == null || r.transform.localPosition.y > _head.transform.localPosition.y)
+                        _head = r;
+                }
+
+                if (_head == null)
+                {
+                    var headGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    headGo.name = "ArrowHead";
+                    var headCol = headGo.GetComponent<Collider>();
+                    if (headCol != null)
+                    {
+                        // [164차 수리] EditMode에서 Destroy()는 에러 로그 → 편집 모드선 DestroyImmediate 분기
+                        if (Application.isEditor && !Application.isPlaying) DestroyImmediate(headCol);
+                        else Destroy(headCol);   // 발사체 히트 박스 이중화 방지
+                    }
+                    headGo.transform.SetParent(transform, false);
+                    headGo.transform.localPosition = new Vector3(0f, tipLocalY, 0f);
+                    // 부모 비균질 스케일(0.12, 0.9, 0.12) 상쇄 — 헤드 구체 균일 지름(HeadGlowDiameter) 유지.
+                    var ps = transform.localScale;
+                    headGo.transform.localScale = new Vector3(
+                        HeadGlowDiameter / Mathf.Max(ps.x, 0.0001f),
+                        HeadGlowDiameter / Mathf.Max(ps.y, 0.0001f),
+                        HeadGlowDiameter / Mathf.Max(ps.z, 0.0001f));
+                    _head = headGo.GetComponent<MeshRenderer>();
+                }
+
+                if (_head == null) return;
+
+                // [tmat 선례] 애더티브 발광 — 흰 헤드가 화면에서 또렷이 빛나도록(트레일과 동일 블렌드 체계).
+                var headShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+                var hmat = new Material(headShader != null ? headShader : Shader.Find("Sprites/Default"));
+                if (hmat.HasProperty("_Surface")) hmat.SetFloat("_Surface", 1f);              // Transparent
+                if (hmat.HasProperty("_Blend")) hmat.SetFloat("_Blend", 2f);                  // Additive
+                hmat.SetOverrideTag("RenderType", "Transparent");
+                if (hmat.HasProperty("_SrcBlend")) hmat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (hmat.HasProperty("_DstBlend")) hmat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+                if (hmat.HasProperty("_ZWrite")) hmat.SetFloat("_ZWrite", 0f);
+                hmat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                // [164차 수리] .material 게터는 편집 모드에서 인스턴스화 에러 로그 → sharedMaterial 명시 생성(인스턴스는 자체 new).
+                _head.sharedMaterial = hmat;
+            }
+            ApplyHeadGlowColor();
+        }
+
+        /// <summary>[164차 B2] 헤드 발광색 — 트레일 헤드 램프(Lerp(TrailColor, white, 0.55))와 동일 정합.
+        /// TrailColor 미지정(투명) 시 기본 시안 폴백. _BaseColor(URP)/_Color(폴백 셰이더) 이원 대응.</summary>
+        private void ApplyHeadGlowColor()
+        {
+            if (_head == null) return;
+            Color baseColor = TrailColor.a > 0.01f ? TrailColor : HeadGlowFallbackColor;
+            Color headColor = Color.Lerp(baseColor, Color.white, 0.55f);
+            var m = _head.sharedMaterial;   // [164차 수리] material 게터 인스턴스화 방지 — 자체 생성 인스턴스 조회
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", headColor);
+            else m.color = headColor;
         }
 
         /// <summary>화살 발사</summary>
@@ -147,7 +237,10 @@ namespace ProjectName.Systems
 
             var arrow = go.AddComponent<ArrowProjectile>();
             arrow._damage = damage;
+            // [163차] trailColor 파라미터 활성화 — 티어 네온 팔레트 주입(투명 a<=0.01 입력은 기본 시안 유지).
+            if (trailColor.a > 0.01f) arrow.TrailColor = trailColor;
             arrow.EnsureTrailRenderer();
+            arrow.EnsureHeadGlow();   // [164차 B2] 티어 주입 후 헤드 네온 완성(TrailColor 폴백 정합)
 
             // [P20-4 진단] 스폰 회전 vs 조준 방향 정합 1회 실측 — "세워서 나감/방향 다름" 즉별
             float dot = Vector3.Dot(go.transform.up, launchDirection);

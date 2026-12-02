@@ -88,7 +88,7 @@ namespace ProjectName.Systems
         //   렌더) 오탐 여지가 있어 거리 기반 1차 선별로 한다.
         public const float AimCameraPlausibleDistance = 60f;
 
-        /// <summary>[207차 P1 → 214차 P2 갱신] 조준 카메라 유효성 가드 — 조준 솔버에 넘기기 전 후보 카메라의 성립 조건을
+        /// <summary>[207차 P1 → 214차 P2 갱신 → 237차 P1a] 조준 카메라 유효성 가드 — 조준 솔버에 넘기기 전 후보 카메라의 성립 조건을
         /// 검증하는 순수 판정부. ①파괴(fake-null 포함)/부재 ②컴포넌트 비활성화(enabled=false)
         /// ③계층 비활성화(activeInHierarchy=false) ④플레이어와 거리 > AimCameraPlausibleDistance(60m)
         /// ⑤[214차 P2] 월드 원점 매몰(위치 sqrMagnitude < 0.25f — 원점 반경 0.5m)
@@ -98,16 +98,48 @@ namespace ProjectName.Systems
         /// 거리 규칙만으로는 통과되던 무력화 사례의 보강(60m 규칙과 병존). PlayerCombat.
         /// ResolveBowAimCamera가 FollowCamera→Camera.main 순으로 소비하고, 둘 다 불합격이면 기존 동작
         /// (null 반환 → 발사 취소 경로)으로 폴백한다. 순수 함수 — EditMode 계약테스트에서 플레이모드
-        /// 없이 직접 호출로 검증 가능.</summary>
+        /// 없이 직접 호출로 검증 가능. [237차 P1a] 판정 본체를 EvaluateAimCamera 평가기로 위임 —
+        /// 시그니처·판정 결과 무변경(기각 사유 진단은 평가기의 사유 토큰이 담당).</summary>
         public static bool IsPlausibleAimCamera(Camera c, Transform player)
         {
-            if (c == null || player == null) return false;      // 파괴/부재 — Unity null 연산자로 fake-null 일괄 처리
-            if (!c.isActiveAndEnabled) return false;            // 컴포넌트 비활성화
-            if (!c.gameObject.activeInHierarchy) return false;  // 계층 비활성화
+            return EvaluateAimCamera(c, player).plausible;   // [237차 P1a] 동작 무변경 — 평가기 단일 진실원 위임
+        }
+
+        // [237차 P1a] 조준 카메라 평가기 — 판정(부울)과 기각 사유 토큰을 동시 산출하는 단일 진실원.
+        // 조건 평가 순서·판정 결과는 종전 판정부와 완전 동일(무변경)이며, 사유 토큰은 PlayerCombat 경고의
+        // 진단 강화용으로만 소비된다('어떤 조건'에서 기각됐는지 로그 한 줄로 판독 — 오타진 원인 미확정 해소).
+        internal static (bool plausible, string reason) EvaluateAimCamera(Camera c, Transform player)
+        {
+            if (c == null || player == null) return (false, "null");      // 파괴/부재 — Unity null 연산자로 fake-null 일괄 처리
+            // 동치 보존: isActiveAndEnabled ≡ enabled && activeInHierarchy — 기존 조건(rejected 케이스 집합)과 완전 동치, IsPlausibleAimCamera 동작 무변경(사유 분해도만 향상).
+            if (!c.enabled) return (false, "component-disabled");                       // 컴포넌트 비활성화
+            if (!c.gameObject.activeInHierarchy) return (false, "hierarchy-inactive");  // 계층 비활성화
             // [214차 P2] 원점 매몰 카메라 기각 — 활성·근거리라도 조준 원점(0,0,0)을 가진 카메라는 부적격.
             // (11-28 로그: camPos=(0,0,0)·camId=-2552가 조준을 원점 고정 — 거리 규칙 병존 방어선.)
-            if (c.transform.position.sqrMagnitude < 0.25f) return false;
-            return Vector3.Distance(c.transform.position, player.position) <= AimCameraPlausibleDistance;
+            if (c.transform.position.sqrMagnitude < 0.25f) return (false, "origin-embedded");
+            float distance = Vector3.Distance(c.transform.position, player.position);
+            if (distance > AimCameraPlausibleDistance)
+                return (false, $"distance={distance:F1}m>{AimCameraPlausibleDistance}m");
+            return (true, "plausible");
+        }
+
+        // [237차 P1a] 기각 사유 토큰 → 진단 서술 변환 — 경고 로그의 '사유=' 필드 서식 담당(판정 로직 무관,
+        // 서술 전용 헬퍼). 거리 기각은 거리값이 섞인 동적 토큰이므로 접두사 정합으로 분류하고, 미지 토큰은
+        // 원문 전달(미래 분기 추가 시 서술 누락 없음).
+        internal static string DescribeAimCameraFailure(string reason)
+        {
+            if (string.IsNullOrEmpty(reason)) return "사유 없음";
+            if (reason == "plausible") return "합격(plausible)";
+            if (reason.StartsWith("distance=", System.StringComparison.Ordinal))
+                return $"허용 거리 초과({reason})";
+            switch (reason)
+            {
+                case "null": return "파괴/부재(null)";
+                case "component-disabled": return "컴포넌트 비활성화(enabled=false)";
+                case "hierarchy-inactive": return "계층 비활성화(activeInHierarchy=false)";
+                case "origin-embedded": return "월드 원점 매몰(반경 0.5m)";
+                default: return reason;
+            }
         }
 
         private Vector3 _moveDirection;
@@ -1518,6 +1550,18 @@ namespace ProjectName.Systems
         private const float CamDistanceMax = 30f;
         private const float ZoomStepPerNotch = 1.5f;
         private const float MouseSensitivity = 0.12f;
+        // [164차 H1] 마우스 델타 시야 회전 감도 — GetAxis("Mouse X") 축단위당 기록자 yaw 증분(도).
+        //   근거: 164차 진단 — 유일한 yaw 기록자 갱신점이 CameraEdgePan(false 봉인, 2026-09-09 이중반응 차단)
+        //   블록 내부에만 존재해 온발·탑승 모두 마우스 시야 회전 경로 0건. 봉인 블록 밖에 살아있는 별도
+        //   갱신점을 신설한다(HandleCameraInput — 온발/탑승 공유, 탑승 게이트 없음).
+        //   [239차] 계약 진화 — 델타 기록은 온발 전용 게이트로 전환(탑승은 커서 조향+카메라 추종 단일 경로,
+        //   사용자 피드백(2026-12-02 '버벅거림') 승인). 위 '온발/탑승 공유'는 164차 당시 계약의 역사 기록.
+        //   값은 Play 튜닝 대기 초안(2.5) — 기본 감도 축단위 ~0.1/틱 기준 초당 수십 도 대역 체감 목표.
+        private const float MouseYawSensitivity = 2.5f;
+        // [237차] 탑승 카메라 yaw 추종 계수 — 탑승 중 기록자 yaw가 말 yaw로 수렴하는 지수 평활율(1/초).
+        //   [239차] 상향 — 온발 조향 계수 10과 동일 대역 — 사용자 체감 피드백(2026-12-02 '버벅거림'),
+        //   Play 튜닝 대기.
+        private const float MountCamYawFollowRate = 12f;
         // [카메라통일 A4] 휠 줌 거리 공개 접근 — IndoorSceneTransition이 실내 진입/복귀 시 적정 거리를
         //   세팅/복원(Systems 동일 어셈블리 협업 — 필드 직접 노출 대신 클램프 내재화 프로퍼티 최소 노출).
         public float CameraDistance
@@ -1550,6 +1594,19 @@ namespace ProjectName.Systems
         {
             var mouse = UnityEngine.InputSystem.Mouse.current;
             if (mouse == null) return;
+
+            // ── [164차 H1] 마우스 델타 → 카메라 yaw 기록자([239차] 온발 전용 게이트) ──
+            // [239차] 계약 진화 — 사용자 피드백(2026-12-02): 탑승 중 회전이 온발 감도와 불일치·버벅거림.
+            //   원인은 탑승 중 델타 가산과 추종 블록의 되돌림이 동시에 기록자를 건드리는 이중 경로(러버밴드).
+            //   탑승 중엔 커서→말 조향→카메라 추종 단일 경로만 사용하고, 온발에서만 델타를 기록자에 반영한다.
+            //   휠 줌 등 본 메서드의 다른 입력 경로는 게이트 밖 원형 유지(메서드 전체 조기 반환 없음).
+            // 간섭 가드: 커서 조향·활 조준은 카메라 yaw를 따라 지면 투영점이 이동하는 특성을 그대로 유지하며,
+            //   근거리 진동은 조향 데드존(sqrMagnitude 0.25)이 흡수한다 — 본 경로는 yaw 기록만 수행(조향 무손상).
+            if (!HorseMountSystem.IsMounted)
+            {
+                float mouseX = Input.GetAxis("Mouse X");
+                _camYaw += mouseX * MouseYawSensitivity;
+            }
 
             // ── 커서 좌우 위치 → 카메라 요(yaw) 소프트 패닝 ──
             // 커서가 화면 중앙 35% 데드존 안이면 유지, 좌우 가장자리로 갈수록
@@ -1684,6 +1741,18 @@ namespace ProjectName.Systems
                 $"바인딩={(owner == null ? "적립(다음 취득 체인 소비)" : "즉시")}");
         }
 
+        /// <summary>[239차] 조준 카메라 자가 수렴 채택 API — PlayerCombat.ResolveBowAimCamera 3티어가
+        /// 씬 전수 순회로 발견한 합격 카메라를 팔로우 카메라(단일 진실원)로 입양한다. 정적 바인딩과
+        /// 실렌더 카메라가 어긋난 잔여 경로를 런타임에서 봉합하는 목적. null·현 바인딩 동일 시 무시(멱등).
+        /// 로그 1행.</summary>
+        public static void AdoptFollowCamera(Camera c)
+        {
+            if (c == null) return;                          // 무효 채택 무시 — 자가 치유 루프가 후속 바인딩 담당
+            if (ReferenceEquals(FollowCamera, c)) return;   // 현 바인딩 동일 — 재할당·로그 스팸 방지
+            FollowCamera = c;
+            Debug.Log($"[PlayerMovement][239차] 조준 카메라 자가 수렴 — 팔로우 카메라 입양 '{c.name}'(id={c.GetInstanceID()})");
+        }
+
         /// <summary>[214차 P2] 등록 카메라 바인딩 — 취득 체인의 Camera.main/anyCamera 바인딩과 동일 세팅
         /// (_camera/_cameraTransform/FollowCamera/_defaultFOV/_cameraOriginalLocalPosition). 중복 구현 방지용
         /// 단일 진입점(RegisterFollowCamera 즉시 바인딩 + 적립분 소비 양쪽에서 소비).</summary>
@@ -1789,26 +1858,14 @@ namespace ProjectName.Systems
                 }
             }
 
-            // ── [탑승 카메라 추종] 탑승 중 카메라 오빗 yaw = 말 조향 yaw 직접 대입 ──
-            // 말 루트는 MountLocomotion의 커서 조향(무조건 경로)으로 회전하며 그 회전 자체가 Update에서
-            // Slerp로 이미 스무딩돼 있다. 과거에는 카메라 yaw 기록자에 추종 계수 보간을 한 번 더 얹어
-            // 이중 스무딩이 됐고 — 시야가 말 뒤를 늦게 좇는 래그·러더로 탑승 중 시야 회전이 끊기는 언더부 원인이었다.
-            // 그래서 추종 계수·보간을 fallback 강등 없이 근원부터 제거하고, 탑승 중엔 조향 yaw를 기록자에
-            // 곧바로 대입해 말 회전과 시선이 동일 프레임에 일치한다(유일한 스무딩은 MountLocomotion Slerp).
-            // 비탑승 프레임은 본 블록이 기록자를 건드리지 않는다(온발 경로 무영향 — 기존 오빗 수치 그대로).
-            // 커서 에지 팬은 비활성 상수로 봉인돼 기록자 갱신점 충돌이 없다(재활용 시 본 블록과 병렬 갱신 검토 필요).
+            // [237차] 탑승 중 카메라 yaw가 말 yaw를 지수 평활 추종 — 사용자 지시: 탑승 시 말+플레이어 시야가 커서에 따라 이동.
+            // 말은 MountLocomotion 커서 조향으로 회전하므로 카메라 추종만으로 시야가 커서 방향으로 스윙한다. 하차 시 게이트 미실행 — 오빗 연속성 유지(스냅백 없음).
             if (HorseMountSystem.IsMounted)
             {
                 Transform mountedHorse = HorseMountSystem.MountedHorseRoot;
                 if (mountedHorse != null)
-                {
-                    Vector3 horseFwd = mountedHorse.forward; horseFwd.y = 0f;
-                    if (horseFwd.sqrMagnitude > 0.0001f)
-                    {
-                        float horseYaw = Mathf.Atan2(horseFwd.x, horseFwd.z) * Mathf.Rad2Deg;
-                        _camYaw = horseYaw;   // 직접 대입 — 기록자 재보간 금지(이중 스무딩 재도입 차단)
-                    }
-                }
+                    _camYaw = Mathf.LerpAngle(_camYaw, mountedHorse.eulerAngles.y,
+                        1f - Mathf.Exp(-MountCamYawFollowRate * Time.deltaTime));
             }
 
             Transform playerT = transform;

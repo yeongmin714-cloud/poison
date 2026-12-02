@@ -195,20 +195,20 @@ namespace ProjectName.Tests
         }
 
         [Test]
-        public void A105_Confirmed_Record_Guards_Hologram_From_Other_Completions()
+        public void A166_Confirmed_Records_Listed_Per_Building()
         {
             var src = Read(HologramPath);
-            // [105차 A] 결함2 — Confirm 성공 시 확정 기록(blueprintId+pos) → 완료 이벤트 일치 시만 파괴.
-            Assert.That(src, Does.Contain("_confirmedBlueprintId = _blueprintId;"), "확정 설계도 기록 — Confirm 성공 시점.");
-            Assert.That(src, Does.Contain("_confirmedPos = pos;"), "확정 위치 기록 — Confirm 성공 시점.");
-            Assert.That(src, Does.Contain("entry.blueprintId != _confirmedBlueprintId"), "완료 이벤트 설계도 일치 판정.");
-            Assert.That(src, Does.Contain("(entry.pos - _confirmedPos).magnitude > 0.5f"), "완료 이벤트 위치 일치 판정 — ε 0.5m.");
-            Assert.That(src, Does.Contain("[105차 A] 완료 이벤트 불일치 무시"), "불일치 무시 로그 마커.");
-            // 기록 무효화 — 새 배치 시작(StartPlacementInternal)은 이전 확정 기록을 null로 리셋(2번째 Following 보호).
-            int beginClear = src.IndexOf("_confirmedBlueprintId = null;");
-            int confirmRecord = src.IndexOf("_confirmedBlueprintId = _blueprintId;");
-            Assert.That(beginClear, Is.GreaterThan(0), "새 배치 시작 시 확정 기록 무효화.");
-            Assert.That(beginClear, Is.LessThan(confirmRecord), "기록 무효화가 배치 시작 경로(Confirm 이전)에 위치.");
+            // [105차 A 결함2 → 166차 A 목록화 진화] 단일 확정 기록(스칼라 2필드)을 건별 목록
+            // (blueprintId+pos+ghost 참조)으로 승격 — 완료 이벤트는 매칭 건의 ghost만 파괴한다.
+            Assert.That(src, Does.Contain("private readonly List<ConfirmedRecord> _confirmedRecords"), "확정 기록 건별 목록 필드.");
+            Assert.That(src, Does.Contain("_confirmedRecords.Add(new ConfirmedRecord(_blueprintId, pos,"), "확정 기록 추가 — Confirm 성공 시점(blueprintId+pos+ghost).");
+            Assert.That(src, Does.Not.Contain("_confirmedBlueprintId"), "구 단일 설계도 기록 필드 완전 폐기 — 목록화 잔존 금지.");
+            Assert.That(src, Does.Not.Contain("_confirmedPos"), "구 단일 위치 기록 필드 완전 폐기 — 목록화 잔존 금지.");
+            Assert.That(src, Does.Contain("entry.blueprintId != record.BlueprintId"), "완료 이벤트 설계도 일치 판정(건별).");
+            Assert.That(src, Does.Contain("(entry.pos - record.Pos).magnitude > 0.5f"), "완료 이벤트 위치 일치 판정 — ε 0.5m(건별).");
+            Assert.That(src, Does.Contain("[166차 A] 완료 이벤트 불일치 무시"), "불일치 무시 로그 마커(목록화 진화).");
+            Assert.That(src, Does.Contain("Destroy(record.Ghost);"), "매칭 건 ghost만 파괴 — 타 건 무손상.");
+            Assert.That(src, Does.Contain("_confirmedRecords.RemoveAt(i);"), "매칭 건 기록 소비.");
         }
 
         [Test]
@@ -273,6 +273,76 @@ namespace ProjectName.Tests
             Assert.That(facility, Does.Contain("if (!Application.isPlaying) return false;"), "시설 — 런타임 전용 게이트(EditMode no-op).");
             Assert.That(restaurant, Does.Contain("_props.Remove(structureId);"), "음식점 — 캐시 제거.");
             Assert.That(facility, Does.Contain("_props.Remove(structureId);"), "시설 — 캐시 제거.");
+        }
+
+        // ═══════════════ [166차 A] 홀로그램 건별 보존 — 루트 분리 + 확정 기록 목록화 ═══════════════
+
+        [Test]
+        public void A166_StartPlacement_Never_Destroys_Confirmed_Ghosts()
+        {
+            var src = Read(HologramPath);
+            // [166차 A] 신규 배치 시작 시 Confirmed(시공 중) 홀로그램 파괴 금지 — StartPlacementInternal의
+            // 자식 전수 Destroy는 Following 루트 한정이고, Confirmed 보존 루트·확정 기록에는 접근하지 않는다.
+            int startIdx = src.IndexOf("private void StartPlacementInternal");
+            Assert.That(startIdx, Is.GreaterThan(0), "StartPlacementInternal 존재.");
+            int endIdx = src.IndexOf("private void BuildHologramPrimitives", startIdx);
+            Assert.That(endIdx, Is.GreaterThan(startIdx), "StartPlacementInternal 블록 경계.");
+            var region = src.Substring(startIdx, endIdx - startIdx);
+            Assert.That(region, Does.Contain("foreach (Transform child in _ghostRoot.transform)"), "자식 전수 Destroy — Following 루트 한정.");
+            Assert.That(region, Does.Not.Contain("_confirmedRoot"), "신규 배치 시작 — Confirmed 보존 루트 미접근(파괴 금지).");
+            Assert.That(region, Does.Not.Contain("_confirmedRecords"), "신규 배치 시작 — 확정 기록 무효화 금지(소실 근원 폐기).");
+            // 루트 분리 — Confirm 성공 시 Following 고스트를 Confirmed 보존 루트로 이동(월드 좌표 유지).
+            Assert.That(src, Does.Contain("Hologram_Confirmed"), "Confirmed 보존 루트 신설 — Following 루트와 분리.");
+            Assert.That(src, Does.Contain("SetParent(_confirmedRoot.transform, true)"), "reparent 월드 좌표 유지 — 제자리 고정.");
+            Assert.That(src, Does.Contain("private GameObject DetachGhostToConfirmedRoot()"), "루트 분리 헬퍼.");
+        }
+
+        [Test]
+        public void A166_Completion_Handler_Destroys_Matched_Record_Only()
+        {
+            var src = Read(HologramPath);
+            // [166차 A] 건별 목록 매칭 파괴 핀 — 완료 이벤트 1건은 매칭 기록 1건의 ghost만 파괴한다.
+            int startIdx = src.IndexOf("private void OnStructureCompletedForDestroy");
+            Assert.That(startIdx, Is.GreaterThan(0), "완료 파괴 핸들러 존재.");
+            int endIdx = src.IndexOf("private void DestroyHologram", startIdx);
+            Assert.That(endIdx, Is.GreaterThan(startIdx), "핸들러 블록 경계.");
+            var region = src.Substring(startIdx, endIdx - startIdx);
+            Assert.That(region, Does.Contain("Destroy(record.Ghost);"), "매칭 건 ghost만 파괴 — 목록 미매칭 건 무손상.");
+            Assert.That(region, Does.Contain("_confirmedRecords.RemoveAt(i);"), "매칭 건 기록 소비.");
+            Assert.That(region, Does.Contain("return; // 완료 이벤트 1건 = 매칭 홀로그램 1건 소비"), "1 이벤트 = 1 건 소비 — 전체 파괴 재발 금지.");
+            Assert.That(region, Does.Contain("[166차 A] 완료 이벤트 불일치 무시"), "불일치 무시 로그 유지.");
+        }
+
+        [Test]
+        public void A166_LateUpdate_Moves_Following_Root_Only()
+        {
+            var src = Read(HologramPath);
+            // [166차 A] 커서 추적 이동 대상 = Following 루트 한정 — Confirmed 보존 루트는 이동 대상 제외.
+            int startIdx = src.IndexOf("private void LateUpdate");
+            Assert.That(startIdx, Is.GreaterThan(0), "LateUpdate 존재.");
+            int endIdx = src.IndexOf("private bool ValidatePlacementAt", startIdx);
+            Assert.That(endIdx, Is.GreaterThan(startIdx), "LateUpdate 블록 경계.");
+            var region = src.Substring(startIdx, endIdx - startIdx);
+            Assert.That(region, Does.Contain("if (_mode != PlacementMode.Following) return;"), "Following 게이트 — Confirmed 상태 이동 없음.");
+            Assert.That(region, Does.Contain("_ghostRoot.transform.position = new Vector3(x, y, z);"), "커서 이동 대상 = Following 루트.");
+            Assert.That(region, Does.Not.Contain("_confirmedRoot"), "LateUpdate — Confirmed 보존 루트 이동 대상 제외.");
+        }
+
+        [Test]
+        public void A166_DestroyHologram_Tears_Down_Records_Only()
+        {
+            var src = Read(HologramPath);
+            // [166차 A] DestroyHologram 전체 파괴 = 확정 기록 목록의 전 건 ghost만 — Following 고스트와
+            // 컴포넌트는 유지한다(구 gameObject 전체 Destroy 계약 폐기).
+            int startIdx = src.IndexOf("private void DestroyHologram");
+            Assert.That(startIdx, Is.GreaterThan(0), "DestroyHologram 존재.");
+            int endIdx = src.IndexOf("private bool TryConfirmPlacement", startIdx);
+            Assert.That(endIdx, Is.GreaterThan(startIdx), "DestroyHologram 블록 경계.");
+            var region = src.Substring(startIdx, endIdx - startIdx);
+            Assert.That(region, Does.Contain("for (int i = _confirmedRecords.Count - 1; i >= 0; i--)"), "목록 전 건 순회 파괴.");
+            Assert.That(region, Does.Contain("_confirmedRecords.Clear();"), "기록 목록 비우기.");
+            Assert.That(region, Does.Contain("StructureCompleted -= OnStructureCompletedForDestroy;"), "구독 해제 유지.");
+            Assert.That(region, Does.Not.Contain("Destroy(gameObject)"), "컴포넌트 전체 Destroy 폐기 — Following 고스트 유지.");
         }
 
         // ═══════════════ [170차] 홀로그램 실물 형태 패리티 ═══════════════

@@ -269,6 +269,9 @@ namespace ProjectName.Systems
 
         // [207차 P1] 조준 카메라 이중 불합격 경고 1회 플래그 — 세션 최초 1회만 출력(발사 시도마다 스팸 금지).
         private bool _bowAimCameraGuardWarned;
+        // [239차] 카메라 인벤토리 덤프 1회 플래그 — 3티어 전수 불통 시 세션 최초 1회만 전수 증거를 남긴다
+        // (발사 시도마다 덤프 스팸 금지). 경고 플래그와 별개 운명: 경고는 2티어 기각 1회, 덤프는 전수 불통 1회.
+        private bool _bowAimCameraInventoryDumped;
 
         private Camera ResolveBowAimCamera()
         {
@@ -292,13 +295,62 @@ namespace ProjectName.Systems
                 || !PlayerMovement.IsPlausibleAimCamera(currentMainCamera, transform))
             {
                 // [207차 P1] 두 후보 모두 불합격 — 기존 동작(null 반환) 폴백 + 경고 1회(스팸 방지).
+                // [237차 P1a] 진단 강화 — 후보별 이름·인스턴스 ID·월드 위치·기각 사유(평가기 서술)를 로그에
+                // 포함한다. 종전 경고는 '어떤 조건'에서 기각됐는지 미출력이라 오타진 원인이 미확정이었다
+                // (동일 세션 [FollowProbe]상 카메라는 정상 추적 — 판정 로직 자체는 무변경, 메시지만 확장).
+                // Camera.main 폴백은 가드 이전 전제(태그)도 기각에 관여하므로 태그 불일치를 사유에 병기.
                 if (!_bowAimCameraGuardWarned)
                 {
                     _bowAimCameraGuardWarned = true;
+                    string followDesc = followCamera == null ? "<무효>" :
+                        $"{followCamera.name}(id={followCamera.GetInstanceID()}) " +
+                        $"pos={followCamera.transform.position} " +
+                        $"사유={PlayerMovement.DescribeAimCameraFailure(PlayerMovement.EvaluateAimCamera(followCamera, transform).reason)}";
+                    string mainDesc;
+                    if (currentMainCamera == null)
+                    {
+                        mainDesc = "<부재>";
+                    }
+                    else
+                    {
+                        string mainReason = PlayerMovement.DescribeAimCameraFailure(
+                            PlayerMovement.EvaluateAimCamera(currentMainCamera, transform).reason);
+                        if (!currentMainCamera.CompareTag("MainCamera"))
+                            mainReason += " + MainCamera 태그 불일치";
+                        mainDesc = $"{currentMainCamera.name}(id={currentMainCamera.GetInstanceID()}) " +
+                            $"pos={currentMainCamera.transform.position} 사유={mainReason}";
+                    }
                     Debug.LogWarning($"[PlayerCombat][207차] 조준 카메라 불합격 — " +
-                        $"FollowCamera={(followCamera == null ? "<무효>" : followCamera.name)} " +
-                        $"Camera.main={(currentMainCamera == null ? "<부재>" : currentMainCamera.name)} " +
+                        $"FollowCamera={followDesc} / Camera.main={mainDesc} " +
+                        $"playerPos={transform.position} " +
                         $"모두 가드 기각(활성·활성화·거리≤{PlayerMovement.AimCameraPlausibleDistance}m). 발사를 취소합니다(이후 재발 미출력).");
+                }
+
+                // [239차] 3티어 자가 수렴 — 2티어 불합격 시 씬 전체 카메라를 전수 순회해 최초 합격 후보를
+                // 조준 진실원으로 입양한다(정적 바인딩과 실렌더 카메라가 어긋난 잔여 경로의 런타임 봉합).
+                // Unity 6: 복수형 API+sort 인자만 존재 — 단수형 2인자 오버로드는 부재(CS1501).
+                foreach (Camera candidate in FindObjectsByType<Camera>(FindObjectsSortMode.None))
+                {
+                    if (!PlayerMovement.IsPlausibleAimCamera(candidate, transform)) continue;
+                    PlayerMovement.AdoptFollowCamera(candidate);
+                    Debug.Log($"[PlayerCombat][239차] 조준 카메라 자가 수렴 — 채택 {candidate.name}(id={candidate.GetInstanceID()}) " +
+                        $"pos={candidate.transform.position} playerPos={transform.position}");
+                    return candidate;
+                }
+
+                // [239차] 전수 불통 — 카메라 인벤토리 1회 덤프(잔여 정적 바인딩 어긋남의 런타임 전수 증거 확정용).
+                if (!_bowAimCameraInventoryDumped)
+                {
+                    _bowAimCameraInventoryDumped = true;
+                    Camera boundFollow = PlayerMovement.FollowCamera;
+                    string boundFollowDesc = boundFollow == null ? "<부재>" :
+                        $"{boundFollow.name}(id={boundFollow.GetInstanceID()})";
+                    string inventory = "";
+                    foreach (Camera c in FindObjectsByType<Camera>(FindObjectsSortMode.None))
+                        inventory += $"\n  - {c.name}(id={c.GetInstanceID()}) pos={c.transform.position} " +
+                            $"enabled={c.enabled} activeInHierarchy={c.gameObject.activeInHierarchy} tag={c.tag}";
+                    Debug.LogWarning("[PlayerCombat][239차] 조준 카메라 전수 불통 — 씬 카메라 인벤토리 덤프" + inventory +
+                        $"\n  FollowCamera={boundFollowDesc}");
                 }
                 return null;
             }

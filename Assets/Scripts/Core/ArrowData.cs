@@ -52,7 +52,7 @@ namespace ProjectName.Core
                     description = "기본 화살. 특별한 효과 없음.";
                     rarity = ItemRarity.Common;
                     goldCost = 5;
-                    trailColor = new Color(0.85f, 0.62f, 0.28f); // 밝은 황갈색(가시성)
+                    trailColor = new Color(0.2f, 0.95f, 1f); // 네온 시안 [163차]
                     canPierce = false; glowStrength = 0.0f;
                     streakColor = new Color(0.75f, 0.82f, 1f);
                     sparkTrail = false; tipGlow = new Color(0.8f, 0.8f, 0.8f);
@@ -63,7 +63,7 @@ namespace ProjectName.Core
                     description = "철촉이 달린 강화 화살. +5 데미지, 은빛 스파크 잔상.";
                     rarity = ItemRarity.Uncommon;
                     goldCost = 15;
-                    trailColor = new Color(0.95f, 0.95f, 1.0f); // 밝은 은백색(가시성)
+                    trailColor = new Color(1f, 0.85f, 0.3f); // 네온 골드 [163차]
                     canPierce = false; glowStrength = 0.35f;
                     streakColor = new Color(0.7f, 0.75f, 0.85f);
                     sparkTrail = true; tipGlow = new Color(0.9f, 0.9f, 0.95f);
@@ -74,7 +74,7 @@ namespace ProjectName.Core
                     description = "마력이 깃든 화살. +15 데미지, 보라 리본+적 1기 관통.";
                     rarity = ItemRarity.Rare;
                     goldCost = 50;
-                    trailColor = new Color(0.95f, 0.4f, 1.0f); // 밝은 보라색(가시성)
+                    trailColor = new Color(1f, 0.3f, 1f); // 네온 마젠타 [163차]
                     canPierce = true; glowStrength = 1.0f;
                     streakColor = new Color(0.7f, 0.3f, 1f);
                     sparkTrail = false; tipGlow = new Color(1f, 0.5f, 1f);

@@ -33,13 +33,37 @@ namespace ProjectName.Systems
         private PlacementMode _mode = PlacementMode.Inactive;
         private string _blueprintId;
 
-        // [105차 A] 결함2 — 확정(Confirm) 성공 시점의 설계도/위치 기록. StructureCompleted 수신 시
-        // 이 기록과 일치하는 구조물에만 홀로그램을 파괴한다(불일치 무시 → 시공 중 2번째 홀로그램 보호).
-        private string _confirmedBlueprintId;
-        private Vector3 _confirmedPos;
+        // [105차 A 결함2 → 166차 A 목록화] 확정(Confirm) 성공 시점의 설계도/위치/고스트를 건별 기록한다.
+        // 구 단일 스칼라 기록은 복수 동시 시공을 지원하지 못했고, 신규 배치 시작(StartPlacementInternal
+        // 자식 전수 Destroy)이 시공 중 Confirmed 홀로그램을 파괴하는 근원이었다(166차 진단).
+        // StructureCompleted 수신 시 이 목록에서 매칭 건(blueprintId 일치 + pos ε0.5m)의 ghost만 파괴한다.
+        private readonly List<ConfirmedRecord> _confirmedRecords = new List<ConfirmedRecord>();
+
+        /// <summary>
+        /// [166차 A] Confirmed 보존 루트 — Following 커서 추적 루트(_ghostRoot)와 분리된 컨테이너.
+        /// Confirm 성공 시 Following 고스트를 여기로 이동(월드 좌표 유지)해 제자리 고정한다
+        /// → LateUpdate 커서 이동 대상 제외 + 신규 배치 시작의 Following 전수 Destroy 범위 밖.
+        /// </summary>
+        private GameObject _confirmedRoot;
+
+        /// <summary>[166차 A] 확정 홀로그램 건별 기록 — 완료 이벤트 매칭 소비 대상(해당 ghost 파괴).</summary>
+        private readonly struct ConfirmedRecord
+        {
+            public readonly string BlueprintId;
+            public readonly Vector3 Pos;
+            public readonly GameObject Ghost;
+
+            public ConfirmedRecord(string blueprintId, Vector3 pos, GameObject ghost)
+            {
+                BlueprintId = blueprintId;
+                Pos = pos;
+                Ghost = ghost;
+            }
+        }
 
         // [105차 A] 결함6 — 시공 중 Esc 무시 로그 1회성 스팸 방지 플래그(배치 시작/취소 시 리셋).
         private bool _escIgnoreLogged;
+        // [166차 A] Following(커서 추적) 전용 고스트 루트 — Confirmed 고스트는 보존 루트 소속(분리 계약).
         private GameObject _ghostRoot;
         private readonly List<Renderer> _renderers = new List<Renderer>();
         private float _inputCooldown = 0.25f;
@@ -75,9 +99,10 @@ namespace ProjectName.Systems
             _blueprintId = blueprintId;
             _mode = PlacementMode.Following;
             _inputCooldown = 0.25f; // Prevent instant confirm from the triggering UI click
-            // [105차 A] 결함2 — 새 배치 시작은 이전 확정 기록을 무효화한다(미확인 2번째 배치가 Following인
-            // 상태에서 이전 구조물 완료 이벤트가 홀로그램을 파괴하는 결함 시나리오 차단).
-            _confirmedBlueprintId = null;
+            // [166차 A] 신규 배치 시작은 Confirmed(시공 중) 홀로그램을 파괴하지 않는다 — 구 "이전 확정
+            // 기록 무효화" 리셋이 신규 배치 시작과 동시에 시공 중 홀로그램을 소실시켰다(166차 진단 근원).
+            // 확정 기록 목록과 Confirmed 보존 루트는 본 경로에서 무손상이며, 각 홀로그램의
+            // 소멸 시점은 완료 이벤트 매칭 파괴(OnStructureCompletedForDestroy)만이 결정한다.
             _escIgnoreLogged = false;
 
             if (_ghostRoot == null)
@@ -87,7 +112,8 @@ namespace ProjectName.Systems
             }
             _ghostRoot.SetActive(true);
 
-            // Clear previous ghosts
+            // Clear previous ghosts — [166차 A] Following 루트 한정(Confirmed 고스트는 별도 보존 루트
+            // 소속이라 이 Destroy 루프가 닿지 않는다).
             foreach (Transform child in _ghostRoot.transform)
             {
                 Destroy(child.gameObject);
@@ -283,6 +309,7 @@ namespace ProjectName.Systems
 
                 if (_ghostRoot != null)
                 {
+                    // [166차 A] 이동 대상 = Following 루트 한정 — Confirmed 고스트는 별도 보존 루트에 제자리 고정.
                     _ghostRoot.transform.position = new Vector3(x, y, z);
                 }
 
@@ -381,10 +408,14 @@ namespace ProjectName.Systems
             if (confirmed)
             {
                 _mode = PlacementMode.Confirmed;
-                // [105차 A] 결함2 — 확정 성공 시점의 설계도/위치 기록. StructureCompleted 수신 시 이
-                // 기록과 일치하는 구조물에만 파괴한다(ε 0.5m — TryPlace 등록 pos와 동일 값 전달).
-                _confirmedBlueprintId = _blueprintId;
-                _confirmedPos = pos;
+                // [105차 A 결함2 → 166차 A 목록화] 확정 성공 시점의 설계도/위치/고스트를 건별 기록한다.
+                // 완료 이벤트 수신 시 매칭 건(blueprintId 일치 + pos ε0.5m — TryPlace 등록 pos와 동일 값
+                // 전달)의 ghost만 파괴한다. [166차 A] 루트 분리 — Following 커서 추적 루트를 Confirmed
+                // 보존 루트로 이동(월드 좌표 유지)해 제자리 고정 → 신규 배치 시작의 Following 전수
+                // Destroy·LateUpdate 커서 이동이 시공 중 홀로그램에 영향을 주지 않는다.
+                var confirmedGhost = DetachGhostToConfirmedRoot();
+                _confirmedRecords.Add(new ConfirmedRecord(_blueprintId, pos, confirmedGhost));
+                _renderers.Clear(); // 고스트 렌더러는 Confirmed 건 소속 — 다음 배치 틴트 대상 제외
                 // [IMPL-A 104차 F1] 성공 = Confirmed 펄스 + StructureCompleted 파괴.
                 // 홀로그램은 시공 완료(StructureCompleted) 시점까지 잔존하며 완성 이벤트 수신 시 소멸한다.
                 // 구독은 ConfirmPlacement 성공 시 1회 유지(-= 후 += 기존 패턴 — 중복 구독 없음).
@@ -400,26 +431,68 @@ namespace ProjectName.Systems
             }
         }
 
-        /// <summary>시공 완료 이벤트 수신 — 확정 기록과 일치하는 구조물에만 홀로그램 소멸(실물 시각으로 교체됨).</summary>
-        private void OnStructureCompletedForDestroy(ConstructionManager.StructureEntry entry)
+        /// <summary>
+        /// [166차 A] Following 고스트를 Confirmed 보존 루트로 이동한다(월드 좌표 유지 — 제자리 고정).
+        /// 이후 _ghostRoot는 null이 되어 다음 배치의 신규 Following 루트로 재생성된다.
+        /// </summary>
+        private GameObject DetachGhostToConfirmedRoot()
         {
-            // [105차 A] 결함2 — 불일치 완료 이벤트는 무시한다(구 코드: entry 무시·무조건 DestroyHologram →
-            // 시공 중 2번째 홀로그램이 1번째 완료 시점에 소멸). 기록 미설정(null)도 불일치 취급 — 안전 무시.
-            if (string.IsNullOrEmpty(_confirmedBlueprintId) ||
-                entry.blueprintId != _confirmedBlueprintId ||
-                (entry.pos - _confirmedPos).magnitude > 0.5f)
+            if (_confirmedRoot == null)
             {
-                Debug.Log($"[105차 A] 완료 이벤트 불일치 무시 — entry={entry.blueprintId} @ ({entry.pos.x:F1},{entry.pos.z:F1}) / 확정 기록={_confirmedBlueprintId ?? "(없음)"} @ ({_confirmedPos.x:F1},{_confirmedPos.z:F1})");
-                return;
+                _confirmedRoot = new GameObject("Hologram_Confirmed");
+                _confirmedRoot.transform.SetParent(transform, false);
             }
-            DestroyHologram();
+            var ghost = _ghostRoot;
+            ghost.transform.SetParent(_confirmedRoot.transform, true); // 월드 좌표 유지 — 커서 추적 루트와 분리
+            ghost.name = "Hologram_Ghost_Confirmed";
+            _ghostRoot = null;
+            return ghost;
         }
 
+        /// <summary>
+        /// 시공 완료 이벤트 수신 — [166차 A] 확정 기록 목록에서 매칭 건(blueprintId 일치 + pos ε0.5m)의
+        /// ghost만 파괴한다(실물 시각으로 교체됨). 타 건·Following 고스트는 무손상.
+        /// </summary>
+        private void OnStructureCompletedForDestroy(ConstructionManager.StructureEntry entry)
+        {
+            // [105차 A 결함2 → 166차 A 목록화] 불일치 완료 이벤트는 무시한다(구 코드: entry 무시·무조건
+            // 전체 파괴 → 시공 중 2번째 홀로그램이 1번째 완료 시점에 소멸). 기록 목록이 비었어도 안전 무시.
+            for (int i = _confirmedRecords.Count - 1; i >= 0; i--)
+            {
+                var record = _confirmedRecords[i];
+                if (string.IsNullOrEmpty(record.BlueprintId) ||
+                    entry.blueprintId != record.BlueprintId ||
+                    (entry.pos - record.Pos).magnitude > 0.5f) continue;
+
+                if (record.Ghost != null) Destroy(record.Ghost); // 매칭 건 ghost만 — 타 건 무손상
+                _confirmedRecords.RemoveAt(i);
+                Debug.Log($"[166차 A] 완료 이벤트 매칭 파괴 — entry={entry.blueprintId} @ ({entry.pos.x:F1},{entry.pos.z:F1}) / 잔여 확정 기록 {_confirmedRecords.Count}건");
+                if (_confirmedRecords.Count == 0)
+                {
+                    // [166차 A] 잔여 기록 0 — 목록 전 건 파괴(0건) + 구독 해제로 마무리. 진행 중
+                    // 배치(Following)가 없으면 상태머신을 Inactive로 복귀한다(구 전체 정리 계약 승계).
+                    if (_mode != PlacementMode.Following) _mode = PlacementMode.Inactive;
+                    DestroyHologram();
+                }
+                return; // 완료 이벤트 1건 = 매칭 홀로그램 1건 소비
+            }
+
+            Debug.Log($"[166차 A] 완료 이벤트 불일치 무시 — entry={entry.blueprintId} @ ({entry.pos.x:F1},{entry.pos.z:F1}) / 확정 기록 {_confirmedRecords.Count}건");
+        }
+
+        /// <summary>
+        /// [166차 A] 확정 홀로그램 전체 파괴 — 확정 기록 목록의 전 건 ghost만 Destroy한다.
+        /// 구 계약(gameObject 전체 Destroy → Following 고스트·컴포넌트 동반 소멸)은 폐기:
+        /// 목록의 전 건만 파괴하고 Following 고스트와 컴포넌트는 유지한다.
+        /// </summary>
         private void DestroyHologram()
         {
+            for (int i = _confirmedRecords.Count - 1; i >= 0; i--)
+            {
+                if (_confirmedRecords[i].Ghost != null) Destroy(_confirmedRecords[i].Ghost);
+            }
+            _confirmedRecords.Clear();
             ConstructionManager.StructureCompleted -= OnStructureCompletedForDestroy;
-            ClearGhost();
-            Destroy(gameObject);
         }
 
         /// <summary>
@@ -463,6 +536,7 @@ namespace ProjectName.Systems
 
         public void CancelPlacement()
         {
+            // [166차 A] Following 고스트만 정리 — Confirmed 기록·보존 루트는 무손상(시공 중 유지 계약).
             ClearGhost();
             _mode = PlacementMode.Inactive;
             _blueprintId = null;
@@ -482,6 +556,9 @@ namespace ProjectName.Systems
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            // [166차 A] 소멸 시 구독 해제 — 씬 언로드 등으로 컴포넌트가 먼저 소멸해도 완료 이벤트가
+            // 파괴된 인스턴스를 역참조하지 않는다(구 코드는 DestroyHologram 경로에서만 해제).
+            ConstructionManager.StructureCompleted -= OnStructureCompletedForDestroy;
         }
     }
 }

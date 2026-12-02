@@ -229,6 +229,8 @@ namespace ProjectName.Systems
         private bool _prevBow, _prevSpear, _prevThrow;   // T-D3: 무기 모드 엣지 감지
         private WeaponType _prevWType = WeaponType.Fist; // M2: CurrentType 엣지 감지
         private bool _deathFired;
+        private bool _bowStanceActive;    // [237차 P2a] 활 장착 스탠스 — BowIdle 진입/복귀 분기 플래그(NotifyWeaponEquipped 소유)
+        private bool _bowDrawHoldActive;  // [237차 P2b] 활 드로 홀드 — 좌클릭 유지 중 당김 말단 프리즈 진행 플래그
 
         // ── [134차 E-3] 측면 롤 바디 스핀 — 진행축 기준 360° 스핀(구 요잉 ±140° 치환) + 종료 원복 ──
         // 근거(계획 §7 E 재판정): 요잉(±140°) 후에도 어색 — 롤클립 자체가 전방 텈 구르기를 옆으로 눕힌
@@ -396,14 +398,25 @@ namespace ProjectName.Systems
             Debug.Log("[HumanoidClipDriver] Spear 찌르기 트리거 (AttackThrust)");
         }
 
+        /// <summary>[164차 B1] 활 발사 3단계(단일 클립 활용) — 플레이어 활쏘기.fbx 단일 클립을
+        /// DrawShoot(홀드 당김)=0~ 구간 / ArcheryShot(릴리즈 발사)=후반 발사 구간으로 나눠 소비한다.
+        /// 릴리즈 재생 시작 정규화 시각 0.7 — 당김 완결 후 발사 동작이 펼쳐지는 구간 진입점(Play 튜닝 대기).</summary>
+        private const float BowReleaseNormalizedOffset = 0.7f;
+
+        /// <summary>[237차 P2b] 활 드로 홀드 프리즈 정규화 시각 — Play 튜닝 대기(당김 완료 지점 — 클립 후반 발사 구간 진입 전).</summary>
+        public const float BowDrawHoldFreezeNorm = 0.5f;
+
         /// <summary>활(Bow) 발사 애니 — ArcheryShot 트리거 발화. WeaponCombo 진입 금지.
+        /// [164차 B1] 진화 — SetTrigger("ArcheryShot") 대신 Play(오프셋)로 클립 후반 발사 구간부터 즉시 재생:
+        /// 트리거 전이가 클립 0(당김 구간)부터 다시 틀어 '한 번 더 당기는' 느낌을 주던 것을 정면 발사 feel로 교정.
         /// 화살 소모/발사체 생성은 PlayerCombat(좌클릭 TryBowShot) 경로에서 ArrowManager가 담당.</summary>
         public void TriggerBowShot()
         {
             if (_anim == null) return;
-            _anim.SetTrigger("ArcheryShot");
+            _anim.Play("ArcheryShot", 0, BowReleaseNormalizedOffset);   // [164차 B1] 후반 발사 구간 직행(Play 튜닝 대기)
+            _bowDrawHoldActive = false;   // [237차 P2b] 발사 전환 — 드로 홀드 프리즈 해제
             _attackHoldUntil = Time.time + 0.6f;   // 발사 중 Speed 0 홀드
-            Debug.Log("[HumanoidClipDriver] ArcheryShot 트리거 (활 발사)");
+            Debug.Log("[HumanoidClipDriver] ArcheryShot Play(오프셋 0.7) (활 발사)");
         }
 
         /// <summary>[A 고품질] 활 드로 애니 — 사용자 애니 '플레이어 활쏘기.fbx' 트리거(DrawShoot).
@@ -412,8 +425,27 @@ namespace ProjectName.Systems
         {
             if (_anim == null) return;
             _anim.SetTrigger("DrawShoot");
+            _bowDrawHoldActive = true;   // [237차 P2b] 좌클릭 홀드 개시 — 당김 말단 프리즈 플래그
             _attackHoldUntil = Mathf.Max(_attackHoldUntil, Time.time + 0.5f);   // 드로 중 Speed 0 홀드(발사와 겹침 방지)
             Debug.Log("[HumanoidClipDriver] DrawShoot 트리거 (활 드로—사용자 애니)");
+        }
+
+        /// <summary>[237차 P2a] 활 장착 상태 통지 — WeaponEquipManager 장착 완료 지점에서 호출.
+        /// Bow: BowIdle(겨냥 대기 — m_Speed 0 첫 프레임 홀드) 블렌드 진입 + 활 스탠스 플래그 ON.
+        /// Bow 외: 활 스탠스 플래그 ON 상태였을 때만 Idle 블렌드 복귀(비활 무기 연쇄 통지 스팸 방지) + 플래그 OFF.
+        /// _anim null 가드 — 기존 트리거 메서드 동형(플래그 전이는 유지, 재생 계열만 스킵).</summary>
+        public void NotifyWeaponEquipped(WeaponType type)
+        {
+            bool isBow = type == WeaponType.Bow;
+            if (isBow) _bowStanceActive = true;
+            else if (!_bowStanceActive) return;
+            else _bowStanceActive = false;
+            if (_anim == null) return;
+            if (isBow) _anim.CrossFade("BowIdle", 0.15f, 0);
+            else _anim.CrossFade("Idle", 0.15f, 0);
+            Debug.Log(isBow
+                ? "[HumanoidClipDriver] 활 장착 — BowIdle 진입(겨냥 대기 스탠스)"
+                : "[HumanoidClipDriver] 활 스탠스 해제 — Idle 복귀");
         }
 
         /// <summary>[테스트45 P5] V키 패링 애니(171차 정정 — 좌클릭은 공격/큐잉) — Player_AC 'Parry' 상태 트리거(사용자 FBX: Sword_Parry_Backward_1).
@@ -424,6 +456,14 @@ namespace ProjectName.Systems
             _anim.SetTrigger("Parry");
             _attackHoldUntil = Mathf.Max(_attackHoldUntil, Time.time + 0.45f);   // 패링 모션 중 Speed 0 홀드
             Debug.Log("[HumanoidClipDriver] Parry 트리거 (V키 패링—사용자 애니)");
+        }
+
+        /// <summary>[237차 P2a] 근접 시퀀스 종료 복귀 공용 헬퍼 — 활 스탠스 중 종료는 Idle 대신 BowIdle로 복귀
+        /// (활 장착 상태 유지 — 근접/창 시퀀스 종료 후 겨냥 대기 복원). 종료 경계 통과 시에만 도달하므로
+        /// 트리거발 상태 진행 중엔 무손상.</summary>
+        private void CrossFadeSequenceExit()
+        {
+            _anim.CrossFade(_bowStanceActive ? "BowIdle" : MeleeComboExitStateName, ComboExitBlend, 0);
         }
 
         private void OnDestroy()
@@ -782,6 +822,19 @@ namespace ProjectName.Systems
         private void Update()
         {
             if (_anim == null) return;
+
+            // [237차] 활 드로 홀드 — 좌클릭 유지 중 당김 말단 프레임 프리즈(사용자 지시: 홀드에서 손을 뗐을 때 발사).
+            if (_bowDrawHoldActive)
+            {
+                var held = UnityEngine.InputSystem.Mouse.current;
+                if (held == null || !held.leftButton.isPressed) _bowDrawHoldActive = false;
+                else if (_anim != null)
+                {
+                    var st = _anim.GetCurrentAnimatorStateInfo(0);
+                    if (st.IsName("DrawShoot") && st.normalizedTime >= BowDrawHoldFreezeNorm)
+                        _anim.Play("DrawShoot", 0, BowDrawHoldFreezeNorm);
+                }
+            }
 
             switch (mode)
             {
@@ -1404,7 +1457,7 @@ namespace ProjectName.Systems
 
             if (normalizedTime >= GetMeleeComboPlaybackLimit(2))
             {
-                _anim.CrossFade(MeleeComboExitStateName, ComboExitBlend, 0);
+                CrossFadeSequenceExit();   // [237차 P2a] 활 스탠스 인지형 복귀 — 활 장착 중 종료는 BowIdle 복귀
                 ResetSpearSequence();
             }
         }
@@ -1679,7 +1732,7 @@ namespace ProjectName.Systems
                 else if (decision == MeleeComboStateMachine.Decision.Exit)
                 {
                     bool expired = _meleeCombo.DidExitBecauseFollowupWindowExpired;
-                    _anim.CrossFade(MeleeComboExitStateName, ComboExitBlend, 0);
+                    CrossFadeSequenceExit();   // [237차 P2a] 활 스탠스 인지형 복귀 — 활 장착 중 종료는 BowIdle 복귀
                     ResetInterruptedCombo(expired
                         ? "Weapon_Combo_2 follow-up window expired"
                         : "Weapon_Combo_2 completed", expired);

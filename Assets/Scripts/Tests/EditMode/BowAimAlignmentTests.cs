@@ -358,8 +358,8 @@ namespace ProjectName.Tests
                     "Adding the arrow body must preserve the existing trail renderer.");
                 Assert.That(projectile.GetComponent<CapsuleCollider>(), Is.Not.Null,
                     "The physics body keeps its capsule collision shape without a procedural mesh.");
-                Assert.That(projectile.GetComponentsInChildren<MeshRenderer>(true), Is.Empty,
-                    "The trail is the only arrow visual; Spawn creates no MeshRenderer geometry.");
+                Assert.That(projectile.GetComponentsInChildren<MeshRenderer>(true), Has.Length.EqualTo(1),
+                    "[164차 진화] 트레일 + 네온 헤드 글로우(ArrowHead)만 존재 — Spawn이 만드는 MeshRenderer는 헤드 글로우 1건.");
                 Assert.That(projectile.GetComponentsInChildren<Rigidbody>(true).Length, Is.EqualTo(1),
                     "The root retains its required Rigidbody without adding descendant bodies.");
                 Assert.That(Vector3.Distance(body.linearVelocity, solvedDirection * 37f), Is.LessThan(0.001f),
@@ -367,13 +367,15 @@ namespace ProjectName.Tests
                 Assert.That(Vector3.Dot(projectile.transform.up, body.linearVelocity.normalized), Is.GreaterThan(0.999f),
                     "The collider cylinder's long +Y axis must follow its actual initial velocity.");
                 var trail = projectile.GetComponent<TrailRenderer>();
-                Assert.That(trail.startColor.r, Is.EqualTo(1f).Within(0.001f));
-                Assert.That(trail.startColor.g, Is.EqualTo(1f).Within(0.001f));
-                Assert.That(trail.startColor.b, Is.EqualTo(1f).Within(0.001f));
-                Assert.That(trail.endColor.r, Is.EqualTo(ArrowProjectile.TrailTailColor.r).Within(0.001f),
-                    "The neon ramp stays tier-agnostic: pure white head settling into the fixed pale-blue tail.");
-                Assert.That(trail.endColor.g, Is.EqualTo(ArrowProjectile.TrailTailColor.g).Within(0.001f));
-                Assert.That(trail.endColor.b, Is.EqualTo(ArrowProjectile.TrailTailColor.b).Within(0.001f));
+                Color head = Color.Lerp(projectile.TrailColor, Color.white, 0.55f);
+                Assert.That(trail.startColor.r, Is.EqualTo(head.r).Within(0.001f),
+                    "[163차 네온 계약 진화] 트레일 헤드 = Lerp(TrailColor, white, 0.55) 뜨거운 헤드(사용자 지시 '화살이 네온빛으로').");
+                Assert.That(trail.startColor.g, Is.EqualTo(head.g).Within(0.001f));
+                Assert.That(trail.startColor.b, Is.EqualTo(head.b).Within(0.001f));
+                Assert.That(trail.endColor.r, Is.EqualTo(projectile.TrailColor.r).Within(0.001f),
+                    "[163차 네온 계약 진화] 트레일 테일 = Spawn 주입 trailColor 종결 — 3티어 네온 팔레트(시안/골드/마젠타).");
+                Assert.That(trail.endColor.g, Is.EqualTo(projectile.TrailColor.g).Within(0.001f));
+                Assert.That(trail.endColor.b, Is.EqualTo(projectile.TrailColor.b).Within(0.001f));
             }
             finally
             {
@@ -397,8 +399,8 @@ namespace ProjectName.Tests
 
                 Assert.That(projectile.GetComponent<CapsuleCollider>(), Is.Not.Null,
                     "The root keeps its capsule collision shape without rendering procedural meshes.");
-                Assert.That(projectile.GetComponentsInChildren<MeshRenderer>(true), Is.Empty,
-                    "The trail is the only arrow visual; no root or child mesh renderer is created.");
+                Assert.That(projectile.GetComponentsInChildren<MeshRenderer>(true), Has.Length.EqualTo(1),
+                    "[164차 진화] 트레일 + 네온 헤드 글로우(ArrowHead)만 존재 — 루트/자식 메시 렌더러는 헤드 글로우 1건.");
                 var trail = projectile.GetComponent<TrailRenderer>();
                 Assert.That(trail, Is.Not.Null.And.Property("enabled").True,
                     "The existing flight trail must remain enabled.");
@@ -411,13 +413,15 @@ namespace ProjectName.Tests
                     "Removing arrow geometry must not change initial flight velocity.");
                 Assert.That(Vector3.Dot(projectile.transform.up, direction), Is.GreaterThan(0.999f),
                     "The collider cylinder axis must continue to face along flight direction.");
-                Assert.That(trail.startColor.r, Is.EqualTo(1f).Within(0.001f));
-                Assert.That(trail.startColor.g, Is.EqualTo(1f).Within(0.001f));
-                Assert.That(trail.startColor.b, Is.EqualTo(1f).Within(0.001f));
-                Assert.That(trail.endColor.r, Is.EqualTo(ArrowProjectile.TrailTailColor.r).Within(0.001f),
-                    "The neon ramp stays tier-agnostic: pure white head settling into the fixed pale-blue tail.");
-                Assert.That(trail.endColor.g, Is.EqualTo(ArrowProjectile.TrailTailColor.g).Within(0.001f));
-                Assert.That(trail.endColor.b, Is.EqualTo(ArrowProjectile.TrailTailColor.b).Within(0.001f));
+                Color head = Color.Lerp(projectile.TrailColor, Color.white, 0.55f);
+                Assert.That(trail.startColor.r, Is.EqualTo(head.r).Within(0.001f),
+                    "[163차 네온 계약 진화] 트레일 헤드 = Lerp(TrailColor, white, 0.55) 뜨거운 헤드(사용자 지시 '화살이 네온빛으로').");
+                Assert.That(trail.startColor.g, Is.EqualTo(head.g).Within(0.001f));
+                Assert.That(trail.startColor.b, Is.EqualTo(head.b).Within(0.001f));
+                Assert.That(trail.endColor.r, Is.EqualTo(projectile.TrailColor.r).Within(0.001f),
+                    "[163차 네온 계약 진화] 트레일 테일 = Spawn 주입 trailColor 종결 — 3티어 네온 팔레트(시안/골드/마젠타).");
+                Assert.That(trail.endColor.g, Is.EqualTo(projectile.TrailColor.g).Within(0.001f));
+                Assert.That(trail.endColor.b, Is.EqualTo(projectile.TrailColor.b).Within(0.001f));
             }
             finally
             {

@@ -41,6 +41,7 @@ __pycache__/
 *.pyc
 compile_verify_latest.txt
 models/
+!Assets/Resources/Models/
 
 # Training infrastructure (venv, checkpoints, runs - large, regenerated)
 /Assets/Training/

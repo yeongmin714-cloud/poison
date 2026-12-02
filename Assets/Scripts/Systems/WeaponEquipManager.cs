@@ -52,6 +52,20 @@ namespace ProjectName.Systems
         /// <summary>bounds 지정축 성분 추출 헬퍼 (그립부/피벗 위치 판정용).</summary>
         static float AxisComponent(Vector3 v, int axis) => axis == 0 ? v.x : axis == 1 ? v.y : v.z;
 
+        /// <summary>[237차] 그립 뒤집힘 자동 교정 시도 가드 — 장착 1회당 교정 시도 1회 한정
+        /// (ApplyBoundsGripAlignment 진입 시 리셋, 무한루프 금지).</summary>
+        static bool _gripFlipCorrectAttempted;
+
+        /// <summary>[237차] 팁-끝 재판정 공용 — 교정 후 선택 팁이 메시 중심보다 손에서 먼 쪽인지(정상=true).
+        /// [무번호 27-P2] 진단 판정식과 동일 기준(선택 팁 손 거리 vs 메시 중심 손 거리) — 재판정 전용 헬퍼.</summary>
+        static bool IsTipFarFromHand(Transform handBone, Transform weaponRoot, Mesh mesh, Vector3 tipWorld)
+        {
+            var tb = mesh.bounds;
+            float handDistTip = Vector3.Distance(handBone.position, tipWorld);
+            float handDistCenter = Vector3.Distance(handBone.position, weaponRoot.TransformPoint(tb.center));
+            return handDistTip >= handDistCenter;
+        }
+
         internal static void SolveSwordTipAndGrip(System.Func<int, float> cross, int slices, out int tipEnd, out float gripT)
         {
             // [214차] 검 판정 교정 2차(사용자 리포트: wood_sword 손잡이 반대) — 가드=최대 단면 앵커는
@@ -81,15 +95,27 @@ namespace ProjectName.Systems
                 gripT = runN > 0 ? sumT / runN : (tipEnd < 0 ? 0.85f : 0.15f);
                 return;
             }
-            // [176차] 근소 차 폴백 — 기존 가드-스팬 규칙 무변경(stone_sword 등 끝 단면 차가 근소한 케이스 유지)
-            float endMinus3 = (cross(0) + cross(1) + cross(2)) / 3f;
-            float endPlus3 = (cross(slices - 3) + cross(slices - 2) + cross(slices - 1)) / 3f;
+            // [237차] 근소 차 폴백 미러불변화 — 끝 상대 비교로 교체: 끝 5슬라이스 최대 단면이 넓은 쪽 = 칼끝
+            // (1차 판정 1.5배 규칙과 동일 철학의 연속판 — 창 headMinus/headPlus 계열). 동률 시 끝 5슬라이스 평균,
+            // 그마저 동률이면 +쪽 고정(결정론 — 균일 봉 등 무테이퍼 형태 안전화). argmax 가드 위치와
+            // 그립 앵커 산식(가드→손잡이 끝 45%)은 기존 계약 유지 — tipEnd 부호 반전과 gripT=1−값이
+            // 거울 쌍을 이뤄 X축 미러에서도 동일 물리 끝·동일 물리 그립점을 지칭한다.
+            float endMinus5 = 0f, endPlus5 = 0f;
+            for (int s = 0; s < 5; s++) endMinus5 = Mathf.Max(endMinus5, cross(s));
+            for (int s = slices - 5; s < slices; s++) endPlus5 = Mathf.Max(endPlus5, cross(s));
             int guardSlice = 0; float bestCross = -1f;
             for (int s = 0; s < slices; s++) { if (cross(s) > bestCross) { bestCross = cross(s); guardSlice = s; } }
             float guardT = (guardSlice + 0.5f) / slices;
-            int taperTip = endPlus3 <= endMinus3 ? +1 : -1;
-            int spanTip = guardT < 0.5f ? +1 : -1;
-            tipEnd = Mathf.Abs(guardT - 0.5f) > 0.1f ? spanTip : taperTip;
+            if (endPlus5 > endMinus5) tipEnd = +1;
+            else if (endMinus5 > endPlus5) tipEnd = -1;
+            else
+            {
+                float meanMinus = (cross(0) + cross(1) + cross(2) + cross(3) + cross(4)) / 5f;
+                float meanPlus = 0f;
+                for (int s = slices - 5; s < slices; s++) meanPlus += cross(s);
+                meanPlus /= 5f;
+                tipEnd = meanPlus > meanMinus ? +1 : meanMinus > meanPlus ? -1 : +1;
+            }
             gripT = guardT + 0.45f * ((tipEnd < 0 ? 1f : 0f) - guardT);   // 가드→손잡이 끝 45% (계약 유지)
         }
 
@@ -331,6 +357,13 @@ namespace ProjectName.Systems
             //    RegisterWeaponLoadout 내부 전체 try-catch 격리 — 로드아웃/핫바 연동 실패가
             //    장착 자체를 중단시키지 않는다.
             RegisterWeaponLoadout(id, type);
+
+            // ⑪ [237차 P2a] 활 애니 진입 통지 — 장착 완료 지점에서 플레이어 계층의 HumanoidClipDriver에
+            //    무기 타입을 알린다. Bow → BowIdle(겨냥 대기) 블렌드 진입, 활 → 타 무기 전환 시 Idle 복귀.
+            //    플레이어 전투 컴포넌트와 동일 계층 관계(GetComponentInChildren — PlayerCombat 취득 경로 선례).
+            //    드라이버 부재(EditMode 등)는 무해 가드, 매 장착 1회 호출.
+            var clipDriver = player.GetComponentInChildren<HumanoidClipDriver>();
+            clipDriver?.NotifyWeaponEquipped(type);
         }
 
         /// <summary>타입별 그립 포즈 조회. [TEST25-66차] id 전용 오버라이드 우선 → 타입 테이블. dagger full-id는 Sword 포즈에 TargetLen만 0.45로 오버라이드. [후속6] 반환 포즈에 유형 스탬프.</summary>
@@ -365,6 +398,7 @@ namespace ProjectName.Systems
         static bool ApplyBoundsGripAlignment(GameObject weapon, Transform handBone, GripPose pose, out Vector3 tipWorld)
         {
             tipWorld = Vector3.zero;
+            _gripFlipCorrectAttempted = false;   // [237차] 장착 1회당 교정 시도 가드 리셋 — 장착당 1회 한정(무한루프 금지)
             try
             {
                 // [TEST28-69차 후속6] DATA 모드(strategy=3) — 유형별 규칙으로 칼끝/그립점을 런타임 정점(Unity 공간)에서
@@ -387,9 +421,32 @@ namespace ProjectName.Systems
                         float handDistMax = Vector3.Distance(handBone.position, weapon.transform.TransformPoint(tb.max));
                         float handDistTip = Vector3.Distance(handBone.position, tipWorld);
                         float handDistCenter = Vector3.Distance(handBone.position, weapon.transform.TransformPoint(tb.center));
-                        bool tipIsFar = handDistTip >= handDistCenter;
+                        bool tipIsFar = handDistTip >= handDistCenter;   // [무번호 27-P2] 판정식 유지 — 재판정은 하단 헬퍼(동일 기준)로 수행
                         string tipDirection = tipIsFar ? "먼 쪽(정상)" : "가까운 쪽 ⚠뒤집힘";
                         Debug.Log($"[Weapon] 팁-끝 진단: 손 거리 min={handDistMin:F2}m / max={handDistMax:F2}m, 팁={handDistTip:F2}m/중심={handDistCenter:F2}m → 칼끝 = 손에서 {tipDirection}, tipWorld={tipWorld:F2}");
+                        // [237차] 뒤집힘 자동 교정 안전망 — 뒤집힘 확정 시 tipEnd 반전 재정렬 1회
+                        // (거울 gripT로 재계산한 기존 정렬 경로 재실행). 장착 1회당 1회 한정 —
+                        // 재판정 정상이면 채택, 재판정도 뒤집힘이면 원복+경고 1행(무한루프 금지).
+                        if (!tipIsFar && !_gripFlipCorrectAttempted)
+                        {
+                            _gripFlipCorrectAttempted = true;
+                            Quaternion savedRot = weapon.transform.localRotation;
+                            Vector3 savedPos = weapon.transform.localPosition;
+                            Vector3 savedScale = weapon.transform.localScale;
+                            if (ComputeWeaponDataGrip(weapon, handBone, pose, out var tipFixed, true)
+                                && IsTipFarFromHand(handBone, weapon.transform, mf.sharedMesh, tipFixed))
+                            {
+                                tipWorld = tipFixed;
+                                Debug.Log("[Weapon] 그립 뒤집힘 자동 교정 — 재판정=정상");
+                            }
+                            else
+                            {
+                                weapon.transform.localRotation = savedRot;
+                                weapon.transform.localPosition = savedPos;
+                                weapon.transform.localScale = savedScale;
+                                Debug.LogWarning("[Weapon] 그립 뒤집힘 자동 교정 실패 — 재판정도 뒤집힘 → 원복");
+                            }
+                        }
                     }
                     return true;
                 }
@@ -548,7 +605,7 @@ namespace ProjectName.Systems
         ///   활: 장축 중앙 그립, 장축을 월드 상방으로(왼손 수직 활).
         /// 근접 무기 칼날은 팔뚝 방향(손→팔꿈치 = 자세 무관 하늘 쪽)으로 정렬 — "손잡이가 손에, 칼날은 하늘" 구현.
         /// </summary>
-        static bool ComputeWeaponDataGrip(GameObject weapon, Transform handBone, GripPose pose, out Vector3 tipWorld)
+        static bool ComputeWeaponDataGrip(GameObject weapon, Transform handBone, GripPose pose, out Vector3 tipWorld, bool flipped = false)
         {
             tipWorld = Vector3.zero;
             try
@@ -603,6 +660,14 @@ namespace ProjectName.Systems
                     gripT = tipEnd < 0 ? 0.67f : 0.33f;   // 버트에서 33% — 실측 그립(스팬 0.62~0.67)
                 }
                 else SolveSwordTipAndGrip(Cross, Slices, out tipEnd, out gripT);
+
+                // [237차] 뒤집힘 자동 교정 재판정 경로 — 팁-끝 진단이 뒤집힘을 확정하면 tipEnd 반전 +
+                // 거울 gripT로 재정렬한다(기존 정렬 경로 재실행 — 가드 위치/산식 재용).
+                if (flipped)
+                {
+                    tipEnd = -tipEnd;
+                    gripT = 1f - gripT;
+                }
 
                 // 그립점 = gripT 위치 ±2슬라이스 정점 무게중심(메시 로컬)
                 float gLo = lo + len * Mathf.Clamp01(gripT - 2f / Slices);

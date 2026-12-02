@@ -170,8 +170,8 @@ namespace ProjectName.Tests.EditMode
                 "[214] 폭발 시각 부착 유지(194/195/201차)");
 
             // 착지 링/호 그라디언트/펄스(193/195차)
-            Assert.That(src, Does.Contain("ConfigureAimLine(_aimLandingLine, AimLandingSegments, 0.06f, AimPreviewRed, loop: true)"),
-                "[214] 빨간 착지 링 무손상(193차)");
+            Assert.That(src, Does.Contain("ConfigureAimLine(_aimLandingLine, AimLandingSegments, 0.06f, AimPreviewWhiteRing2, loop: true)"),
+                "[214][163차] 계약 진화 — 사용자 지시: 폭탄 조준 호 흰색 플루언트 (흰색 착지 링, 193차 적색 정정)");
             Assert.That(src, Does.Contain("LandingPulseHz = 2f"),
                 "[214] 착지 링 스케일 펄스 유지(195차 P6)");
         }
