@@ -5,7 +5,7 @@ using ProjectName.Systems;
 namespace ProjectName.UI.Toolkit
 {
     /// <summary>
-    /// P25-C1 — 활 조준 리티클 (BotW 스타일 화면 스페이스 오버레이).
+    /// [315:64] P25-C1 — 활 조준 리티클 (BotW 스타일 화면 스페이스 오버레이).
     /// 좌클릭 드로 중 마우스 위치에 표시: 중앙 점 + 4 꺾쇠 브래킷 + 파워 링 + 잔여 화살 개수.
     /// 드로 파워 0→1에 따라 브래킷이 중앙으로 수렴. 릴리즈(발사) 후 0.4s 페이드아웃(유지감).
     /// 상태는 Systems.BowAimState 폴링(16ms) — UI→Systems 단방향 의존(계층 규칙).
@@ -15,10 +15,13 @@ namespace ProjectName.UI.Toolkit
     {
         private static BowAimReticleUTK _instance;
 
+        // [315:64 / 251차] HUD 앵커 예외 — 등배수 디자인공간(ApplyDesignSpace) 미적용 요소.
+        // 모달 창이 아닌 화면 좌표 마우스 추적 오버레이라 scale 환산 없이 원좌표 유지
+        // (StatusEffectBarUTK [315:50] 선례 — Figma 315:64 "활 조준 리티클" 200×200 진실치 직결).
         private const float RootSize = 200f;
         private const float CenterX = RootSize * 0.5f;      // 100
         private const float CenterY = RootSize * 0.5f;
-        private const float BaseOffset = 66f;               // 브래킷 최외곽 반경(파워 0) — 0.55 수렴 계수
+        private const float BaseOffset = 66f;               // [315:67~70] 브래킷 반경(파워 0) — 0.55 수렴 계수(동작 무손상 유지)
         private const float FadeMs = 400f;                  // 릴리즈 후 페이드아웃
 
         private readonly VisualElement _dot;
@@ -60,7 +63,7 @@ namespace ProjectName.UI.Toolkit
             var brBR = Resources.Load<Texture2D>("UI/ReticleBracketBR");
 
             // 중앙 점
-            _dot = makeIcon(dotTex, 20f);   // [테스트47] 조준 도트 더 두껍게
+            _dot = makeIcon(dotTex, 20f);   // [테스트47]+[315:66] CenterDot 20×20 @(90,90) — 게임색은 베이크 PNG 소유(#F0F6FC 진실치 Δ 기록)
             _dot.style.left = CenterX - 10f;
             _dot.style.top = CenterY - 10f;
             Add(_dot);
@@ -69,7 +72,7 @@ namespace ProjectName.UI.Toolkit
             _ring = new UTKCircularGauge();
             _ring.pickingMode = PickingMode.Ignore;
             _ring.style.position = Position.Absolute;
-            _ring.style.width = 56f;   // [테스트47] 파워링 더 크게
+            _ring.style.width = 56f;   // [테스트47]+[315:65] PowerRing 56×56 @(72,72) — 스트로크 #58A6FF = UTKTheme.Accent
             _ring.style.height = 56f;
             _ring.style.left = CenterX - 28f;
             _ring.style.top = CenterY - 28f;
@@ -89,7 +92,7 @@ namespace ProjectName.UI.Toolkit
             _countLabel.style.position = Position.Absolute;
             _countLabel.style.left = CenterX + 46f;
             _countLabel.style.top = CenterY - 82f;
-            _countLabel.style.fontSize = 14.4f;
+            _countLabel.style.fontSize = 16f;   // [315:71] ArrowCount 16/700(구 14.4 — Figma 토큰 수리)
             _countLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
             _countLabel.style.color = new StyleColor(UTKTheme.TextMain);
             _countLabel.style.backgroundColor = new StyleColor(UTKTheme.PanelSub);

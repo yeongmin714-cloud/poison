@@ -464,7 +464,9 @@ namespace ProjectName.UI.Toolkit
             RegisterRootGeometryCallback(UIToolkitBootstrap.UIRoot);
             if (IsOpen)
             {
-                InventoryClusterFigmaLayout.ApplyWarehouse(this, UIToolkitBootstrap.UIRoot);
+                // [Figma 정합 v3 등배수 수리] 부착 경로도 v3 3인자 단일 경로로 일원화 — 구 2인자(Apply=독립 X/Y 스케일)는
+                // 비16:9에서 가로 왜곡. _content가 designSpace(raw Figma px + scale=k). Show/OnRootGeometryChanged와 동일 계약.
+                InventoryClusterFigmaLayout.ApplyWarehouse(this, _content, UIToolkitBootstrap.UIRoot);   // [Figma 정합 v3] 등배수
                 ApplyStorageBodyLayout();
             }
         }
@@ -999,8 +1001,8 @@ namespace ProjectName.UI.Toolkit
             if (iconHeight < 0f) iconHeight = 38.4f * sy;
             cell.style.backgroundImage = new StyleBackground(StyleKeyword.None);
             cell.style.backgroundColor = new StyleColor(new Color(0.12941177f, 0.14901961f, 0.1764706f, 0.6f));
-            cell.style.borderTopWidth = cell.style.borderBottomWidth = 1f * sy;
-            cell.style.borderLeftWidth = cell.style.borderRightWidth = 1f * sx;
+            cell.style.borderTopWidth = cell.style.borderBottomWidth = 1.2f * sy;   // [243차] 1→1.2(Figma 76:7 셀 스트로크 진실치)
+            cell.style.borderLeftWidth = cell.style.borderRightWidth = 1.2f * sx;
             cell.style.borderTopColor = cell.style.borderBottomColor = cell.style.borderLeftColor = cell.style.borderRightColor = new StyleColor(new Color(0.1882353f, 0.2117647f, 0.2392157f, 0.5019608f));
             float radius = 9.6f * Mathf.Min(sx, sy);
             cell.style.borderTopLeftRadius = cell.style.borderTopRightRadius = radius;
@@ -1020,12 +1022,19 @@ namespace ProjectName.UI.Toolkit
             var count = cell.Q<Label>("Count");
             if (count != null)
             {
+                // [243차] 카운트 우측정렬 진실원(Figma 76:41 → 64:36 동형) — right 7.6/bottom 4.6/h 17/fs 13.2 fw500.
+                // left/top 잔존 좌표 상쇄(Auto) + 마진 4면 0 명시(USS margin 오염 차단), minWidth 16·MiddleRight 유지.
                 count.style.position = Position.Absolute;
-                count.style.left = 57.6f * sx;
-                count.style.top = 60f * sy;
-                count.style.minWidth = 16f * sx;
+                count.style.left = new StyleLength(StyleKeyword.Auto);
+                count.style.top = new StyleLength(StyleKeyword.Auto);
+                count.style.right = 7.6f * sx;
+                count.style.bottom = 4.6f * sy;
                 count.style.height = 17f * sy;
-                count.style.fontSize = 12f * sy;
+                count.style.minWidth = 16f * sx;
+                count.style.fontSize = 13.2f * sy;
+                count.style.unityFontStyleAndWeight = FontStyle.Normal;   // Figma fw500 → UITK Normal 매핑 규약
+                count.style.marginLeft = count.style.marginRight =
+                    count.style.marginTop = count.style.marginBottom = 0f;
                 count.style.color = new StyleColor(PanelMuted);
                 count.style.unityTextAlign = TextAnchor.MiddleRight;
             }
@@ -1044,55 +1053,16 @@ namespace ProjectName.UI.Toolkit
             tierStrip.style.width = InventoryClusterPanelRegions.CellSize * sx;
             tierStrip.style.height = 3.6f * sy;
             tierStrip.style.backgroundColor = new StyleColor(PanelMuted);
-
-            var emptyMark = cell.Q("WarehouseEmptyMark");
-            if (emptyMark == null)
-            {
-                emptyMark = new VisualElement { name = "WarehouseEmptyMark" };
-                emptyMark.pickingMode = PickingMode.Ignore;
-                for (int i = 0; i < 4; i++)
-                {
-                    var dash = new VisualElement();
-                    dash.style.position = Position.Absolute;
-                    dash.style.backgroundColor = new StyleColor(PanelMuted);
-                    emptyMark.Add(dash);
-                }
-                cell.Add(emptyMark);
-            }
-            emptyMark.style.position = Position.Absolute;
-            emptyMark.style.left = iconOffsetX;
-            emptyMark.style.top = iconOffsetY;
-            emptyMark.style.width = iconWidth;
-            emptyMark.style.height = iconHeight;
-            emptyMark.style.position = Position.Absolute;
-            for (int i = 0; i < 4; i++)
-            {
-                var dash = emptyMark[i];
-                if (i < 2)
-                {
-                    dash.style.width = 8f * sx;
-                    dash.style.height = 1f * sy;
-                    dash.style.left = i == 0 ? 0f : 30.4f * sx;
-                    dash.style.top = i == 0 ? 0f : 37.4f * sy;
-                }
-                else
-                {
-                    dash.style.width = 1f * sx;
-                    dash.style.height = 8f * sy;
-                    dash.style.left = i == 2 ? 0f : 37.4f * sx;
-                    dash.style.top = i == 2 ? 0f : 30.4f * sy;
-                }
-            }
-            emptyMark.style.display = DisplayStyle.None;
+            // [243차] WarehouseEmptyMark 4-dash 블록 삭제 — Figma 빈셀 진실(프레임+상단 스트립만, 자식 없음).
+            // 빈셀 표현은 SetWarehouseEmpty의 아이콘/카운트 숨김만 담당.
         }
 
         private static void SetWarehouseEmpty(UTKSlot cell, bool isEmpty)
         {
             if (cell == null) return;
-            var emptyMark = cell.Q("WarehouseEmptyMark");
+            // [243차] WarehouseEmptyMark 처리 삭제 — Figma 빈셀 = 프레임+스트립만(대시 글리프 부재).
             var icon = cell.Q<VisualElement>("Icon");
             var count = cell.Q<Label>("Count");
-            if (emptyMark != null) emptyMark.style.display = isEmpty ? DisplayStyle.Flex : DisplayStyle.None;
             if (icon != null) icon.style.display = isEmpty ? DisplayStyle.None : DisplayStyle.Flex;
             if (count != null && isEmpty) count.style.display = DisplayStyle.None;
         }

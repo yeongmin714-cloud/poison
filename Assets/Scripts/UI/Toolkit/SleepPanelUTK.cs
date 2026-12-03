@@ -29,7 +29,7 @@ namespace ProjectName.UI.Toolkit
         // ───────────────────── 피그마 진실치 (227:262 — 2026-10-15 실측) ─────────────────────
         private const float WinW = 624f;         // 창 624×1101
         private const float WinH = 1101f;
-        private const float WinRadius = 14f;     // radius 14
+        private const float WinRadius = UTKTheme.GlassRadius;     // [G2-227:262] 루트 radius 14 → 글래스 r14.4 — 공용 상수 참조 (Figma 227:262 실측)
         // 패널 로컬 좌표(블록 원점) — 계획서 표 그대로
         private const float TitleXY = 24f;       // 패널 제목 (24,24) 576×48
         private const float RestPlaceY = 92f;    // 휴식 장소 (24,92) 576×70
@@ -105,7 +105,7 @@ namespace ProjectName.UI.Toolkit
 
             style.width = WinW;
             style.height = WinH;
-            style.backgroundColor = new StyleColor(WinBg);          // #13181F
+            style.backgroundColor = new StyleColor(UTKTheme.GlassPanelFill);   // [G2-227:262] 루트 본체 fill — #13181F 불투명 → 글래스 #161B22@0.702 (공용 상수 참조) — WinBg는 시작버튼 컷아웃(:1200)용 잔존
             style.borderTopLeftRadius = style.borderTopRightRadius = WinRadius;
             style.borderBottomLeftRadius = style.borderBottomRightRadius = WinRadius;
 

@@ -31,7 +31,8 @@ namespace ProjectName.UI.Toolkit
     public class RecommendedTaxWindowUTK : UTKWindowBase
     {
         // ===== 스타일 상수 [Figma 244:281 팔레트 준용] =====
-        private static readonly Color PanelBg = new Color(0.075f, 0.094f, 0.122f, 0.98f);   // #13181F
+        // [G2-244:281] 루트 본체 fill 상수 — #13181F 불투명 → 글래스 #161B22@0.702 (공용 상수 참조, Figma 244:281 실측)
+        private static readonly Color PanelBg = UTKTheme.GlassPanelFill;
         private static readonly Color PanelSub = new Color(0.11f, 0.137f, 0.173f, 1f);      // #1C232C
         private static readonly Color StrokeColor = new Color(0.188f, 0.212f, 0.239f, 1f);  // #30363D
         private static readonly Color AccentColor = new Color(0.345f, 0.651f, 1f, 1f);      // #58A6FF
@@ -91,10 +92,11 @@ namespace ProjectName.UI.Toolkit
         {
             SetChrome(UTKWindowChrome.Frameless);
             // [144차 P7-TAX #2] [118차 R0 피그마 정합] fill=#13181F/1.0(불투명) stroke=#30363D@0.502 border=1.2 r=14.4 — 실측 정정(118차 border 0.5 폐기)
-            style.backgroundColor = new Color(0.075f, 0.094f, 0.122f, 1f);
-            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = 1.2f;   // [144차 P7-TAX #2] 0.5→1.2
-            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = StrokeColor;
-            style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = 14.4f;
+            // [G2-244:281] 창 본체 크롬 글래스 전환 — fill 글래스 #161B22@0.702 · 4면 보더 1.2 #30363D@0.502 · r14.4 (Figma 244:281 실측, 공용 상수 참조) — 시맨틱색·기능 무수정
+            style.backgroundColor = PanelBg;   // [G2-244:281] 불투명 #13181F@1.0 → 글래스 fill — PanelBg(UTKTheme.GlassPanelFill) 경유
+            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = UTKTheme.GlassStrokeWidth;   // [G2-244:281] 보더 1.2 — 공용 상수 참조(144차 P7-TAX #2와 동일치)
+            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = UTKTheme.GlassPanelStroke;   // [G2-244:281] 루트 스트로크 #30363D@0.502(불투명 StrokeColor → 글래스 알파) — 내부 요소 StrokeColor는 무수정
+            style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = UTKTheme.GlassRadius;   // [G2-244:281] r14.4 — 공용 상수 참조(동일치)
 
             var content = Content;
             if (content == null) return;

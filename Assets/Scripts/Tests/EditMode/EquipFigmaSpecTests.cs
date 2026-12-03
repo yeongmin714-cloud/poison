@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using ProjectName.UI.Toolkit;   // [244차] Count 진실치 상수 단정(InventoryWindowUTK.InvCountFontSize)
 
 namespace ProjectName.Tests.EditMode
 {
@@ -6,7 +7,7 @@ namespace ProjectName.Tests.EditMode
     /// [68차] 인벤토리 UI Figma 15:4 개정본 정합 계약 (소스 문자열 어서션 — EquipEmbedAndBackdropTests 선례).
     /// 진실치: 카드=UTKSlot 루트 81.6(bg #21262D 60% · radius 9.6 · border 0) · TierStrip 상단 가로 81.6×3.6 ·
     /// EQ 배지 22.6×15.8 · 아이콘 38.4 중앙 · 카드 라벨 없음 · WeaponSlotNumbers 바(열 4·5) ·
-    /// 섹션 라벨 "장착 중인 장비" · Divider · 가방 셀 bg #21262D 60% · Count [185차 후속] 15.6/500 #8B949E ·
+    /// 섹션 라벨 "장착 중인 장비" · Divider · 가방 셀 bg #21262D 60% · Count [244차] 13.2/fw500(Normal) #8B949E 우측정렬 ·
     /// 푸터 "인벤토리 적재량" 15.6 · 탭 radius 7.2.
     /// </summary>
     public class EquipFigmaSpecTests
@@ -102,8 +103,10 @@ namespace ProjectName.Tests.EditMode
             var src = Inv();
             Assert.That(src, Does.Contain("new StyleColor(BagCellBg)"),
                 "가방 셀 bg #21262D 60%.");
-            Assert.That(src, Does.Contain("countLabel.style.fontSize = 15.6f;"),
-                "Count [185차 후속] 13.2→15.6 사용자 가독성 조정.");
+            Assert.That(src, Does.Contain("countLabel.style.fontSize = InvCountFontSize;"),
+                "Count fs13.2 — [244차] 185차 15.6 철회(2026-12-02 사용자 승인 Figma 정합, Figma 원진실 회귀).");
+            Assert.That(InventoryWindowUTK.InvCountFontSize, Is.EqualTo(13.2f).Within(0.001f),
+                "카운트 진실치 상수 13.2(242/243 창 패턴 상수화).");
             Assert.That(src, Does.Contain("countLabel.style.color = new StyleColor(UTKTheme.TextSub);"),
                 "Count 색 #8B949E.");
             Assert.That(src, Does.Contain("name = \"InvStrip\""),

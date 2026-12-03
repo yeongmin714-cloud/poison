@@ -21,8 +21,11 @@ namespace ProjectName.Tests.EditMode
         public void InteractWindow_EquipmentMode_ButtonAndGiveWired()
         {
             string s = System.IO.File.ReadAllText(UtkSrc);
-            Assert.That(s, Does.Contain("AddMenuButton(\"장비주기\", () => ShowItemSection(ItemMode.Equipment)"),
-                "아군 메뉴에 장비주기 버튼(물약/음식 옆 3행)");
+            // [계약 진화 251차 R2] 314:32 사각 그리드 → 315:138 원형 링 재배치(Figma 진실치) — 기하 전용 변경,
+            // 기능 배선 무변경(Btn-Equipment → ShowItemSection(ItemMode.Equipment) 유지). 링 라벨은 이모지 없는
+            // 텍스트(Figma 315:144 "장비주기") — 구 AddGridButton+"🛡️" 계약은 원형화로 소멸.
+            Assert.That(s, Does.Contain("AddRingButton(\"Btn-Equipment\", \"장비주기\", () => ShowItemSection(ItemMode.Equipment)"),
+                "아군 메뉴에 장비주기 버튼(315:138 원형 링 4번 — 물약/음식 다음, 251차 R2 AddRingButton 원형화 승계 — 기능 배선 무변경)");
             Assert.That(s, Does.Contain("public enum ItemMode { None, Food, Drug, Equipment }"),
                 "ItemMode.Equipment 승격(패널 경유 정적 진입 호환)");
             Assert.That(s, Does.Contain("else _guard.BeginEquipmentSelection();   // [202차] 장비 모드"),

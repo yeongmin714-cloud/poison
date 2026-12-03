@@ -71,8 +71,8 @@ namespace ProjectName.Tests.EditMode
             Assert.That(InventoryClusterPanelRegions.CellGap, Is.EqualTo(9.6f).Within(0.001f));
             Assert.That(InventoryClusterPanelRegions.GetStorageGridContentHeight(30), Is.EqualTo(537.6f).Within(0.01f));
             Assert.That(slots[0].Q<VisualElement>("Icon").style.position.value, Is.EqualTo(Position.Absolute));
-            Assert.That(slots[0].Q("WarehouseEmptyMark"), Is.Not.Null, "Figma empty slots include the dashed placeholder glyph.");
-            Assert.That(slots[0].Q("WarehouseEmptyMark").style.display.value, Is.EqualTo(DisplayStyle.None), "The empty placeholder is enabled only after slot state resolves; unopened test fixtures must not force-show it.");
+            // [243차] Figma 빈셀 = 프레임+상단 스트립만 — WarehouseEmptyMark 대시 글리프 삭제(자식 0 진실).
+            Assert.That(slots[0].Q("WarehouseEmptyMark"), Is.Null, "[243차] Empty slot must not render a dashed glyph (Figma empty cell = frame + tier strip only).");
             Assert.That(slots[0].Q("WarehouseTierStrip"), Is.Not.Null, "Figma cells show a narrow rarity strip.");
         }
 
@@ -168,16 +168,19 @@ namespace ProjectName.Tests.EditMode
             Assert.That(slot.Q<VisualElement>("Icon").style.top.value.value, Is.EqualTo(16.2f).Within(0.001f));
             Assert.That(slot.Q<VisualElement>("Icon").style.width.value.value, Is.EqualTo(19.2f).Within(0.001f));
             Assert.That(slot.Q<VisualElement>("Icon").style.height.value.value, Is.EqualTo(28.8f).Within(0.001f));
-            Assert.That(slot.style.borderLeftWidth.value, Is.EqualTo(0.5f).Within(0.001f));
-            Assert.That(slot.style.borderTopWidth.value, Is.EqualTo(0.75f).Within(0.001f));
+            // [243차] 스트로크 진실원 1.2(raw) — 단위 규약: Figma raw × k 스케일(0.5/0.75)
+            Assert.That(slot.style.borderLeftWidth.value, Is.EqualTo(0.6f).Within(0.001f), "[243차] 1.2×0.5=0.6.");
+            Assert.That(slot.style.borderTopWidth.value, Is.EqualTo(0.9f).Within(0.001f), "[243차] 1.2×0.75=0.9.");
             Assert.That(slot.style.borderTopLeftRadius.value.value, Is.EqualTo(4.8f).Within(0.001f));
-            Assert.That(slot.Q<Label>("Count").style.left.value.value, Is.EqualTo(28.8f).Within(0.001f));
-            Assert.That(slot.Q<Label>("Count").style.top.value.value, Is.EqualTo(45f).Within(0.001f));
+            // [243차] 카운트 우측정렬 진실원(raw 7.6/4.6/17/13.2) × 스케일 — left/top 핀 폐기
+            Assert.That(slot.Q<Label>("Count").style.left.keyword, Is.EqualTo(StyleKeyword.Auto), "[243차] 구 left 좌표 상쇄.");
+            Assert.That(slot.Q<Label>("Count").style.right.value.value, Is.EqualTo(3.8f).Within(0.001f), "[243차] 7.6×0.5=3.8.");
+            Assert.That(slot.Q<Label>("Count").style.bottom.value.value, Is.EqualTo(3.45f).Within(0.001f), "[243차] 4.6×0.75=3.45.");
+            Assert.That(slot.Q<Label>("Count").style.height.value.value, Is.EqualTo(12.75f).Within(0.001f), "[243차] 17×0.75=12.75.");
+            Assert.That(slot.Q<Label>("Count").style.fontSize.value.value, Is.EqualTo(9.9f).Within(0.001f), "[243차] 13.2×0.75=9.9.");
+            Assert.That(slot.Q<Label>("Count").style.unityFontStyleAndWeight.value, Is.EqualTo(FontStyle.Normal), "[243차] fw500 → Normal.");
             Assert.That(slot.Q("WarehouseTierStrip").style.width.value.value, Is.EqualTo(40.8f).Within(0.001f));
             Assert.That(slot.Q("WarehouseTierStrip").style.height.value.value, Is.EqualTo(2.7f).Within(0.001f));
-            Assert.That(slot.Q("WarehouseEmptyMark").style.width.value.value, Is.EqualTo(19.2f).Within(0.001f));
-            Assert.That(slot.Q("WarehouseEmptyMark")[1].style.left.value.value, Is.EqualTo(15.2f).Within(0.001f));
-            Assert.That(slot.Q("WarehouseEmptyMark")[1].style.top.value.value, Is.EqualTo(28.05f).Within(0.001f));
         }
 
         [Test]

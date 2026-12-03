@@ -467,6 +467,34 @@ namespace ProjectName.Systems
             var prev = ArmorItem; ArmorItem = item; slotLabel = "갑옷"; return prev;
         }
 
+        /// <summary>
+        /// [245차] 🛠️ 장비 슬롯 해제(아군 전용) — 상태보기 장비 슬롯 클릭 UX용. EquipAllyItem의 역연산.
+        /// label ∈ {무기, 투구, 갑옷, 신발, 장갑, 방패}: 해당 슬롯 ItemData를 반환 + 슬롯 null화.
+        /// 인벤 반환(AddItem)은 호출측 책임(EquipAllyItem과 반대 — 반환값 소유자가 처리).
+        /// DropEquippedItems/DropEquippedSlot은 사망 드롭 전용(LootBasket 경유)이라 재사용하지 않는다.
+        /// 빈 슬롯/미지원 라벨은 null 반환(무반응 — 시각 갱신도 생략). 시각 갱신은 실제 해제 시만.
+        /// </summary>
+        public PlayerInventory.ItemData UnequipSlot(string slotLabel)
+        {
+            if (!IsAlly) { SetStatusMessage("적병사의 장비는 해제할 수 없습니다."); return null; }
+            PlayerInventory.ItemData removed;
+            switch (slotLabel)
+            {
+                case "무기": removed = WeaponItem; WeaponItem = null; break;
+                case "투구": removed = HelmetItem; HelmetItem = null; break;
+                case "갑옷": removed = ArmorItem; ArmorItem = null; break;
+                case "신발": removed = BootsItem; BootsItem = null; break;
+                case "장갑": removed = GlovesItem; GlovesItem = null; break;
+                case "방패": removed = ShieldItem; ShieldItem = null; break;
+                default: return null;   // 미지원 슬롯(방독면/분사기/물약/반지/목걸이) — 무반응
+            }
+            if (removed == null) return null;   // 빈 슬롯 — 무반응
+            UpdateVisual();   // 장비 외형 갱신 훅(EquipAllyItem 동일 규약 — 현행 no-op)
+            Debug.Log($"[GuardEquip] {guardName} {slotLabel} 해제 → 인벤 반환 예정: {removed.displayName} (시각 갱신 요청)");
+            GuardVisualAttachSystem.RequestRefreshFor(this);
+            return removed;
+        }
+
         private void OnTalk()
         {
             // ===== [P30-B] 대화 분기 — 적병사(!IsAlly): 중독 임계 + 호감 4단계. 아군은 아래 기존 대사 유지(Phase 3). =====
@@ -694,6 +722,9 @@ namespace ProjectName.Systems
             DropEquippedSlot(basket, ArmorItem);
             DropEquippedSlot(basket, BootsItem);
             DropEquippedSlot(basket, GlovesItem);
+
+            // [249차] 착용 장비 전량 드롭 = 이력 소멸 — 재스폰 시 맨몸 스폰이 정합(전리품으로 회수된 장비).
+            GuardLoadoutHistory.Clear(this);
         }
 
         /// <summary>단일 장비 슬롯 드랍 처리 (null이 아니면 100% 드랍)</summary>
@@ -1904,7 +1935,9 @@ namespace ProjectName.Systems
         public PlayerInventory.ItemData GlovesItem { get; set; }
 
         /// <summary>장비 외형 업데이트 (WeaponPartsSystem 연동)</summary>
-        public void UpdateVisual() { }
+        // [249차] 외형 갱신 훅 — 슬롯 변경(착용/해제/시스템 장착)의 의미론적 시점에서 이력 스냅샷.
+        // 본체는 no-op 유지(실제 시각은 GuardVisualAttachSystem 폴링 담당) — 기록만 추가(로직 무변경).
+        public void UpdateVisual() { GuardLoadoutHistory.Record(this); }
 
         /// <summary>리스폰 처리 (TerritoryBattleManager 연동)</summary>
         public void Respawn() { Resurrect(0.1f); }

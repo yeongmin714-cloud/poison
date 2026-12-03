@@ -758,6 +758,10 @@ namespace ProjectName.Systems
                     if (ph != null)
                     {
                         ph.SetRecruited(true);          // 아군 — 플레이어와 동맹
+
+                    // [249차] 아군 장비 규칙 시행 — 지정 이력 있으면 스폰너가 이미 복원(TryApply), 없으면 무장비.
+                    //   리빌드마다 롤되던 장비를 내 소속 병사에선 벗겨 "가방에서 직접 입히는" UX 계약을 만족.
+                    GuardLoadoutHistory.EnforceAllyNakedSpawn(ph);
                         ph.HostileToPlayerFaction = false;
                         // [38차] 병사배치 UI 목록 등재 — 영지 미소속(실내) 아군으로 등록.
                         GuardManager.Instance?.RegisterStandalone(ph);

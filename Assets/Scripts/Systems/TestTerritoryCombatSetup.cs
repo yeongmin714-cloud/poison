@@ -2228,6 +2228,11 @@ namespace ProjectName.Systems
             guard.SetGuardInfo(guardName, level, nation);
             guard.SetRecruited(recruited);
 
+            // [249차] 아군 장비 규칙 시행 — 포섭 병사는 지정 이력 복원(스포너 TryApply가 처리) 또는
+            //   무장비 스폰(롤 벗김). 적군(recruited=false)은 무시 — 랜덤 롤 유지 계약.
+            //   본 파일의 전 아군 스폰 사이트(TestGuard_1·내 병사 3명·Test_17 내 병사 등)가 이 한 지점으로 커버된다.
+            if (recruited) GuardLoadoutHistory.EnforceAllyNakedSpawn(guard);
+
             // Raycast 히트용 Collider — [59차 후속] 루트가 지면으로 내려왔으므로 히트 볼륨을 위쪽(+0.9)으로 올려 몸통 커버
             if (guardGO.GetComponent<Collider>() == null)
             {

@@ -68,12 +68,14 @@ namespace ProjectName.Tests.EditMode
             Assert.That(src, Does.Contain("[무번호 37-G1]"), "[37-G1] 마커.");
             Assert.That(src, Does.Contain("FXMotion.Afterglow(Mathf.Clamp01(_rb.linearVelocity.magnitude / 24f))"),
                 "[37-G1] Afterglow 이징(24m/s 기준 정규화).");
-            Assert.That(src, Does.Contain("public const float TrailTimeMin = 0.6f;"),
-                "[37-G1 갱신→164차 B2] 트레일 가시성 — 기본 수명 0.15f→0.6f(수명 실측: 0.15s는 잔상이 사실상 안 보임).");
-            Assert.That(src, Does.Contain("public const float TrailTimeMax = 0.9f;"),
-                "[37-G1 갱신→164차 B2] 트레일 가시성 — Afterglow 최대 수명 0.35f→0.9f.");
-            Assert.That(src, Does.Contain("public const float TrailStartWidth = 0.15f;"),
-                "[37-G1 갱신] 트레일 증강 — 시작 폭 상수(선명한 네온 라인).");
+            // [240차 핀 갱신] 네온 화살 증강(사용자 요구 — 더 길고 선명한 네온 볼트): TrailTimeMin 0.6→0.85 /
+            // TrailTimeMax 0.9→1.25 / TrailStartWidth 0.15→0.19(TrailEndWidth 0.006f 테이퍼 계약은 유지).
+            Assert.That(src, Does.Contain("public const float TrailTimeMin = 0.85f;"),
+                "[37-G1 갱신→164차 B2→240차 증강] 트레일 가시성 — 0.15f→0.6f(164차) 경유 0.85f(잔상 궤적 길이 ↑).");
+            Assert.That(src, Does.Contain("public const float TrailTimeMax = 1.25f;"),
+                "[37-G1 갱신→164차 B2→240차 증강] 트레일 가시성 — Afterglow 최대 수명 0.9f→1.25f.");
+            Assert.That(src, Does.Contain("public const float TrailStartWidth = 0.19f;"),
+                "[37-G1 갱신→240차 증강] 트레일 증강 — 시작 폭 0.15f→0.19f(헤드 두께감 ↑).");
             Assert.That(src, Does.Contain("public const float TrailHeadAlpha = 1.0f;"),
                 "[37-G1 갱신] 네온 완성형 정합 — 램프 헤드 알파 풀 브라이트(228차 폭/수명 증강은 유지).");
             Assert.That(src, Does.Contain("public static readonly Color TrailTailColor = new Color(0.75f, 0.82f, 1f);"),

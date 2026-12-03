@@ -19,17 +19,26 @@ namespace ProjectName.Systems
         public static float GetSpeedForPower(float power) => BaseSpeed * (0.7f + 0.5f * Mathf.Clamp01(power));
 
         /// <summary>[트레일 증강] 비행 트레일 트림 상수 — 폭/수명/선명도를 한 곳에서 조정(트림용 public const).</summary>
-        public const float TrailTimeMin = 0.6f;             // [164차 B2 갱신] 0.15f→0.6f — 수명 실측상 0.15s는 잔상이 사실상 안 보임
-        public const float TrailTimeMax = 0.9f;             // [164차 B2 갱신] 0.35f→0.9f — 고속 잔상 상한(트레일 가시성 증가)
-        public const float TrailStartWidth = 0.15f;         // 트레일 시작 폭 — 선명한 네온 라인(164차 유지)
+        public const float TrailTimeMin = 0.85f;            // [240차 증강] 0.6f→0.85f — 네온 화살 증강(사용자 요구): 잔상 궤적 길이 ↑(164차 B2 경유)
+        public const float TrailTimeMax = 1.25f;            // [240차 증강] 0.9f→1.25f — 고속 잔상 상한 연장(잔상 궤적 길이 ↑)
+        public const float TrailStartWidth = 0.19f;         // [240차 증강] 0.15f→0.19f — 헤드 두께감 ↑(꼬리 테이퍼 계약은 TrailEndWidth 유지)
         public const float TrailEndWidth = 0.006f;          // 꼬리 테이퍼 폭(시작 폭과 비례 유지)
         public const float TrailMinVertexDistance = 0.02f;  // 잔상 연속성 최소 정점 간격
         public const float TrailHeadAlpha = 1.0f;           // 색상 램프 헤드 알파 — 네온 완성형 풀 브라이트 헤드
         public const float TrailMidAlpha = 0.82f;           // 램프 15% 지점 알파(헤드 스케일 비례)
         public const float TrailLateAlpha = 0.46f;          // 램프 45% 지점 알파(헤드 스케일 비례)
         public const float TrailTailAlpha = 0f;             // 램프 테일 알파 — 부드러운 소멸 유지
-        public const float TrailGlowAlphaMin = 0.45f;       // Afterglow 저속 시작 알파
+        public const float TrailGlowAlphaMin = 0.6f;        // [240차 증강] 0.45f→0.6f — 저속에서도 네온 유지
         public const float TrailGlowAlphaMax = 1f;          // Afterglow 고속 최대 알파
+        /// <summary>[240차 증강] 트레일 밝기 승수 — 트레일 머티리얼 실측: EnsureTrailRenderer가 URP 파티클
+        /// 언릿 애더티브(_Blend=2·SrcAlpha/One)로 확정 — 밝기 상한은 컬러값 의존. 머티리얼 틴트에 클램프 전
+        /// 컬러 곱 1.25배(HDR >1 허용)를 적용해 증광한다. 그래디언트 키는 무변경 — [163차] 런타임 핀
+        /// (startColor=Lerp(TrailColor,white,0.55)·endColor=TrailColor)과 230차 색 계약(흰→옅은청 2키)·
+        /// 티어 팔레트(시안/골드/마젠타) 무손상. Play 튜닝 대기.</summary>
+        public const float TrailColorIntensity = 1.25f;
+        /// <summary>[240차 증강] 헤드 네온 증강 승수 — EnsureHeadGlow의 헤드 구체 스케일(HeadGlowDiameter)과
+        /// 발광색 밝기에 동일 적용(기존 상수 구조 존중 — 승수 const로만 상향). Play 튜닝 대기.</summary>
+        public const float HeadGlowBoostMultiplier = 1.3f;
         /// <summary>[네온 완성형] 트레일 테일 컬러키 — 흰 헤드에서 이어지는 옅은청 종결색(티어 무관 단일 램프).</summary>
         public static readonly Color TrailTailColor = new Color(0.75f, 0.82f, 1f);
 
@@ -125,6 +134,11 @@ namespace ProjectName.Systems
             if (tmat.HasProperty("_DstBlend")) tmat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
             if (tmat.HasProperty("_ZWrite")) tmat.SetFloat("_ZWrite", 0f);
             tmat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            // [240차 증강] 밝기 승수 — 애더티브(Blend One) 합산 전 머티리얼 틴트에 클램프 전 컬러 곱 1.25배.
+            // 그래디언트 키(아래 램프)는 무변경 — [163차] 런타임 핀·티어 팔레트 무손상, 렌더 밝기만 증광.
+            Color trailTint = Color.white * TrailColorIntensity;
+            if (tmat.HasProperty("_BaseColor")) tmat.SetColor("_BaseColor", trailTint);       // URP 파티클 언릿
+            else if (tmat.HasProperty("_Color")) tmat.SetColor("_Color", trailTint);          // Sprites/Default 폴백
             _trail.material = tmat;
             // [163차] 3티어 네온 램프 — Lerp(TrailColor, white, 0.55) 뜨거운 헤드 → TrailColor 종결 테일.
             Color head = Color.Lerp(TrailColor, Color.white, 0.55f);
@@ -170,12 +184,15 @@ namespace ProjectName.Systems
                     }
                     headGo.transform.SetParent(transform, false);
                     headGo.transform.localPosition = new Vector3(0f, tipLocalY, 0f);
-                    // 부모 비균질 스케일(0.12, 0.9, 0.12) 상쇄 — 헤드 구체 균일 지름(HeadGlowDiameter) 유지.
+                    // [240차 증강] 헤드 스케일 승수 — HeadGlowDiameter에 HeadGlowBoostMultiplier(1.3배대) 적용
+                    // (기존 상수 구조 존중 — 승수 const로만 상향, Play 튜닝 대기).
+                    float headDiameter = HeadGlowDiameter * HeadGlowBoostMultiplier;
+                    // 부모 비균질 스케일(0.12, 0.9, 0.12) 상쇄 — 헤드 구체 균일 지름 유지.
                     var ps = transform.localScale;
                     headGo.transform.localScale = new Vector3(
-                        HeadGlowDiameter / Mathf.Max(ps.x, 0.0001f),
-                        HeadGlowDiameter / Mathf.Max(ps.y, 0.0001f),
-                        HeadGlowDiameter / Mathf.Max(ps.z, 0.0001f));
+                        headDiameter / Mathf.Max(ps.x, 0.0001f),
+                        headDiameter / Mathf.Max(ps.y, 0.0001f),
+                        headDiameter / Mathf.Max(ps.z, 0.0001f));
                     _head = headGo.GetComponent<MeshRenderer>();
                 }
 
@@ -203,7 +220,8 @@ namespace ProjectName.Systems
         {
             if (_head == null) return;
             Color baseColor = TrailColor.a > 0.01f ? TrailColor : HeadGlowFallbackColor;
-            Color headColor = Color.Lerp(baseColor, Color.white, 0.55f);
+            // [240차 증강] 헤드 밝기 승수 — 애더티브 합산 전 컬러 곱 1.3배(스케일 승수와 동일 배율, HDR >1 허용).
+            Color headColor = Color.Lerp(baseColor, Color.white, 0.55f) * HeadGlowBoostMultiplier;
             var m = _head.sharedMaterial;   // [164차 수리] material 게터 인스턴스화 방지 — 자체 생성 인스턴스 조회
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", headColor);
             else m.color = headColor;

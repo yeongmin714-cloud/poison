@@ -47,6 +47,24 @@ namespace ProjectName.UI.Toolkit
         private static readonly Color BagCellBg = new Color(0.129f, 0.149f, 0.176f, 0.6f);     // #21262D/0.60
         private static readonly Color DividerColor = new Color(0.188f, 0.212f, 0.239f, 0.5f); // #30363D/0.50 — [144차 알파 재검증] 0.502 반올림권 PASS 유지
 
+        // ── [244차] 가방 셀 내부 Figma 진실원(15:4, 2026-12-02 재실측) — 테스트 단정용 상수화(242/243 창 패턴) ──
+        //    아이콘 38.4² 균등 인셋 21.6(중앙) + 카운트 우측정렬 right 7.6/bottom 4.6/h 17/fs 13.2 fw500(Normal 매핑).
+        //    [244차 계약 진화] 2026-12-02 사용자 승인("인벤뿐 아니라 모두 Figma 기준 정합")으로
+        //    185차 꽉 채움(4px 인셋)·가독성 조정(fs15.6·bottom 3.2·h20)을 철회한다 —
+        //    단, Figma 표준 자체가 가독성을 보유(fs13.2)이므로 렌더 가독성 손실은 없다.
+        /// <summary>가방 셀 점유 아이콘 박스 한 변 — 38.4².</summary>
+        public const float InvIconSize = 38.4f;
+        /// <summary>가방 셀 아이콘 균등 인셋 — 21.6+38.4+21.6=81.6(셀)로 정확히 중앙.</summary>
+        public const float InvIconInset = 21.6f;
+        /// <summary>카운트 박스 우측 인셋 — 7.6(Figma 64:36 우측정렬 진실원).</summary>
+        public const float InvCountRightInset = 7.6f;
+        /// <summary>카운트 박스 하단 인셋 — 4.6(81.6셀 top 등가 60 = 81.6−17−4.6).</summary>
+        public const float InvCountBottomInset = 4.6f;
+        /// <summary>카운트 박스 높이 — 17.</summary>
+        public const float InvCountBoxHeight = 17f;
+        /// <summary>카운트 폰트 크기 — 13.2(Figma 원진실 회귀 — 185차 15.6 철회).</summary>
+        public const float InvCountFontSize = 13.2f;
+
         private void ApplyInventoryBodyLayout(bool requireAttachedPanel = true)
         {
             var root = UIToolkitBootstrap.UIRoot;
@@ -270,6 +288,62 @@ namespace ProjectName.UI.Toolkit
         // Epic은 공유 테마의 토큰이 아닌 의미론적 등급색으로 유지한다.
         private static readonly Color RankEpicColor = new Color32(0xA3, 0x71, 0xF7, 0xFF);
 
+        // =====================================================================
+        //  [G1-15:4] 창 크롬 스타일 — 시각 전용(기능 로직과 무관), 이 창 한정.
+        //  공용 UTKTheme/UTKWindowBase·Theme.uss·타 UTK 창은 절대 수정하지 않는다.
+        // =====================================================================
+
+        // [G1-15:4] 글래스 크롬 오버라이드 신설 (251차 G1 B1) — 시맨틱색·기능 무수정.
+        // [R1-글래스] 본체 크롬 글래스 — fill #161B22@0.702 · r14.4 · 보더 1.2 #30363D@0.502 (Figma 15:4).
+        private static class GlassChrome
+        {
+            public static readonly Color Body      = UTKTheme.GlassPanelFill;               // 창 본체 fill — #161B22@0.702 (공용 상수 참조)
+            public static readonly Color ChromeSub = new Color32(0x1C, 0x23, 0x2C, 0xB3);   // 타이틀바/닫기버튼 fill #1C232C@0.702 — 창 로컬 알파 칩
+            public static readonly Color Edge      = UTKTheme.GlassPanelStroke;             // 테두리/구분선 #30363D@0.502 (공용 상수 참조)
+        }
+
+        /// <summary>[G1-15:4] 창 크롬(본체/타이틀바/닫기버튼) 글래스 리스타일 — 생성 시 1회.
+        /// 공용 ApplyWindowChrome(불투명 Panel fill·보더 1·r8) 위 창 한정 오버라이드 —
+        /// 본체 fill #161B22@0.702 · 4면 보더 1.2 #30363D@0.502 · r14.4 (Figma 15:4).</summary>
+        private void ApplyGlassChrome()
+        {
+            // ── 본체 [15:4] — fill 글래스 #161B22@0.702 · 보더 1.2 #30363D@0.502 · r14.4 ──
+            style.backgroundColor = GlassChrome.Body;
+            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = UTKTheme.GlassStrokeWidth;
+            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = GlassChrome.Edge;
+            style.borderTopLeftRadius = UTKTheme.GlassRadius;
+            style.borderTopRightRadius = UTKTheme.GlassRadius;
+            style.borderBottomLeftRadius = UTKTheme.GlassRadius;
+            style.borderBottomRightRadius = UTKTheme.GlassRadius;
+
+            // ── 타이틀바 [15:19] — fill 글래스 칩 #1C232C@0.702 · 하단 보더 1 #30363D@0.502 ·
+            //     상단 r14.4(본체 라운드 정합 — 구 RadiusMain(8) 인라인 위 오버라이드, 하단 라디우스는 기존 구조 유지) ──
+            var titleBar = this.Q("TitleBar");
+            if (titleBar != null)
+            {
+                titleBar.style.backgroundColor = GlassChrome.ChromeSub;
+                titleBar.style.borderBottomWidth = 1f;
+                titleBar.style.borderBottomColor = GlassChrome.Edge;
+                titleBar.style.borderTopLeftRadius = UTKTheme.GlassRadius;
+                titleBar.style.borderTopRightRadius = UTKTheme.GlassRadius;
+            }
+
+            // ── 닫기버튼 [15:22] — fill 글래스 칩 #1C232C@0.702 · 보더 0 · r4
+            //     (144차 화이트필#FFFFFF@0.059·r7.2 세부는 이 오버라이드가 대체 — 크기 31.2/마진 핀 유지) ──
+            var closeBtn = this.Q<Button>("CloseButton");
+            if (closeBtn != null)
+            {
+                closeBtn.style.backgroundImage = new StyleBackground(StyleKeyword.None);
+                closeBtn.style.backgroundColor = GlassChrome.ChromeSub;
+                closeBtn.style.borderTopWidth = closeBtn.style.borderBottomWidth = closeBtn.style.borderLeftWidth = closeBtn.style.borderRightWidth = 0f;
+                closeBtn.style.borderTopColor = closeBtn.style.borderBottomColor = closeBtn.style.borderLeftColor = closeBtn.style.borderRightColor = new StyleColor(GlassChrome.ChromeSub);
+                closeBtn.style.borderTopLeftRadius = 4f;
+                closeBtn.style.borderTopRightRadius = 4f;
+                closeBtn.style.borderBottomLeftRadius = 4f;
+                closeBtn.style.borderBottomRightRadius = 4f;
+            }
+        }
+
         /// <summary>공유 UTKTheme 크롬 + 인벤 창의 기존 닫기 버튼 세부 스타일.</summary>
         private void ApplyInventoryWindowStyle()
         {
@@ -333,11 +407,20 @@ namespace ProjectName.UI.Toolkit
                 UTKTheme.ApplyRadius(closeBtn, 7.2f);
                 closeBtn.style.color = new StyleColor(UTKTheme.TextMain);
             }
+
+            // [G1-15:4] 창 크롬(본체/타이틀바/닫기버튼) 글래스 오버라이드 — 공용 크롬(불투명 Panel·보더 1·r8) 위
+            //   창 한정 전환. 위 144차 닫기 세부(화이트필·r7.2)·타이틀바 RadiusMain 인라인도 이 오버라이드가 대체.
+            ApplyGlassChrome();
         }
 
-        /// <summary>[68차 → 144차] 가방 셀 Figma 15:4 정합 — bg #21262D 60%([144차 A43] hue 교정) · radius 9.6 ·
-        ///   테두리 #30363D@0.502 1.2([144차 A44] 신설 — 현재 JSON 진실, 68차 "테두리 없음" 구기록 폐기),
-        ///   아이콘은 셀 꽉 채움(4px 인셋), Count 우하단 13.2/500 #8B949E. 호버만 액센트 1.2(Figma 미정의 시각 피드백).</summary>
+        /// <summary>[68차 → 144차 → 244차] 가방 셀 Figma 15:4 정합 — bg #21262D 60%([144차 A43] hue 교정) · radius 9.6 ·
+        ///   테두리 #30363D@0.502 1.2([144차 A44] — 현재 JSON 진실, 68차 "테두리 없음" 구기록 폐기).
+        ///   [244차 계약 진화] 2026-12-02 사용자 승인("인벤뿐 아니라 모두 Figma 기준 정합")으로 셀 내부를
+        ///   UTKSlot.ApplyFigmaSlotGeometry로 일원화 — 아이콘 38.4²·균등 인셋 21.6(중앙) + 카운트 우측정렬
+        ///   right 7.6/bottom 4.6/h 17/fw500(Normal 매핑). 185차 꽉 채움(4px 인셋)/가독성 조정
+        ///   (fs15.6·bottom 3.2·h20) 철회 — 단, Figma 표준 자체가 가독성 보유(fs13.2)라 렌더 손실 없음.
+        ///   fs 13.2/#8B949E는 API가 미개입하는 항목(SetCount 계약)이므로 본 창 진실치로 명시 핀.
+        ///   호버만 액센트 1.2(Figma 미정의 시각 피드백).</summary>
         private static void ApplyDarkSlotBase(UTKSlot slot, float cellSize)
         {
             if (slot == null) return;
@@ -348,32 +431,15 @@ namespace ProjectName.UI.Toolkit
             slot.style.borderTopRightRadius = 9.6f;
             slot.style.borderBottomLeftRadius = 9.6f;
             slot.style.borderBottomRightRadius = 9.6f;
-            // [아이콘 꽉 채움 수리] 기존 소형 고정 배치를 셀 꽉 채움으로 교체 — 4px 인셋으로 슬롯 테두리(1.2)와 상단 스트립 아래 여백 확보
-            var iconHost = slot.IconHost;
-            if (iconHost != null)
-            {
-                const float iconInset = 4f;
-                iconHost.style.position = Position.Absolute;
-                iconHost.style.left = iconInset;
-                iconHost.style.top = iconInset;
-                iconHost.style.width = cellSize - iconInset * 2f;
-                iconHost.style.height = cellSize - iconInset * 2f;
-                iconHost.style.flexGrow = 0f;
-            }
-            // [68차] Count 우하단 (right 7.6, bottom 4.6) — [185차 후속] 13.2→15.6 가독성 조정(하우징 17→20)
+            // [244차] 셀 내부 지오메트리 — 242/243 창 동형 opt-in API(아이콘 38.4² 중앙·카운트 우측정렬/fw500).
+            //   구 "아이콘 꽉 채움"(absolute 4px 인셋) 블록과 Count 커스텀 블록은 API가 대체 — 삭제.
+            slot.ApplyFigmaSlotGeometry(InvIconSize, InvIconInset, InvCountRightInset, InvCountBottomInset, InvCountBoxHeight, countFontMedium: true);
+            // [244차] 카운트 서체 보완 — API 미개입 항목(fs 13.2·색 #8B949E)만 본 창 진실치로 핀(위치/높이/정렬/fw500은 API 몫).
             var countLabel = slot.Q<Label>("Count");
             if (countLabel != null)
             {
-                countLabel.style.position = Position.Absolute;
-                countLabel.style.right = 7.6f;
-                countLabel.style.bottom = 3.2f;
-                countLabel.style.height = 20f;
-                countLabel.style.fontSize = 15.6f;
-                countLabel.style.unityFontStyleAndWeight = FontStyle.Normal;
+                countLabel.style.fontSize = InvCountFontSize;
                 countLabel.style.color = new StyleColor(UTKTheme.TextSub);
-                countLabel.style.marginRight = 0f;
-                countLabel.style.marginBottom = 0f;
-                countLabel.style.unityTextAlign = TextAnchor.MiddleRight;
             }
 
             // 호버 강조(시각만): 진입=액센트 1.2, 이탈=크롬 테두리 복원([144차 A44] — 기본 테두리가 생겼으므로 0 복원 폐기)
@@ -1287,7 +1353,7 @@ namespace ProjectName.UI.Toolkit
             cell.style.marginBottom = cellGap;
             cell.style.marginLeft = 0f;
             cell.style.marginRight = cellGap;
-            ApplyDarkSlotBase(cell, cellSize);   // [144차 A43/A44] Figma 15:4 셀 — bg #21262D 60% · radius 9.6 · 테두리 크롬 1.2 · 아이콘 셀 꽉 채움 · Count 우하단
+            ApplyDarkSlotBase(cell, cellSize);   // [144차 A43/A44] Figma 15:4 셀 — bg #21262D 60% · radius 9.6 · 테두리 크롬 1.2 · [244차] 셀 내부(아이콘 38.4@21.6·카운트 우측정렬)는 진실원 API
 
             // [68차] 상단 TierStrip — 등급색(빈 셀=common 회색), Figma GridRow 셀 실측(81.6×3.6 최상단)
             var cellStrip = new VisualElement { name = "InvStrip" };

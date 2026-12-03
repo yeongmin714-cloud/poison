@@ -156,7 +156,7 @@ namespace ProjectName.UI.Toolkit
         private static readonly Color ChromeStroke502 = new Color(0x30 / 255f, 0x36 / 255f, 0x3D / 255f, 0.502f); // #30363D@0.502
         private static readonly Color AccentFill078 = new Color(0x58 / 255f, 0xA6 / 255f, 0xFF / 255f, 0.078f);   // #58A6FF@0.078
         private static readonly Color AccentStroke251 = new Color(0x58 / 255f, 0xA6 / 255f, 0xFF / 255f, 0.251f); // #58A6FF@0.251
-        private static readonly Color RootFill13181F = new Color(0x13 / 255f, 0x18 / 255f, 0x1F / 255f, 1f);     // #13181F α1.0 — 루트 패널 fill [144차 P7-MRC #2]
+        private static readonly Color RootFill13181F = UTKTheme.GlassPanelFill;   // [G3-210:169] 루트 패널 fill — #13181F α1.0 → 글래스 GlassPanelFill #161B22@0.702(V8 단일값, 진실원 UTKTheme 공용 상수) [144차 P7-MRC #2] — 내부 요소 무수정
         private static readonly Color OnAccentText = new Color(0x0B / 255f, 0x0E / 255f, 0x14 / 255f, 1f);       // #0B0E14 — 선택 탭 텍스트 [144차 P7-MRC #10]
         private static readonly Color SelectedRowFill = new Color(1f, 1f, 1f, 0.078f);                            // #FFFFFF@0.078 — 선택 행 fill [144차 P7-MRC #15]
         private static readonly Color RowFill002 = new Color(1f, 1f, 1f, 0.02f);                                 // #FFFFFF@0.02 — 일반 행 fill [144차 P7-MRC #16]

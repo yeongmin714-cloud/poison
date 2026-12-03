@@ -1,0 +1,12 @@
+=== Probe249 병사 장비 데이터-vs-부착 감사 frameCount=600 ===
+① 플레이어 오브젝트 = Player
+   플레이어 GuardPlaceholder 보유 = False
+② GuardPlaceholder 수 = 1
+  - [TestGuard_1] IsAlly=True level=10
+    무기:weapon_sword_wood / 목검 / rarity=Common
+    투구:wood_helmet / 나무 투구 / rarity=Common
+    갑옷:wood_armor / 나무 갑옷 / rarity=Common
+    신발:wood_boot / 나무 신발 / rarity=Common
+    방패:wood_shield / 나무 방패 / rarity=Common
+    자식 1개 중 장비 흔적: 
+=== 끝 — 슬롯 데이터가 병사마다 다르면 창 정상, 전부 동일+플레이어와 같으면 공유 오염 ===

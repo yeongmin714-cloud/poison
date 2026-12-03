@@ -44,19 +44,46 @@ namespace ProjectName.UI.Toolkit
         public const float StorageCellSize = 81.6f;
         public const float StorageCellGap = 9.6f;
 
-        // ── [제작완료 연출] 3페이즈 상수 — A 빛 차오름(왼→오 물결) → B 번쩍 → C 조합품 등장 ──
-        // 골드 #D4AF37(프로젝트 골드) · 플래시 순백 · 벡터메시 금지(84차 계약) — 일반 VisualElement+스타일만.
-        private const float CraftFxGlowStagger = 0.12f;    // 페이즈 A — 슬롯당 스태거 (s)
-        private const float CraftFxGlowInOut = 0.3f;       // 페이즈 A — 슬롯당 글로우 인/아웃 (s)
-        private const float CraftFxFlashAt = 0.72f;        // 페이즈 B — 번쩍 시작 시점 (s)
-        private const float CraftFxFlashFade = 0.35f;      // 페이즈 B — 플래시 페이드아웃 (s)
-        private const float CraftFxFlashPeak = 0.85f;      // 페이즈 B — 플래시 알파 스파이크
-        private const float CraftFxResultAt = 0.84f;       // 페이즈 C — 결과 등장 시점 (s)
-        private const float CraftFxResultPop = 0.25f;      // 페이즈 C — 결과 스케일업 시간 (s)
-        private const float CraftFxGlowPeak = 0.8f;        // 재료 슬롯 글로우 피크 알파
-        private const float CraftFxResultGlowPeak = 0.9f;  // 결과 슬롯 글로우 피크 알파
-        private long _craftFxGeneration;                   // [제작완료 연출] 세대 토큰 — 연속 재조합 시 이전 세션 정리가 신규 세션 요소를 조기 제거하는 레이스 방지
-        private static readonly Color CraftFxGold = new Color(0xD4 / 255f, 0xAF / 255f, 0x37 / 255f, 1f); // 골드 #D4AF37
+        // ── [242차] 저장고 셀 내부 Figma 진실원(64:337 실측 2026-12-02) — 테스트 단정용 상수화 ──
+        //    셀 프레임(r9.6 · fill #21262D@0.60 · stroke #30363D@0.50 1.2px) · 슬롯 아이콘 38.4² 중앙(인셋 21.6) ·
+        //    카운트 텍스트 박스 원점 (57.6, 60). 그리드 뼈대(StorageCellSize/Gap/마진식/StorageGridBounds)는
+        //    [144차] 확정치 — 본 차 수리 대상 아님(건드리지 않음).
+        /// <summary>셀 프레임 코너 반경 — r9.6(WeaponForge W55 v1 패치를 공용 진실원으로 승격).</summary>
+        public const float StorageCellRadius = 9.6f;
+        /// <summary>점유 슬롯 아이콘 박스 한 변 — 38.4².</summary>
+        public const float StorageSlotIconSize = 38.4f;
+        /// <summary>아이콘 균등 인셋 — 21.6+38.4+21.6=81.6(StorageCellSize)으로 정확히 중앙.</summary>
+        public const float StorageSlotIconInset = 21.6f;
+        /// <summary>카운트 텍스트 박스 원점 x — 57.6.</summary>
+        public const float StorageCountPosX = 57.6f;
+        /// <summary>카운트 텍스트 박스 원점 y — 60.</summary>
+        public const float StorageCountPosY = 60f;
+        /// <summary>카운트 텍스트 박스 원점 (57.6, 60) — Figma 박스 16×17 · fs13.2 fw600 #8B949E.
+        /// [243차] 원점 좌표는 기록용 유지(테스트 회귀 핀) — 실렌더는 우측정렬 진실원(CountRightInset/CountBottomInset) 사용.</summary>
+        public static readonly Vector2 StorageCountPos = new Vector2(StorageCountPosX, StorageCountPosY);
+
+        // ── [243차] 셀 내부 우측정렬 진실원 상수화(Figma 64:36/64:38, 2026-12-02 실측) — 테스트 단정용 ──
+        /// <summary>카운트 텍스트 박스 우측 인셋 — 7.6(Figma 64:36). UTKSlot.ApplyFigmaSlotGeometry 우측정렬 API 진실원.</summary>
+        public const float CountRightInset = 7.6f;
+        /// <summary>카운트 텍스트 박스 하단 인셋 — 4.6(Figma 64:36). 81.6셀 기준 top 등가 60 = 81.6-17-4.6.</summary>
+        public const float CountBottomInset = 4.6f;
+        /// <summary>카운트 텍스트 박스 높이 — 17(Figma 64:36).</summary>
+        public const float CountBoxHeight = 17f;
+        /// <summary>벤치 재료 슬롯 아이콘 박스 한 변 — 33.6²(Figma 64:38, 76.8셀).</summary>
+        public const float BenchSlotIconSize = 33.6f;
+        /// <summary>벤치 재료 슬롯 아이콘 균등 인셋 — 21.6(21.6+33.6+21.6=76.8 정확히 중앙).</summary>
+        public const float BenchSlotIconInset = 21.6f;
+        /// <summary>셀 프레임 fill — #21262D @ 0.60(Figma paint.opacity → Unity color.a 동치; Color32 퍼센트 아님).</summary>
+        public static readonly Color StorageCellFill = new Color(0x21 / 255f, 0x26 / 255f, 0x2D / 255f, 0.60f);
+        /// <summary>셀 프레임 스트로크 — #30363D @ 0.50.</summary>
+        public static readonly Color StorageCellStroke = new Color(0x30 / 255f, 0x36 / 255f, 0x3D / 255f, 0.50f);
+        /// <summary>셀 프레임 스트로크 두께 — 1.2px.</summary>
+        public const float StorageCellStrokeWidth = 1.2f;
+
+        // ── [241차 전 크래프트 물결 연출] 성공 3페이즈 연출과 실패 3변형 연출 본체는 공용 플레이어(CraftCompletionFxPlayer)로 이관 ──
+        //    시간/색 상수(0.72/0.12/0.3/0.35/0.85/0.84/0.25·골드 #D4AF37)도 플레이어 public const 단일 진실원으로 이전.
+        //    베이스는 연출 대상 배선(호스트·재료 슬롯·조합 컨테이너·결과 슬롯)만 담당 — 순수 장식 계약 동일.
+        private readonly CraftCompletionFxPlayer _craftFx = new CraftCompletionFxPlayer();
 
         protected virtual bool IsDiscovered(BenchRecipe recipe) => true;
         protected virtual string RateHint(BenchRecipe recipe) => "";
@@ -87,6 +114,7 @@ namespace ProjectName.UI.Toolkit
         protected readonly int SlotCount;
         private readonly UTKSlot[] _slots;
         private readonly string[] _placed;
+        private readonly string[] _ghostMatIds;   // [246차] 슬롯별 고스트 재료 id — 미배치 프리뷰(실배치 _placed와 분리)
         private readonly Label _status;
         private readonly Label _rate;
         private Label _detailName;
@@ -122,6 +150,7 @@ namespace ProjectName.UI.Toolkit
             SlotCount = slotCount;
             _slots = new UTKSlot[slotCount];
             _placed = new string[slotCount];
+            _ghostMatIds = new string[slotCount];   // [246차] 고스트 재료 id 버퍼
             pickingMode = PickingMode.Ignore;
             style.backgroundColor = new StyleColor(new Color(0f, 0f, 0f, 0f));
             style.backgroundImage = StyleKeyword.Null;
@@ -189,9 +218,14 @@ namespace ProjectName.UI.Toolkit
                 slot.SetRank("common");
                 // [144차 P2-CRAFT W18] TierStrip — 배치 전 숨김(데이터 위조 금지), 배치 시 실등급색 표시(SetSlotIcon).
                 slot.SetTierStrip(false, UTKColor.TextSecondary);
+                // [243차] 재료 슬롯 내부 지오메트리 — 아이콘 33.6² 중앙(균등 인셋 21.6, Figma 64:38) +
+                // 카운트 우측정렬(right 7.6/bottom 4.6/h 17, Figma 64:36 → 76.8셀 top 등가 55.2). 현 flex 유실 상태 수리.
+                slot.ApplyFigmaSlotGeometry(BenchSlotIconSize, BenchSlotIconInset, CountRightInset, CountBottomInset);
+                // [246차] 계약 진화(사용자 지시 2026-12-02): 좌클릭=슬롯 재료 상세 설명, 우클릭=제거.
+                // 구 좌클릭 CyclePlace(후보 순환 배치)는 폐지 — 배치는 저장고 셀 우클릭 단일 경로로 수렴.
                 slot.RegisterCallback<PointerDownEvent>(evt =>
                 {
-                    if (evt.button == 0) CyclePlace(index);
+                    if (evt.button == 0) ShowSlotDetail(index);
                     else if (evt.button == 1) ClearSlot(index);
                 });
                 _slots[index] = slot;
@@ -429,9 +463,11 @@ namespace ProjectName.UI.Toolkit
                 cell.style.height = StorageCellSize;
                 cell.style.marginRight = i % StorageColumnCount == StorageColumnCount - 1 ? 0f : StorageCellGap;
                 cell.style.marginBottom = StorageCellGap;
-                cell.style.backgroundColor = new StyleColor(UTKTheme.PanelSub);
-                cell.style.borderTopWidth = cell.style.borderBottomWidth = cell.style.borderLeftWidth = cell.style.borderRightWidth = 1f;
-                cell.style.borderTopColor = cell.style.borderBottomColor = cell.style.borderLeftColor = cell.style.borderRightColor = UTKTheme.Stroke;
+                // [242차] 빈 셀 프레임 — Figma 64:337 진실치(r9.6 · fill #21262D@0.60 · stroke #30363D@0.50 1.2px).
+                // 기존 PanelSub 불투명 1px 근사 교체 — 그리드 뼈대(크기/마진식)는 무변경.
+                cell.style.backgroundColor = new StyleColor(StorageCellFill);
+                UTKTheme.ApplyElementBorder(cell, StorageCellStroke, StorageCellStrokeWidth);
+                UTKTheme.ApplyRadius(cell, StorageCellRadius);
                 grid.Add(cell);
                 _storageCells[i] = cell;
             }
@@ -511,7 +547,8 @@ namespace ProjectName.UI.Toolkit
                     if (evt.button != 0) return;
                     _selected = captured;
                     _hasSelection = true;
-                    AutoFill(captured);
+                    ApplyRecipeGhost(captured);   // [246차] 고스트 프리뷰 — 구 AutoFill(인벤 자동 채움) 폐지, 실배치는 우클릭 배치 경로
+                    _status.text = "레시피 선택 — 보관함 재료를 우클릭으로 배치하세요.";
                     RefreshDetail(captured);
                 });
                 _book.Add(row);
@@ -532,22 +569,6 @@ namespace ProjectName.UI.Toolkit
                 pieces.Add(IngredientDisplayName(id) + " x" + count);
             }
             return pieces.Count == 0 ? "재료 정보 없음" : string.Join(" · ", pieces);
-        }
-
-        private void CyclePlace(int index)
-        {
-            var candidates = IngredientCandidates();
-            if (candidates.Count == 0) { _status.text = "배치할 레시피 재료가 플레이어 인벤토리에 없습니다."; return; }
-            int start = _placed[index] != null ? candidates.FindIndex(c => c == _placed[index]) + 1 : 0;
-            for (int i = 0; i < candidates.Count; i++)
-            {
-                var id = candidates[(start + i) % candidates.Count];
-                if (!CanPlace(id, index)) continue;
-                _placed[index] = id;
-                SetSlotIcon(index, id);
-                RefreshMatch();
-                return;
-            }
         }
 
         private void PlaceFromStorage(string itemId)
@@ -575,14 +596,78 @@ namespace ProjectName.UI.Toolkit
 
         private void SetSlotIcon(int index, string itemId)
         {
+            _ghostMatIds[index] = null;   // [246차] 실배치 슬롯 — 고스트 프리뷰 승계(SetIcon이 고스트 자동 해제)
             var item = PlayerInventory.GetItemById(itemId);
             _slots[index].SetIcon(item != null ? ItemIconDatabase.GetOrCreateIcon(item) : null);
+        }
+
+        /// <summary>[246차] 레시피 선택 고스트 프리뷰 — 필요 재료를 벤치 슬롯에 반투명 아이콘으로 표시(실배치 아님).
+        /// 사용자 승인 UX(2026-12-02): 좌클릭=보기/설명 · 우클릭=배치/제거 — 구 AutoFill(인벤 자동 채움) 폐지.
+        /// 이미 실배치된 슬롯은 선명 유지(SetIcon 경로), 고스트는 미배치 슬롯에만 적용(멱등).
+        /// 카운트 라벨은 기존 "보유/요구" 형식 유지(Alchemy A8/WeaponForge W18 진실치 — 실보유량 진실 표기) —
+        /// 파생 오버레이(RefreshV3/V1SlotsAndResult)는 GhostActive 슬롯을 스킵해 본 경로와 충돌 없음.</summary>
+        private void ApplyRecipeGhost(BenchRecipe recipe)
+        {
+            var inventory = PlayerInventory.Instance;
+            for (int i = 0; i < SlotCount; i++)
+            {
+                if (!string.IsNullOrEmpty(_placed[i])) continue;   // 실배치 슬롯 — 고스트 미적용(선명 유지)
+                string matId = recipe.MatIds != null && i < recipe.MatIds.Length ? recipe.MatIds[i] : null;
+                if (string.IsNullOrEmpty(matId))
+                {
+                    _ghostMatIds[i] = null;
+                    _slots[i].ClearGhost();
+                    _slots[i].SetCount(0);
+                    continue;
+                }
+                _ghostMatIds[i] = matId;
+                var item = PlayerInventory.GetItemById(matId);
+                _slots[i].SetGhostIcon(item != null ? ItemIconDatabase.GetOrCreateIcon(item) : null);
+                int required = 0;
+                if (recipe.MatIds != null)
+                    foreach (var id in recipe.MatIds) if (id == matId) required++;   // foreach(읽기전용) 규약
+                int held = inventory != null ? inventory.GetItemCount(matId) : 0;
+                _slots[i].SetCount(held + "/" + required);   // 기존 "보유/요구" 형식(64:360/63:43 진실치)
+            }
+        }
+
+        /// <summary>[246차] 벤치 슬롯 좌클릭 — 슬롯 재료(실배치 우선, 고스트 폴백) 상세 설명.
+        /// 저장고 셀 좌클릭과 동일 상세 경로(ShowIngredientDetail) — 재료 정보를 가운데 상세창에 표기.
+        /// 배치/고스트 모두 없으면 기존 선택 레시피 상세(RefreshDetail) 유지.</summary>
+        private void ShowSlotDetail(int index)
+        {
+            string id = !string.IsNullOrEmpty(_placed[index]) ? _placed[index] : _ghostMatIds[index];
+            if (!string.IsNullOrEmpty(id))
+            {
+                ShowIngredientDetail(id);
+                return;
+            }
+            if (_hasSelection) RefreshDetail(_selected);
+        }
+
+        /// <summary>[246차] 재료 상세 — 저장고 셀/벤치 슬롯 좌클릭 → 가운데 상세창에 재료 정보 표기.
+        /// 기존 상세 렌더 어휘(_detailName/_detailRarity/_detailImage/_detailDescription) 재사용 — 신규 노드 0.</summary>
+        private void ShowIngredientDetail(string itemId)
+        {
+            var item = PlayerInventory.GetItemById(itemId);
+            if (item == null) return;
+            var inventory = PlayerInventory.Instance;
+            int held = inventory != null ? inventory.GetItemCount(itemId) : 0;
+            _detailName.text = !string.IsNullOrEmpty(item.displayName) ? item.displayName : itemId;
+            _detailRarity.text = item.rarity.ToString().ToUpperInvariant();
+            _detailImage.style.backgroundImage = UTKTextureSafe.ToBackground(ItemIconDatabase.GetOrCreateIcon(item));
+            var lines = new List<string>();
+            if (!string.IsNullOrEmpty(item.description)) lines.Add(item.description);
+            lines.Add("보유 수량: " + held);
+            _detailDescription.text = string.Join("\n\n", lines);
         }
 
         private void ClearSlot(int index)
         {
             _placed[index] = null;
+            _ghostMatIds[index] = null;   // [246차] 고스트 프리뷰도 함께 해제(SetIcon(null)이 고스트 오파시 원복)
             _slots[index].SetIcon(null);
+            if (_hasSelection) ApplyRecipeGhost(_selected);   // [246차] 레시피 선택 유지 시 제거 슬롯에 고스트 복원
             RefreshMatch();
         }
 
@@ -591,44 +676,8 @@ namespace ProjectName.UI.Toolkit
             for (int i = 0; i < SlotCount; i++)
             {
                 _placed[i] = null;
+                _ghostMatIds[i] = null;
                 _slots[i].SetIcon(null);
-            }
-            RefreshMatch();
-        }
-
-        private List<string> IngredientCandidates()
-        {
-            var result = new List<string>();
-            var inventory = PlayerInventory.Instance;
-            if (inventory == null) return result;
-            foreach (var recipe in Recipes)
-            {
-                if (recipe.MatIds == null) continue;
-                foreach (var id in recipe.MatIds)
-                    if (!string.IsNullOrEmpty(id) && !result.Contains(id) && inventory.GetItemCount(id) > 0) result.Add(id);
-            }
-            return result;
-        }
-
-        private void AutoFill(BenchRecipe recipe)
-        {
-            ClearAllSlots();
-            var inventory = PlayerInventory.Instance;
-            if (inventory == null) return;
-            var consumed = new Dictionary<string, int>();
-            for (int i = 0; i < recipe.MatIds.Length && i < SlotCount; i++)
-            {
-                string id = recipe.MatIds[i];
-                if (string.IsNullOrEmpty(id)) continue;
-                consumed.TryGetValue(id, out int used);
-                if (inventory.GetItemCount(id) <= used)
-                {
-                    _status.text = "재료 부족 — " + DescribeMats(recipe);
-                    continue;
-                }
-                _placed[i] = id;
-                consumed[id] = used + 1;
-                SetSlotIcon(i, id);
             }
             RefreshMatch();
         }
@@ -737,150 +786,47 @@ namespace ProjectName.UI.Toolkit
                 slot.style.width = Length.Percent(100f);
                 slot.style.height = Length.Percent(100f);
                 slot.style.marginLeft = slot.style.marginRight = slot.style.marginTop = slot.style.marginBottom = 0f;
+                // [242차] 점유 셀 — 슬롯(자식 100%)이 .utk-slot USS 배경으로 셀 프레임을 덮으므로
+                // 셀과 동일 프레임 스타일(bg/radius/stroke)을 슬롯 인스턴스에도 지정해 프레임 유지(Figma 64:337).
+                slot.style.backgroundColor = new StyleColor(StorageCellFill);
+                UTKTheme.ApplyElementBorder(slot, StorageCellStroke, StorageCellStrokeWidth);
+                UTKTheme.ApplyRadius(slot, StorageCellRadius);
                 slot.SetIcon(ItemIconDatabase.GetOrCreateIcon(entry.item));
                 slot.SetCount(entry.count);
                 slot.SetRank(UTKRarity.ClassForIndex((int)entry.item.rarity));
+                // [243차] 슬롯 내부 지오메트리 — 아이콘 38.4² 중앙(균등 인셋 21.6) + 카운트 우측정렬 진실원
+                // (Figma 64:36 right 7.6/bottom 4.6/h 17). [242차] 원점 (57.6,60) 좌표는 우측정렬 API화로 대체.
+                // 미호출 창(기존 어휘 사용처) 렌더 무변화 — UTKControls 참조.
+                slot.ApplyFigmaSlotGeometry(StorageSlotIconSize, StorageSlotIconInset, CountRightInset, CountBottomInset);
                 slot.tooltip = entry.item.displayName;
                 string itemId = entry.item.id;
-                slot.RegisterCallback<PointerDownEvent>(evt => { if (evt.button == 0) PlaceFromStorage(itemId); });
+                // [246차] 계약 진화(사용자 지시 2026-12-02): 우클릭=재료 배치(구 좌클릭 배치 반전),
+                // 좌클릭=선택/설명 — 가운데 상세창에 재료 정보(ShowIngredientDetail).
+                slot.RegisterCallback<PointerDownEvent>(evt =>
+                {
+                    if (evt.button == 1) PlaceFromStorage(itemId);
+                    else if (evt.button == 0) ShowIngredientDetail(itemId);
+                });
                 _storageCells[capturedIndex].Add(slot);
             }
         }
 
         // =====================================================================
-        //  [제작완료 연출] 3페이즈 완료 연출 — 순수 장식(로직 결합 금지)
-        //  A 빛 차오름(0~0.72s): 재료 슬롯 왼→오 골드 글로우 물결(스태거 0.12s · 인/아웃 0.3s)
-        //  B 번쩍(0.72s): 조합 영역 화이트 플래시 — 알파 0.85 스파이크 후 0.35s 페이드아웃
-        //  C 조합품 등장(0.84s): 결과 슬롯 scale 0.6→1.0 0.25s EaseOutQuad + 골드 글로우 페이드
-        //  드라이버: schedule.Execute().Every(16ms) — 진행도 기반 순수함수 업데이트.
-        //  파괴/탈착 시 조기 종료(EditMode/배치 안전 — 스케줄러 미구동 시에도 로직은 이미 반영 완료라 무해).
-        //  벡터메시 금지(84차 계약) — 일반 VisualElement+스타일만.
+        //  [241차 전 크래프트 물결 연출] 연출 본체는 공용 플레이어(CraftCompletionFxPlayer)로 이관.
+        //  베이스는 연출 대상 배선만 위임 — 순수 장식(로직 결합 금지)·16ms 드라이버·탈착 조기 종료·
+        //  벡터메시 금지 계약은 플레이어가 단일 보관한다.
         // =====================================================================
         private void StartCraftCompletionFx()
         {
-            if (SlotCount <= 0 || _combinationContainer == null) return;
-            long generation = ++_craftFxGeneration;   // 신규 세션 선점 — 이전 세션의 종료 정리가 본 세션 요소를 건드리지 않는다
-            RemoveCraftCompletionFxElements();   // 재연출 방어 — 잔여 연출 요소 제거 후 시작
-
-            // 페이즈 A — 재료 슬롯 글로우 오버레이(연출 시작 시에만 생성 → 기존 창 렌더 무변화)
-            var glows = new VisualElement[SlotCount];
-            for (int i = 0; i < SlotCount; i++)
-                glows[i] = CreateCraftGlowOverlay(_slots[i]);
-
-            // 페이즈 B — 조합(combination) 영역 절대좌표 풀사이즈 화이트 플래시 오버레이
-            var flash = new VisualElement { name = "CraftFlashOverlay", pickingMode = PickingMode.Ignore };
-            flash.style.position = Position.Absolute;
-            flash.style.left = flash.style.top = 0f;
-            flash.style.width = flash.style.height = new Length(100f, LengthUnit.Percent);
-            flash.style.backgroundColor = new StyleColor(Color.white);   // 플래시 순백
-            flash.style.opacity = 0f;
-            _combinationContainer.Add(flash);
-
-            // 페이즈 C — 결과 슬롯 골드 글로우(팝과 함께 페이드)
-            var resultGlow = CreateCraftGlowOverlay(_resultSlot);
-
-            // 드라이버 — 16ms 틱, 진행도 기반 순수함수 업데이트
-            long tick = 0L;
-            IVisualElementScheduledItem task = null;
-            task = schedule.Execute(() =>
-            {
-                // 조기 종료 가드 — 창 닫힘/파괴(탈착) 시 연출 중단(아이템 수령은 이미 완료)
-                if (panel == null || _combinationContainer.panel == null)
-                {
-                    task.Pause();
-                    return;
-                }
-                tick += 16L;
-                float t = tick / 1000f;
-                bool done = true;
-
-                // 페이즈 A — 왼쪽→오른쪽 글로우 물결(스태거 0.12s · 인/아웃 0.3s 삼각파)
-                float glowHalf = CraftFxGlowInOut * 0.5f;
-                for (int i = 0; i < glows.Length; i++)
-                {
-                    var glow = glows[i];
-                    if (glow == null) continue;
-                    float local = t - i * CraftFxGlowStagger;
-                    float a = local <= 0f || local >= CraftFxGlowInOut ? 0f
-                        : local < glowHalf ? local / glowHalf
-                        : 1f - (local - glowHalf) / glowHalf;
-                    if (glow.panel != null) glow.style.opacity = a * CraftFxGlowPeak;
-                    if (local < CraftFxGlowInOut) done = false;
-                }
-
-                // 페이즈 B — 화이트 플래시(0.72s 스파이크 → 0.35s 페이드아웃)
-                float flashLocal = t - CraftFxFlashAt;
-                float flashAlpha = flashLocal < 0f || flashLocal >= CraftFxFlashFade ? 0f
-                    : CraftFxFlashPeak * (1f - flashLocal / CraftFxFlashFade);
-                if (flash.panel != null) flash.style.opacity = flashAlpha;
-                if (flashLocal < CraftFxFlashFade) done = false;
-
-                // 페이즈 C — 결과 팝(0.84s → 0.25s EaseOutQuad 0.6→1.0) + 결과 글로우 페이드
-                float popLocal = t - CraftFxResultAt;
-                if (popLocal < 0f)
-                {
-                    done = false;
-                }
-                else if (popLocal <= CraftFxResultPop)
-                {
-                    float u = popLocal / CraftFxResultPop;
-                    float ease = 1f - (1f - u) * (1f - u);   // EaseOutQuad
-                    float s = 0.6f + 0.4f * ease;
-                    _resultSlot.style.scale = new Scale(new Vector2(s, s));
-                    if (resultGlow != null && resultGlow.panel != null)
-                        resultGlow.style.opacity = CraftFxResultGlowPeak * (1f - u);
-                    done = false;
-                }
-                else if (resultGlow != null && resultGlow.panel != null)
-                {
-                    resultGlow.style.opacity = 0f;
-                }
-
-                if (done)
-                {
-                    if (generation == _craftFxGeneration)
-                    {
-                        RemoveCraftCompletionFxElements();   // 페이드 후 제거(신규 세션 없을 때만)
-                        _resultSlot.style.scale = new Scale(new Vector2(1f, 1f));   // 원복(1,1)
-                    }
-                    task.Pause();
-                }
-            }).Every(16L);
+            // [241차] 성공 3페이즈 — 플레이어 위임(호출부/시그니처 유지, ExecuteCraft 흐름 무변경)
+            _craftFx.PlaySuccess(this, _slots, _combinationContainer, _resultSlot);
         }
 
-        /// <summary>[제작완료 연출] 슬롯에 절대좌표 풀사이즈 골드 글로우 오버레이 부착 — 호출 시에만 생성(파라미터 없는 기본 렌더 무변화).</summary>
-        private VisualElement CreateCraftGlowOverlay(VisualElement slot)
+        /// <summary>[241차 전 크래프트 물결 연출] 실패 연출 — 제네릭 bool 경로는 실패 유형 정보가 없으므로 앰버(재료 보존급) 변형 사용.
+        /// 실패 분기 연출 추가는 사용자 지시(2026-12-02 승인)로 계약이 진화한 것임.</summary>
+        private void StartCraftFailFx()
         {
-            if (slot == null) return null;
-            var glow = new VisualElement { name = "CraftGlowOverlay", pickingMode = PickingMode.Ignore };
-            glow.style.position = Position.Absolute;
-            glow.style.left = glow.style.top = 0f;
-            glow.style.width = glow.style.height = new Length(100f, LengthUnit.Percent);
-            glow.style.backgroundColor = new StyleColor(CraftFxGold);   // 골드 #D4AF37
-            glow.style.opacity = 0f;   // 개별 opacity 제어
-            slot.Add(glow);
-            return glow;
-        }
-
-        /// <summary>[제작완료 연출] 잔여 연출 요소 제거 — 재연출/재창 멱등(연출 요소는 연출 시작 시에만 존재).</summary>
-        private void RemoveCraftCompletionFxElements()
-        {
-            for (int i = 0; i < SlotCount; i++)
-            {
-                if (_slots[i] != null) RemoveCraftFxChildren(_slots[i]);
-            }
-            if (_resultSlot != null) RemoveCraftFxChildren(_resultSlot);
-            if (_combinationContainer != null) RemoveCraftFxChildren(_combinationContainer);
-        }
-
-        private static void RemoveCraftFxChildren(VisualElement host)
-        {
-            for (int i = host.childCount - 1; i >= 0; i--)
-            {
-                var child = host[i];
-                if (child != null && (child.name == "CraftGlowOverlay" || child.name == "CraftFlashOverlay"))
-                    child.RemoveFromHierarchy();
-            }
+            _craftFx.PlayFailure(this, CraftCompletionFxPlayer.CraftFailVariant.MaterialPreserved, _combinationContainer);
         }
 
         private void ExecuteCraft()
@@ -901,14 +847,14 @@ namespace ProjectName.UI.Toolkit
             }
             RebuildBook();
             RefreshStorage();
-            if (craftSucceeded) StartCraftCompletionFx();   // [제작완료 연출] 로직(수령/책갈피/보관함) 전부 반영 후 순수 장식 시작 — 실패 분기는 연출 없음
+            if (craftSucceeded) StartCraftCompletionFx();   // [제작완료 연출] 로직(수령/책갈피/보관함) 전부 반영 후 순수 장식 시작
+            else StartCraftFailFx();   // [241차 전 크래프트 물결 연출] 실패 연출 — 로직 전부 반영 후 호출(사용자 지시 2026-12-02 승인)
         }
 
         protected override void OnWindowClosed()
         {
             base.OnWindowClosed();
-            RemoveCraftCompletionFxElements();              // [제작완료 연출] 연출 중 창 닫힘 — 잔여 오버레이 제거(재창 시 기존 렌더 무변화)
-            _resultSlot.style.scale = new Scale(new Vector2(1f, 1f));
+            _craftFx.Cleanup(_slots, _combinationContainer, _resultSlot);   // [241차] 연출 중 창 닫힘 — 잔여 오버레이 제거·scale 원복 플레이어 위임(재창 시 기존 렌더 무변화)
         }
     }
 }

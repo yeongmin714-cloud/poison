@@ -192,26 +192,21 @@ namespace ProjectName.UI.Toolkit
             var root = UIToolkitBootstrap.UIRoot;
             if (root == null) return;
             var frameBounds = new Rect(792f, 367.2f, 336f, 345.6f);
-            FigmaCanvasLayout.Apply(this, frameBounds, root);
-
-            Vector2 rootSize = new Vector2(root.resolvedStyle.width, root.resolvedStyle.height);
-            float sx = rootSize.x / FigmaCanvasLayout.CanvasWidth;
-            float sy = rootSize.y / FigmaCanvasLayout.CanvasHeight;
+            // [Figma 정합 v3 등배수 수리] 단일 경로 전환 — 창 박스=frameBounds×k, _content=designSpace
+            // (raw 336×345.6 + scale=k, origin 0,0). 자식(데칼/타이틀행/섹션/바/액션카드/찌)은 이미 raw Figma px로
+            // _content 안에 배치돼 있어 컨테이너 신설·이관 없이 _content를 designSpace로 지정(최소 변경).
+            // 구 X/Y 독립 스케일(Apply + sx/sy 수동 Scale)은 비16:9에서 가로 +10.5% 왜곡 원인 — 제거.
+            // 16:9(kx=ky)에서 렌더 불변.
             _content.style.position = Position.Absolute;
             _content.style.left = 0f;
-            _content.style.top = 0f;
-            // Keep the content tree in canonical Figma units and scale it as one visual subtree.
-            // This scales typography, bars, spacing and keycaps consistently on both axes while
-            // preserving the outer frame bounds and leaving the 1920×1080 layout unchanged.
-            _content.style.width = frameBounds.width;
-            _content.style.height = frameBounds.height;
+            _content.style.top = 0f;   // absolute 고정 — 창 flex(flexShrink)가 raw 폭을 눌러 scale=k와 이중 곱해지는 것 차단
             // [144차 P3-FISH] #10 — 패널 패딩 24 복원(구 재정의 20 폐기 — 내용폭 296→288 부수효과 해소, 160:11 pl/pr/pt/pb 24).
             _content.style.paddingLeft = 24f;
             _content.style.paddingRight = 24f;
             _content.style.paddingTop = 24f;
             _content.style.paddingBottom = 24f;
-            _content.style.transformOrigin = new TransformOrigin(0f, 0f, 0f);
-            _content.style.scale = new StyleScale(new Scale(new Vector2(sx, sy)));
+            // 폭·높이·scale·transformOrigin은 ApplyDesignSpace 단일 소스(균일 k) — 수동 기입 폐기.
+            FigmaCanvasLayout.ApplyDesignSpace(this, _content, frameBounds, root);
         }
 
         /// <summary>[144차 P3-FISH2] #41/#42 — Figma 160:44~51 액션 카드 빌더.

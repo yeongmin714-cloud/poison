@@ -179,13 +179,15 @@ namespace ProjectName.Tests.EditMode
 
         private static void AssertSourcePlacementCallback()
         {
+            // [246차] 계약 진화 (사용자 지시 2026-12-02): 좌클릭=재료 상세(ShowIngredientDetail) / 우클릭=배치(PlaceIngredient).
+            // 기존 "좌클릭=배치·우클릭 무시" 핀은 폐기 — 반전 후에도 배치 경로가 우클릭에 유지되는지 소스핀으로 고정.
             string source = System.IO.File.ReadAllText("Assets/Scripts/UI/Toolkit/CookingWindowUTK.cs");
             int callback = source.IndexOf("entry.RegisterCallback<PointerDownEvent>(evt =>", StringComparison.Ordinal);
             Assert.That(callback, Is.GreaterThanOrEqualTo(0));
             int place = source.IndexOf("PlaceIngredient(ingredient);", callback, StringComparison.Ordinal);
-            Assert.That(place, Is.GreaterThan(callback), "A left-click on the inventory source uses existing placement logic.");
-            int rightClickGuard = source.IndexOf("if (evt.button == 1) return;", callback, StringComparison.Ordinal);
-            Assert.That(rightClickGuard, Is.GreaterThan(callback), "Right click does not clear or replace the source behavior.");
+            Assert.That(place, Is.GreaterThan(callback), "A right-click on the inventory source still uses existing placement logic.");
+            int detail = source.IndexOf("ShowIngredientDetail(ingredient);", callback, StringComparison.Ordinal);
+            Assert.That(detail, Is.GreaterThan(callback), "A left-click on the inventory source shows the ingredient detail override.");
         }
 
         [Test]
@@ -223,8 +225,8 @@ namespace ProjectName.Tests.EditMode
             var footer = storage.Q<VisualElement>("cooking-storage-footer");
             Assert.That(footer, Is.Not.Null, "Saved Figma StorageFooter must have a runtime counterpart.");
             Assert.That(footer.Q<Label>("cooking-storage-weight-title"), Is.Not.Null);
-            // [144차 P2-COOK C38/C39] 문구 "재료 적재 중량" + 값 "—" — 무게 데이터 부재(위조 금지 D7).
-            Assert.That(footer.Q<Label>("cooking-storage-weight-title").text, Does.Contain("재료 적재 중량"),
+            // [수리] 문구 "가방 적재 중량"(Figma 64:332 진실 — 구 단정 "재료 적재 중량"은 144차 C39 근사치) + 값 "—" — 무게 데이터 부재(위조 금지 D7).
+            Assert.That(footer.Q<Label>("cooking-storage-weight-title").text, Does.Contain("가방 적재 중량"),
                 "Storage footer label must use the Figma 64:332 wording.");
             Assert.That(footer.Q<Label>("cooking-storage-weight-value").text, Is.EqualTo("—"),
                 "PlayerInventory has slot capacity, not weight data; do not claim a numeric weight (D7).");
@@ -344,9 +346,57 @@ namespace ProjectName.Tests.EditMode
             Assert.That(source, Does.Contain("\"요리 정보\", \"RECIPE\""), "C22 detail header wording.");
             Assert.That(source, Does.Not.Contain("\"상세 정보\""), "C22 old detail header wording must be gone.");
             Assert.That(source, Does.Contain("요리 제작하기 (COOK)"), "C20/D7 cook button wording.");
-            Assert.That(source, Does.Contain("재료 적재 중량"), "C39 storage footer wording.");
+            Assert.That(source, Does.Contain("new Label(\"가방 적재 중량\")"), "C39 storage footer wording(구 단정 \"재료 적재 중량\" — 64:332 진실 문구 수리).");
             Assert.That(source, Does.Contain("UTKTheme.CreateTierBadge"), "C26 tier badge must use the UTKTheme vocabulary.");
             Assert.That(source, Does.Not.Contain("new Label(\"◇\")"), "C37 ◇ glyph must be replaced by the circle-dashed approximation.");
+        }
+
+        [Test]
+        public void CookingWindow_CookingTruth64_CellSkinStripAndHeaderContract()
+        {
+            // [수리] cooking-window-64 진실치 대조표 ❌항목 수리 계약 — 셀 스킨 3종/스트립/아이콘 지오메트리/카운트 정렬/헤더 폭/푸터 보더.
+            string source = System.IO.File.ReadAllText("Assets/Scripts/UI/Toolkit/CookingWindowUTK.cs");
+
+            // 셀 스킨 3종 — fill #21262D@0.6(결과 #30363D@0.8) + 크롬 보더 1.2 + r9.6(64:36/64:58/64:199).
+            Assert.That(source, Does.Contain("private static readonly Color SlotCellFill = new Color(0x21 / 255f, 0x26 / 255f, 0x2D / 255f, 0.6f);"),
+                "셀 fill 진실원 상수 #21262D@0.6(64:36/64:199).");
+            Assert.That(source, Does.Contain("private static readonly Color ResultCellFill = new Color(0x30 / 255f, 0x36 / 255f, 0x3D / 255f, 0.8f);"),
+                "결과셀 fill 진실원 상수 #30363D@0.8(64:58).");
+            Assert.That(source, Does.Contain("cell.style.backgroundColor = new StyleColor(SlotCellFill);"), "입력셀 fill 지정(64:36).");
+            Assert.That(source, Does.Contain("_resultCell.style.backgroundColor = new StyleColor(ResultCellFill);"), "결과셀 fill 지정(64:58).");
+            Assert.That(source, Does.Contain("placeholder.style.backgroundColor = new StyleColor(SlotCellFill);"), "스토리지 셀 fill 지정(64:199).");
+            Assert.That(source, Does.Contain("entry.style.backgroundColor = new StyleColor(SlotCellFill);"),
+                "점유 오버레이 슬롯 fill 동일 지정(USS 배경 덮음 방지 — 242차 벤치 선례).");
+
+            // 스토리지 셀 아이콘 지오메트리 — 38.4²@인셋21.6(64:201) opt-in 호출.
+            Assert.That(source, Does.Contain("StorageCellIconSize = 38.4f"), "스토리지 아이콘 38.4² 상수(64:201).");
+            Assert.That(source, Does.Contain("entry.ApplyFigmaSlotGeometry(StorageCellIconSize, StorageCellIconInset);"),
+                "스토리지 셀 지오메트리 opt-in 호출(구 100%×100% 채움 폐기).");
+
+            // 입력셀 Count 우측정렬 — 우측 인셋 ≈7(64:41/47/53 6.8~7.2)·UpperRight(구 MiddleCenter 폐기).
+            Assert.That(source, Does.Contain("lbl.style.right = CountRightInset;"), "Count 우측 인셋 상수 적용.");
+            Assert.That(source, Does.Not.Contain("lbl.style.unityTextAlign = TextAnchor.MiddleCenter;"), "구 MiddleCenter 잔존 금지.");
+            Assert.That(source, Does.Contain("lbl.style.unityTextAlign = TextAnchor.UpperRight;"), "Count 우측정렬(64:41).");
+
+            // TierStrip — 입력/결과/스토리지 셀 상단 h3.6(64:37/43/49·64:59·64:200), 등급 실데이터 기반(위조 금지).
+            Assert.That(source, Does.Contain("_slotCells[i].SetTierStrip(true, TierColorFor((int)item.rarity));"), "입력셀 스트립(실배치 재료 등급).");
+            Assert.That(source, Does.Contain("_resultCell.SetTierStrip(true, TierColorFor((int)_selectedDetailItem.rarity));"), "결과셀 스트립(매칭 dish 등급).");
+            Assert.That(source, Does.Contain("entry.SetTierStrip(true, TierColorFor((int)items[i].item.rarity));"), "스토리지 보유셀 스트립(실데이터).");
+
+            // Detail 헤더 폭 528(64:119 — 구 공용 456) + StorageFooter 보더 신설(64:327).
+            Assert.That(source, Does.Contain("private static readonly Rect DetailHeaderLocalBounds = new Rect(24f, 24f, 528f, 52.8f);"), "Detail 헤더 진실치 상수.");
+            Assert.That(source, Does.Contain("AddPanelHeader(_detailPanel, \"요리 정보\", \"RECIPE\", DetailHeaderLocalBounds, true);"), "상세 헤더 528 적용.");
+            Assert.That(source, Does.Contain("UTKTheme.ApplyElementBorder(footer);"), "StorageFooter 보더 신설(64:327).");
+
+            // 런타임 — 상세 헤더 폭 528 / 스토리지 셀 fill 알파 0.6.
+            CookingWindowUTK.Ensure();
+            var host = CookingWindowUTK.Instance;
+            var detailHeader = host.Q<VisualElement>("cooking-detail-panel-header");
+            Assert.That(detailHeader, Is.Not.Null, "Detail panel header runtime counterpart.");
+            Assert.That(detailHeader.style.width.value.value, Is.EqualTo(528f).Within(0.001f), "Detail 헤더 폭 528(64:119 — 구 456).");
+            var placeholder = host.Query<VisualElement>(className: "cooking-storage-placeholder").ToList()[0];
+            Assert.That(placeholder.style.backgroundColor.value.a, Is.EqualTo(0.6f).Within(0.002f), "스토리지 셀 fill 알파 0.6(구 1.0).");
+            Assert.That(placeholder.style.backgroundColor.value.r, Is.EqualTo(0x21 / 255f).Within(0.002f), "스토리지 셀 fill r #21262D.");
         }
 
         [Test]

@@ -422,20 +422,28 @@ namespace ProjectName.Tests.EditMode
             Assert.That(rootWidth, Is.GreaterThan(0f));
             Assert.That(rootHeight, Is.GreaterThan(0f));
 
+            // [Figma 정합 v3 등배수 갱신] 구 2인자(독립 X/Y 스케일) 호출 단언 폐기 — v3 3인자 단일 경로 계약.
             var inventory = new VisualElement();
+            var inventoryDesignSpace = new VisualElement();
+            inventory.Add(inventoryDesignSpace);
             var detail = new VisualElement();
+            var detailDesignSpace = new VisualElement();
+            detail.Add(detailDesignSpace);
             var warehouse = new VisualElement();
+            var warehouseDesignSpace = new VisualElement();
+            warehouse.Add(warehouseDesignSpace);
             canvasRoot.Add(inventory);
             canvasRoot.Add(detail);
             canvasRoot.Add(warehouse);
 
-            Assert.That(InventoryClusterFigmaLayout.ApplyInventory(inventory, canvasRoot), Is.True);
-            Assert.That(InventoryClusterFigmaLayout.ApplyDetail(detail, canvasRoot), Is.True);
-            Assert.That(InventoryClusterFigmaLayout.ApplyWarehouse(warehouse, canvasRoot), Is.True);
+            Assert.That(InventoryClusterFigmaLayout.ApplyInventory(inventory, inventoryDesignSpace, canvasRoot), Is.True);
+            Assert.That(InventoryClusterFigmaLayout.ApplyDetail(detail, detailDesignSpace, canvasRoot), Is.True);
+            Assert.That(InventoryClusterFigmaLayout.ApplyWarehouse(warehouse, warehouseDesignSpace, canvasRoot), Is.True);
 
-            AssertAppliedBounds(inventory, InventoryClusterFigmaLayout.InventoryBounds, rootWidth, rootHeight);
-            AssertAppliedBounds(detail, InventoryClusterFigmaLayout.DetailBounds, rootWidth, rootHeight);
-            AssertAppliedBounds(warehouse, InventoryClusterFigmaLayout.WarehouseBounds, rootWidth, rootHeight);
+            float clusterScale = FigmaCanvasLayout.DesignScale(new Vector2(rootWidth, rootHeight));
+            AssertAppliedDesignSpace(inventory, inventoryDesignSpace, InventoryClusterFigmaLayout.InventoryBounds, clusterScale);
+            AssertAppliedDesignSpace(detail, detailDesignSpace, InventoryClusterFigmaLayout.DetailBounds, clusterScale);
+            AssertAppliedDesignSpace(warehouse, warehouseDesignSpace, InventoryClusterFigmaLayout.WarehouseBounds, clusterScale);
             Assert.That(inventory.parent, Is.SameAs(canvasRoot));
             Assert.That(detail.parent, Is.SameAs(canvasRoot));
             Assert.That(warehouse.parent, Is.SameAs(canvasRoot));
@@ -532,14 +540,21 @@ namespace ProjectName.Tests.EditMode
             Assert.That(FigmaCanvasLayout.ApplyDesignSpace(element, element, new Rect(0f, 0f, 480f, 984f), null), Is.False);
         }
 
-        private static void AssertAppliedBounds(VisualElement element, Rect figmaBounds, float rootWidth, float rootHeight)
+        /// <summary>[Figma 정합 v3] 등배수 계약 — 창 박스=figmaBounds×k(균일 단일 스케일), designSpace는 raw px+scale=k 유지.</summary>
+        private static void AssertAppliedDesignSpace(VisualElement window, VisualElement designSpace, Rect figmaBounds, float scale)
         {
-            Rect scaled = FigmaCanvasLayout.ScaleRect(figmaBounds, new Vector2(rootWidth, rootHeight));
-            Assert.That(element.style.position.value, Is.EqualTo(Position.Absolute));
-            Assert.That(element.style.left.value.value, Is.EqualTo(scaled.x).Within(0.001f));
-            Assert.That(element.style.top.value.value, Is.EqualTo(scaled.y).Within(0.001f));
-            Assert.That(element.style.width.value.value, Is.EqualTo(scaled.width).Within(0.001f));
-            Assert.That(element.style.height.value.value, Is.EqualTo(scaled.height).Within(0.001f));
+            Assert.That(window.style.position.value, Is.EqualTo(Position.Absolute));
+            Assert.That(window.style.left.value.value, Is.EqualTo(figmaBounds.x * scale).Within(0.001f));
+            Assert.That(window.style.top.value.value, Is.EqualTo(figmaBounds.y * scale).Within(0.001f));
+            Assert.That(window.style.width.value.value, Is.EqualTo(figmaBounds.width * scale).Within(0.001f));
+            Assert.That(window.style.height.value.value, Is.EqualTo(figmaBounds.height * scale).Within(0.001f));
+            Assert.That(designSpace.style.width.value.value, Is.EqualTo(figmaBounds.width).Within(0.001f),
+                "The design space keeps the raw Figma pixel size.");
+            Assert.That(designSpace.style.height.value.value, Is.EqualTo(figmaBounds.height).Within(0.001f));
+            Assert.That(designSpace.style.scale.value.value.x, Is.EqualTo(scale).Within(0.001f));
+            Assert.That(designSpace.style.scale.value.value.y, Is.EqualTo(scale).Within(0.001f));
+            Assert.That(designSpace.style.transformOrigin.value,
+                Is.EqualTo(new TransformOrigin(Length.Percent(0), Length.Percent(0))));
         }
 
         private static void AssertRect(Rect expected, Rect actual)

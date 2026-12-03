@@ -321,7 +321,9 @@ namespace ProjectName.UI.Toolkit
             RegisterRootGeometryCallback(UIToolkitBootstrap.UIRoot);
             if (IsOpen)
             {
-                InventoryClusterFigmaLayout.ApplyDetail(this, UIToolkitBootstrap.UIRoot);
+                // [Figma 정합 v3 등배수 수리] 부착 경로도 v3 3인자 단일 경로로 일원화 — 구 2인자(Apply=독립 X/Y 스케일)는
+                // 비16:9에서 가로 왜곡. Content가 designSpace(raw Figma px + scale=k). OnRootGeometryChanged와 동일 계약.
+                InventoryClusterFigmaLayout.ApplyDetail(this, Content, UIToolkitBootstrap.UIRoot);   // [Figma 정합 v3]
                 ApplyDetailBodyLayout();
             }
         }

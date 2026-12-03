@@ -61,6 +61,14 @@ namespace ProjectName.UI.Toolkit
         private static readonly Color BarBg     = new Color(1f, 1f, 1f, 0.06f);              // #FFFFFF/6
         private static readonly Color PortraitBg = new Color(0.043f, 0.055f, 0.078f);        // #0B0E14
 
+        // [G1-84:4] 창 크롬 글래스 — 본체 fill #161B22@0.702 · 보더 1.2 #30363D@0.502 · r14.4 (251차 G1 B2).
+        private static class GlassChrome
+        {
+            public static readonly Color Body      = UTKTheme.GlassPanelFill;               // 창 본체 fill — #161B22@0.702 (공용 상수 참조)
+            public static readonly Color ChromeSub = new Color32(0x1C, 0x23, 0x2C, 0xB3);   // 타이틀바/닫기버튼 fill #1C232C@0.702 — 창 로컬 알파 칩
+            public static readonly Color Edge      = UTKTheme.GlassPanelStroke;             // 테두리/구분선 #30363D@0.502 (공용 상수 참조)
+        }
+
         // ===== 갱신 대상 =====
         private GuardPlaceholder _guard;
         private Label _rarityText, _classText, _nameText, _hpOverlay;
@@ -137,9 +145,14 @@ namespace ProjectName.UI.Toolkit
 
         private void BuildPanel()
         {
-            style.backgroundColor = new StyleColor(GlassBg);
-            style.borderTopLeftRadius = 14.4f; style.borderTopRightRadius = 14.4f;
-            style.borderBottomLeftRadius = 14.4f; style.borderBottomRightRadius = 14.4f;
+            // [G1-84:4] 본체 크롬 글래스 전환(251차 G1 B2) — fill GlassPanelFill · 4면 보더 GlassStrokeWidth(1.2)+GlassPanelStroke · 4면 반경 GlassRadius.
+            //  구 GlassBg/#161B22@0.7 리터럴·r14.4 리터럴 폐기(EquipmentPanel GlassBg 사용은 무훼손 — 본체만 전환).
+            style.backgroundColor = GlassChrome.Body;
+            style.backgroundImage = new StyleBackground(StyleKeyword.None);
+            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = UTKTheme.GlassStrokeWidth;
+            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = GlassChrome.Edge;
+            style.borderTopLeftRadius = UTKTheme.GlassRadius; style.borderTopRightRadius = UTKTheme.GlassRadius;
+            style.borderBottomLeftRadius = UTKTheme.GlassRadius; style.borderBottomRightRadius = UTKTheme.GlassRadius;
             _content.style.position = Position.Absolute;
             _content.style.left = 0f; _content.style.top = 0f;
 
@@ -176,6 +189,10 @@ namespace ProjectName.UI.Toolkit
             header.style.position = Position.Absolute;
             header.style.left = BodyInset; header.style.top = 24f;
             header.style.width = PanelW - BodyInset * 2f; header.style.height = 52.8f;
+            // [G1-84:4] 타이틀바 크롬 글래스 — fill ChromeSub #1C232C@0xB3 + 하단보더 1 Edge (251차 G1 B2).
+            header.style.backgroundColor = GlassChrome.ChromeSub;
+            header.style.borderBottomWidth = 1f;
+            header.style.borderBottomColor = GlassChrome.Edge;
             var title = new Label("상태 정보") { name = "PanelTitle" };
             title.style.position = Position.Absolute; title.style.left = 0f; title.style.top = 5.2f;
             UTKTheme.StyleFigmaText(title, 24f, 700, TextMain);
@@ -188,9 +205,10 @@ namespace ProjectName.UI.Toolkit
             close.style.position = Position.Absolute;
             close.style.right = 0f; close.style.top = 3.6f;
             close.style.width = 31.2f; close.style.height = 31.2f;
-            close.style.backgroundColor = new StyleColor(new Color(1f, 1f, 1f, 0.06f));
-            close.style.borderBottomLeftRadius = 7.2f; close.style.borderBottomRightRadius = 7.2f;
-            close.style.borderTopLeftRadius = 7.2f; close.style.borderTopRightRadius = 7.2f;
+            // [G1-84:4] 닫기버튼 크롬 글래스 — fill ChromeSub · 보더 0 · r4 (구 white@0.06/r7.2 폐기).
+            close.style.backgroundColor = GlassChrome.ChromeSub;
+            close.style.borderBottomLeftRadius = 4f; close.style.borderBottomRightRadius = 4f;
+            close.style.borderTopLeftRadius = 4f; close.style.borderTopRightRadius = 4f;
             close.style.borderTopWidth = close.style.borderBottomWidth = close.style.borderLeftWidth = close.style.borderRightWidth = 0f;
             close.style.color = new StyleColor(TextSub);
             close.style.fontSize = 14f;
@@ -419,7 +437,7 @@ namespace ProjectName.UI.Toolkit
             UTKTheme.StyleFigmaText(eqLabel, 19.2f, 700, Accent);
             eqSect.Add(eqLabel);
             // EquipGrid — 10슬롯 5×2 (81.6, 열 스트라이드 86.4 / 행 스트라이드 91.2) — 라벨 있음(피그마 84:4)
-            string[] slotLabels = { "투구", "갑옷", "신발", "방패", "무기", "방독면", "분사기", "물약", "반지", "목걸이" };
+            string[] slotLabels = EquipSlotLabels;
             for (int i = 0; i < 10; i++)
             {
                 int col = i % 5, row = i / 5;
@@ -468,6 +486,12 @@ namespace ProjectName.UI.Toolkit
                 slot.Add(cnt);
                 _gearCountLabels[i] = cnt;
                 _gearSlots[i] = slot;
+                // [245차] 장비 슬롯 클릭 → 해제(실데이터 5종만 — 비지원 4종/빈 슬롯은 핸들러에서 무반응)
+                int gearIndex = i;
+                slot.RegisterCallback<PointerDownEvent>(evt =>
+                {
+                    if (evt.button == 0) TryUnequipGear(gearIndex);
+                });
                 eqSect.Add(slot);
             }
 
@@ -486,6 +510,11 @@ namespace ProjectName.UI.Toolkit
             tpSub.style.position = Position.Absolute; tpSub.style.left = 19.2f; tpSub.style.top = 42.2f;
             UTKTheme.StyleFigmaText(tpSub, 12f, 400, TextSub);
             tp.Add(tpSub);
+            // [245차] UX 힌트(위조 데이터 아님 — UI 안내문): 배낭 장비 클릭 = 병사 착용
+            var tpHint = new Label("장비 클릭 시 착용") { name = "TacticalPackHint" };
+            tpHint.style.position = Position.Absolute; tpHint.style.left = 19.2f; tpHint.style.top = 62f;
+            UTKTheme.StyleFigmaText(tpHint, 10.8f, 400, TextSub);
+            tp.Add(tpHint);
             _packGrid = new VisualElement { name = "TacticalPackGrid" };
             _packGrid.style.position = Position.Absolute;
             _packGrid.style.left = 19.2f; _packGrid.style.top = 87f;
@@ -495,6 +524,10 @@ namespace ProjectName.UI.Toolkit
 
         private VisualElement _equipPanelRoot;
         private VisualElement _packGrid;
+
+        /// <summary>[245차] 장비 10슬롯 라벨(피그마 84:4 순서 — 0-4 실데이터 투구/갑옷/신발/방패/무기,
+        ///   5-9 비지원 빈 셀 방독면/분사기/물약/반지/목걸이) — 슬롯 생성과 해제 라벨 매핑 공용.</summary>
+        private static readonly string[] EquipSlotLabels = { "투구", "갑옷", "신발", "방패", "무기", "방독면", "분사기", "물약", "반지", "목걸이" };
 
         // =====================================================================
         //  데이터 갱신 (실측 API만 — 위조 금지)
@@ -593,6 +626,12 @@ namespace ProjectName.UI.Toolkit
                 slot.SetIcon(ItemIconDatabase.GetOrCreateIcon(s.item));
                 slot.SetRank(UTKRarity.ClassForIndex((int)s.item.rarity));
                 slot.tooltip = $"{s.item.displayName} ×{s.count}";
+                // [245차] 배낭 슬롯 클릭 → 병사 장비 착용(Weapon|Armor만 — 소모품/재료 등 무반응)
+                var packItem = s.item;   // 클로저 캡처용 지역 복사
+                slot.RegisterCallback<PointerDownEvent>(evt =>
+                {
+                    if (evt.button == 0) TryEquipFromPack(packItem);
+                });
                 var strip = new VisualElement { name = "PackStrip_" + s.item.id };
                 strip.style.position = Position.Absolute;
                 strip.style.left = 0f; strip.style.top = 0f;
@@ -610,6 +649,67 @@ namespace ProjectName.UI.Toolkit
                 _packGrid.Add(slot);
                 shown++;
             }
+        }
+
+        /// <summary>[245차] 배낭 슬롯 클릭 → 장비 착용 — Weapon|Armor만 EquipAllyItem 위임(아군 게이트 포함).
+        ///   성공 시 갱신 3종: 기어 슬롯 + 전술 배낭 리빌드(RefreshData 말단 RebuildPack) + 초상화 즉시 재스냅샷(CaptureOnce).
+        ///   실패(적병사/인벤 부족/비장비)는 EquipAllyItem 내부 SetStatusMessage(월드 말풍선 경로)가 처리 —
+        ///   이 창에 보이는 표시 경로가 없으므로 생략(로그만).</summary>
+        private void TryEquipFromPack(PlayerInventory.ItemData item)
+        {
+            if (_guard == null || item == null || !_guard.IsAlly) return;
+            if (item.category != PlayerInventory.ItemCategory.Weapon
+                && item.category != PlayerInventory.ItemCategory.Armor) return;   // 비장비 — 무반응
+            try
+            {
+                if (!_guard.EquipAllyItem(item)) return;
+                RefreshData();   // 기어 슬롯 갱신 + 배낭 리빌드
+                CaptureOnce();   // 초상화 즉시 재스냅샷 — 장착 외형 반영
+            }
+            catch (System.Exception e) { Debug.LogWarning($"[GuardStatusUTK] 배낭 착용 예외: {e.Message}"); }
+        }
+
+        /// <summary>[245차] 장비 슬롯 클릭 → 해제 — 실데이터 5종(투구/갑옷/신발/방패/무기)만.
+        ///   UnequipSlot → 인벤 반환(EquipAllyItem 이전 장비 반환 규칙 동일 — AddItem은 호출측 책임) →
+        ///   갱신 3종(기어/배낭/초상화). 빈 슬롯/비지원 4종(방독면/분사기/물약/반지·목걸이)은 무반응.</summary>
+        private void TryUnequipGear(int slotIndex)
+        {
+            if (_guard == null) return;
+            if (slotIndex < 0 || slotIndex >= 5) return;   // 0-4 실데이터 — 5-9 비지원 빈 셀 무반응
+            try
+            {
+                var inv = PlayerInventory.Instance;
+                if (inv == null) return;
+                var removed = _guard.UnequipSlot(EquipSlotLabels[slotIndex]);
+                if (removed == null) return;   // 빈 슬롯 — 무반응
+                if (!inv.AddItem(removed))
+                {
+                    // [245차] 인벤 가득 참 — 데이터 손실 방지 롤백(UnequipSlot으로 null화한 슬롯 원복).
+                    // EquipAllyItem 경유 재장착은 인벤 HasItem 게이트에 막히므로 슬롯 프로퍼티 직접 원복.
+                    RestoreUnequipped(removed, EquipSlotLabels[slotIndex]);
+                    return;
+                }
+                RefreshData();                 // 기어 + 배낭 갱신
+                CaptureOnce();                 // 초상화 재스냅샷
+            }
+            catch (System.Exception e) { Debug.LogWarning($"[GuardStatusUTK] 장비 해제 예외: {e.Message}"); }
+        }
+
+        /// <summary>[245차] 인벤 가득 실패 롤백 — UnequipSlot 6슬롯 매핑의 미러(공용 API 부재 — 슬롯 프로퍼티 public setter 직접 원복).</summary>
+        private void RestoreUnequipped(PlayerInventory.ItemData item, string slotLabel)
+        {
+            switch (slotLabel)
+            {
+                case "무기": _guard.WeaponItem = item; break;
+                case "투구": _guard.HelmetItem = item; break;
+                case "갑옷": _guard.ArmorItem = item; break;
+                case "신발": _guard.BootsItem = item; break;
+                case "장갑": _guard.GlovesItem = item; break;
+                case "방패": _guard.ShieldItem = item; break;
+            }
+            _guard.UpdateVisual();
+            GuardVisualAttachSystem.RequestRefreshFor(_guard);
+            Debug.LogWarning($"[GuardStatusUTK] 인벤 가득 참 — {item.displayName} 해제 롤백(슬롯 유지)");
         }
 
         private static string GetRarityWord(int level)
@@ -643,6 +743,15 @@ namespace ProjectName.UI.Toolkit
         //  3D Portrait — 대상 병사 씬 실물 촬영(RT)
         // =====================================================================
 
+        /// <summary>
+        /// [245차] 초상화 격리 레이어 — ProjectSettings/TagManager.asset 정적 판독 근거:
+        ///   0-5 빌트인(Default/TransparentFX/Ignore Raycast/Obstacle/Water/UI), 8 Player, 9 Ground 사용 중 →
+        ///   6·7·10~31 빈 슬롯. Unity 런타임 레이어 생성 불가이므로 미사용 인덱스 10을 촬영 전용 격리 레이어로 사용
+        ///   (이름 없는 빈 슬롯도 1 &lt;&lt; 10 마스크는 유효). 타 카메라가 해당 레이어를 렌더해도 무해 —
+        ///   스왑이 CaptureOnce 동기 블록 안에서 finally로 전부 복원되므로 메인 카메라 렌더 시점엔 원복 상태.
+        /// </summary>
+        private const int PortraitIsolatedLayer = 10;
+
         private void StartCapture()
         {
             StopCapture();
@@ -653,7 +762,9 @@ namespace ProjectName.UI.Toolkit
             _capCam = camGo.AddComponent<Camera>();
             _capCam.clearFlags = CameraClearFlags.SolidColor;
             _capCam.backgroundColor = PortraitBg;
-            _capCam.cullingMask = ~0;
+            // [245차] 월드 전면(~0) 마스크 제거 — 상시 마스크는 격리 1비트. 실제 촬영은 CaptureOnce가
+            // 병사만 격리 레이어로 스왑→렌더→복원하므로 월드(지형/건물) 유입 없음.
+            _capCam.cullingMask = 1 << PortraitIsolatedLayer;
             _capCam.nearClipPlane = 0.1f;
             _capCam.farClipPlane = 30f;
             _capCam.fieldOfView = 30f;
@@ -677,23 +788,67 @@ namespace ProjectName.UI.Toolkit
             Vector3 dir = Quaternion.Euler(0f, 35f, 0f) * new Vector3(0f, 0.25f, -1f);
             _capCam.transform.position = center + dir * dist;
             _capCam.transform.LookAt(center);
+
+            // ===== [245차] 배경 격리 — 병사만 촬영(월드 지형/건물 배제) =====
+            // 병사 전 계층(비활성 포함)을 격리 레이어로 스왑 + cullingMask를 격리 1비트로 좁혀 렌더.
+            // SelectionOutline_ 선택 링은 촬영 동안만 숨김(GuardIconRenderer 선례 동일).
+            // finally에서 layer/mask/링 전부 복원 — 복원 누락 금지(링·기타 렌더러 포함).
+            var xforms = _guard.GetComponentsInChildren<Transform>(true);
+            var origLayers = new int[xforms.Length];
+            var hiddenRings = new System.Collections.Generic.List<Renderer>();
             try
             {
-                _capCam.Render();
-                // RT → Texture2D(GblItemIconRenderer.BakeFromRT 선례 — ReadPixels)
-                RenderTexture prev = RenderTexture.active;
-                RenderTexture.active = _rt;
-                var copy = new Texture2D(512, 288, TextureFormat.RGBA32, false);
-                copy.ReadPixels(new Rect(0, 0, 512, 288), 0, 0);
-                copy.Apply();
-                RenderTexture.active = prev;
-                copy.wrapMode = TextureWrapMode.Clamp;
-                copy.hideFlags = HideFlags.HideAndDontSave;
-                if (_captured != null) Object.Destroy(_captured);
-                _captured = copy;
-                _portraitHost.style.backgroundImage = new StyleBackground(_captured);
+                // 1) 원본 레이어 전수 캐시 먼저 완결(미캐시 슬롯 = -1 → 복원 스킵)
+                for (int i = 0; i < xforms.Length; i++)
+                    origLayers[i] = xforms[i] != null ? xforms[i].gameObject.layer : -1;
+                // 2) 격리 레이어 스왑
+                for (int i = 0; i < xforms.Length; i++)
+                    if (origLayers[i] >= 0) xforms[i].gameObject.layer = PortraitIsolatedLayer;
+                // 3) 선택 링 숨김(촬영 동안만)
+                foreach (var r in rends)
+                {
+                    if (r != null && r.name.StartsWith("SelectionOutline_"))
+                    {
+                        r.enabled = false;
+                        hiddenRings.Add(r);
+                    }
+                }
+                // 4) 촬영 — 마스크는 격리 1비트(월드 배제)
+                int prevMask = _capCam.cullingMask;
+                _capCam.cullingMask = 1 << PortraitIsolatedLayer;
+                try
+                {
+                    _capCam.Render();
+                    // RT → Texture2D(GblItemIconRenderer.BakeFromRT 선례 — ReadPixels)
+                    RenderTexture prev = RenderTexture.active;
+                    RenderTexture.active = _rt;
+                    var copy = new Texture2D(512, 288, TextureFormat.RGBA32, false);
+                    copy.ReadPixels(new Rect(0, 0, 512, 288), 0, 0);
+                    copy.Apply();
+                    RenderTexture.active = prev;
+                    copy.wrapMode = TextureWrapMode.Clamp;
+                    copy.hideFlags = HideFlags.HideAndDontSave;
+                    if (_captured != null) Object.Destroy(_captured);
+                    _captured = copy;
+                    _portraitHost.style.backgroundImage = new StyleBackground(_captured);
+                }
+                finally
+                {
+                    // [245차] 마스크 복원 — 스왑 블록 밖 렌더(자동 렌더 포함)도 항상 원본 마스크
+                    if (_capCam != null) _capCam.cullingMask = prevMask;
+                }
             }
             catch { /* 첫 렌더 실패 무시 — 폴링이 이어서 */ }
+            finally
+            {
+                // [245차] 복원 — 스왑이 이 동기 블록 안에서 끝나므로 메인 카메라 렌더 시점엔 항상 원복(타 카메라 무영향).
+                for (int i = 0; i < xforms.Length; i++)
+                {
+                    if (origLayers[i] >= 0 && xforms[i] != null)
+                        xforms[i].gameObject.layer = origLayers[i];
+                }
+                foreach (var ring in hiddenRings) if (ring != null) ring.enabled = true;
+            }
         }
 
         private Texture2D _captured;

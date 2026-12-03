@@ -55,9 +55,17 @@ namespace ProjectName.UI.Toolkit
         protected override string CraftActionText => "아이템 제작하기 (CRAFT)";
         // [144차 P2-WF W52] 스토리지 배지 문구 — 63:190 "보유 재료 리스트"(기존 "플레이어 인벤토리"는 Figma 무존재 — D7 문구 교체).
         protected override string StorageSource => "보유 재료 리스트";
+        // [G2 — 63:183 수리] 스토리지 제목 — "재료 가방". 구값 CBB:95 "재료 보관함"(진실치 대조표 weaponforge-63.md G2 기록).
+        //   CBB 공유 파일(AlchemyBenchUTK/CookingBenchUTK 상속) 무수정 — 파생 override 문구로만 수리.
+        protected override string StorageHeading => "재료 가방";
         // [144차 P2-WF W58] v1 WeightLabel — 63:302 "가방 적재 중량"(§1 판본차: v2 "재료 적재 중량"은 C행 몫).
         // 값은 D7(위조 금지) — PlayerInventory 무게 데이터 부재(2026-10-31 실측) → "—" 슬롯 표기, kg 위조 없음.
         protected override string StorageFooterWeightLabel => "가방 적재 중량";
+        // [G1 — 63:26-34 수리] 필터 탭 4개 — Figma "전체"(63:27 활성 #58A6FF r7.2) + "무기"(63:29) + "장비"(63:31) + "도구"(63:33).
+        //   구값: override 부재 → CBB:104 기본 1탭("전체")만 생성(진실치 대조표 weaponforge-63.md G1 기록).
+        //   MatchesFilter(61-73행)의 무기/장비/도구 분기가 완비 상태 — 본 override로 도달만 시킨다.
+        protected override IReadOnlyList<string> RecipeFilters => new[] { "전체", "무기", "장비", "도구" };
+
         protected override bool MatchesFilter(BenchRecipe recipe, string filter)
         {
             if (filter == "전체") return true;
@@ -171,6 +179,15 @@ namespace ProjectName.UI.Toolkit
             StyleCraftPanelV1();
             StyleDetailPanelV1();
             StyleStoragePanelV1();
+
+            // [G4 — 63:7-18/102-113/169-180 수리] 패널 코너 데칼 — 패널×3 · 4코너 14.4² L자 12×1.8 #58A6FF.
+            //   구값: CreatePanel은 ApplyFigmaGlass만 — 데칼 0(진실치 대조표 G4 기록). UTKTheme.AddCornerDecals
+            //   공용 헬퍼 사용(커스텀 재작성 금지). outsideCorner=true(기본, −size/2 코너 걸침)는 패널
+            //   overflow:Hidden(CBB CreatePanel)에서 절반 클립 → inside 모드 선택(DynamicEventUTK #1 선례 —
+            //   "진실이 패널 안쪽이므로 inside, 세부좌표 미조정 계약" · +4px 인셋 근사 기록).
+            UTKTheme.AddCornerDecals(CraftPanelRoot, 14.4f, 1.8f, "#58A6FF", outsideCorner: false);
+            UTKTheme.AddCornerDecals(DetailPanelRoot, 14.4f, 1.8f, "#58A6FF", outsideCorner: false);
+            UTKTheme.AddCornerDecals(StoragePanelRoot, 14.4f, 1.8f, "#58A6FF", outsideCorner: false);
 
             // [144차 P2-WF] 신규/변경 요소에 전역 폰트 재적용(단일 폰트 정책) 후 Geist Mono 재지정.
             ApplyUIToolkitFont(CraftPanelRoot);
@@ -315,13 +332,34 @@ namespace ProjectName.UI.Toolkit
                     label.style.fontSize = 24f;                                    // W5/W39 — fs 21.6→24
                     label.style.unityFontStyleAndWeight = FontStyle.Bold;          // 700
                 }
-                else if (label.text == "CRAFTING" || label.text == "SPECIFICATIONS")
+                else if (label.text == "CRAFTING" || label.text == "SPECIFICATIONS" || label.text == "INVENTORY")
                 {
+                    // [G2 — 63:184 수리] 스토리지 부제 문구 교체 — 구값 "INVENTORY"(CBB:177 하드코딩, 진실치 대조표 G2 기록).
+                    //   CBB 공유 파일(AlchemyBenchUTK/CookingBenchUTK 상속) 무수정 — 본 파생 인스턴스에만 적용.
+                    if (label.text == "INVENTORY") label.text = "INGREDIENTS";
                     label.style.fontSize = 14.4f;                                  // W6/W40 — fs 12→14.4
                     label.style.letterSpacing = 1.2f;                              // W6 — 63:22 ls1.2
                     label.style.unityFontStyleAndWeight = FontStyle.Normal;        // 500→UITK Normal 매핑
                 }
             }
+        }
+
+        /// <summary>[G3 — 63:118/185 수리] Detail/Storage 패널 닫기 버튼 — Craft 63:23 CloseBtn 동일 스킨(W7 재사용).
+        ///   구값: 베이스 AddPanelHeader close=false → 버튼 미생성(진실치 대조표 G3 기록). CBB 공유 무수정 —
+        ///   본 파생 인스턴스 헤더에 부착. 동작은 창 Close 기존 경로(베이스 Craft 닫기 = MakeButton(✕, Close) 선례).
+        ///   인벤 CloseBtn 선례(InventoryWindowUTK:349)의 marginTop/Bottom=−(증가분/2) 불변 가드는 불요 —
+        ///   본 헤더는 CreateRegion 고정 h52.8(증가분 0) + alignItems Center 센터링.</summary>
+        private void AddPanelCloseButton(VisualElement panelRoot, string headerElementName, string buttonElementName)
+        {
+            var header = panelRoot?.Q<VisualElement>(headerElementName);
+            if (header == null) return;
+            var closeButton = new Button(Close) { text = "✕", name = buttonElementName };
+            closeButton.style.width = 31.2f;    // 63:118/185 — Craft W7(63:23)과 동일 스킨
+            closeButton.style.height = 31.2f;
+            closeButton.style.backgroundColor = new StyleColor(new Color(1f, 1f, 1f, 0.059f));
+            UTKTheme.ApplyElementBorder(closeButton);   // 크롬 스트로크 1.2
+            UTKTheme.ApplyRadius(closeButton, 7.2f);
+            header.Add(closeButton);
         }
 
         // ── DetailPanel(63:101) v1 정적 스타일/요소 ──
@@ -475,6 +513,9 @@ namespace ProjectName.UI.Toolkit
                     bio.style.marginTop = 14.8f;   // 63:167 desc-로컬 y160
                 }
             }
+
+            // [G3] Detail 패널 닫기 버튼 — 63:118 CloseBtn(Craft 63:23 동일 스킨, W7 재사용).
+            AddPanelCloseButton(DetailPanelRoot, "craft-bench-detail-header", "wf-detail-close-button");
         }
 
         /// <summary>BlueprintVisual 라인/타원 공통 — #FFFFFF@0.02 스트로크 근사 바(UTK 어휘).</summary>
@@ -515,6 +556,13 @@ namespace ProjectName.UI.Toolkit
         // ── StoragePanel(63:168) v1 정적 스타일/요소 ──
         private void StyleStoragePanelV1()
         {
+            // [G2 — 63:183/184 수리] 스토리지 헤더 타이포+문구 — 제목 "재료 가방"(StorageHeading override, 63:183 24/700),
+            //   부제 "INGREDIENTS"(63:184 14.4/500 ls1.2 — StyleHeaderTypo의 INVENTORY 교체 경유, CBB:177 무수정).
+            StyleHeaderTypo(StoragePanelRoot.Q<VisualElement>("craft-bench-storage-header"));
+
+            // [G3] Storage 패널 닫기 버튼 — 63:185 CloseBtn(Craft 63:23 동일 스킨, W7 재사용).
+            AddPanelCloseButton(StoragePanelRoot, "craft-bench-storage-header", "wf-storage-close-button");
+
             // [144차 P2-WF W52] BadgeItem — 63:189-190 111.2×24.6 r4.8 fill #FFFFFF@0.039 ·
             // "보유 재료 리스트" 13.2/700 #F0F6FC. 기존 "플레이어 인벤토리" 라벨(Figma 무존재)을 배지로 전환
             // (텍스트는 StorageSource override — 기반 RefreshStorage가 매 갱신 유지).
@@ -675,7 +723,8 @@ namespace ProjectName.UI.Toolkit
                 button.style.borderRightWidth = borderWidth;
                 UTKTheme.ApplyRadius(button, 7.2f);
                 button.style.fontSize = 15.6f;               // W12 — 63:28 15.6
-                button.style.unityFontStyleAndWeight = active ? FontStyle.Bold : FontStyle.Normal;
+                // [G5 — 63:30/32/34 수리] 비활성 탭 라벨도 700 — 구값 Normal(W12 판본, 진실치 대조표 G5 기록).
+                button.style.unityFontStyleAndWeight = FontStyle.Bold;
                 button.style.color = new StyleColor(active ? WfInkOnAccent : UTKColor.TextPrimary);
             }
         }
@@ -690,6 +739,7 @@ namespace ProjectName.UI.Toolkit
             {
                 var slot = CraftPanelRoot.Q<UTKSlot>("BenchSlot_" + i);
                 if (slot == null) continue;
+                if (slot.GhostActive) continue;   // [246차] 고스트 프리뷰 — 아이콘/보유·요구 카운트는 베이스 고스트 경로(ApplyRecipeGhost)가 담당(오버레이 미개입)
                 string matId = ReadSlotItemId(i);
                 if (string.IsNullOrEmpty(matId))
                 {
@@ -952,11 +1002,13 @@ namespace ProjectName.UI.Toolkit
             return placed;
         }
 
-        /// <summary>슬롯 배치 재료 id — 아이콘 텍스처 인스턴스 역매핑(UTKTextureSafe 사본 캐시 경로 동일성 이용).</summary>
+        /// <summary>슬롯 배치 재료 id — 아이콘 텍스처 인스턴스 역매핑(UTKTextureSafe 사본 캐시 경로 동일성 이용).
+        /// [246차] 고스트 프리뷰 슬롯은 실배치 아님 — 텍스처 역매핑 전에 GhostActive로 차단(매칭/카운트 오판 방지).</summary>
         private string ReadSlotItemId(int index)
         {
             var slot = CraftPanelRoot.Q<UTKSlot>("BenchSlot_" + index);
             if (slot == null) return null;
+            if (slot.GhostActive) return null;   // [246차] 고스트 = 미배치(사용자 승인 UX 2026-12-02 — 실배치 판정 제외)
             StyleBackground background = slot.IconHost.style.backgroundImage;
             if (background.keyword == StyleKeyword.Null || background.value.texture == null) return null;
             Texture2D texture = background.value.texture;

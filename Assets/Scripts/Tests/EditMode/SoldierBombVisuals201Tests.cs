@@ -74,8 +74,16 @@ namespace ProjectName.Tests.EditMode
             Assert.That(s, Does.Contain("GuardEquipmentSystem.BootIfMissing();"),
                 "SpawnEquipment 상단 부트 — 무장비 스킵 원인 소멸");
             Assert.That(s.IndexOf("BootIfMissing", System.StringComparison.Ordinal),
-                Is.LessThan(s.IndexOf("ItemRarity rarity = RarityProbabilityTable.Roll(guardLevel);", System.StringComparison.Ordinal)),
-                "부트는 등급 롤보다 선행(착용 보장 순서)");
+                Is.LessThan(s.IndexOf("GuardLoadoutHistory.TryApply(gp)", System.StringComparison.Ordinal)),
+                "부트는 이력 복원/롤 분기보다 선행(착용 보장 순서)");
+            // [249차 계약 진화 — 사용자 승인] 구계약 "부트 < 등급 롤"은 GES 이중 장부 제거로 대체:
+            //   스폰 장비는 병사 6슬롯 단일 진실원만(지정 이력 복원 우선 → 무이력 롤). GES 레지스트리
+            //   스폰 경로는 시각·상태창 어디에도 반영되지 않는 고아 + 플레이어 인벤 무단 소모였다.
+            Assert.That(s.IndexOf("GuardLoadoutHistory.TryApply(gp)", System.StringComparison.Ordinal),
+                Is.LessThan(s.IndexOf("SpawnPlayerLoadout(gp, guardLevel, gp.GearDifficultyBonus);", System.StringComparison.Ordinal)),
+                "지정 이력 복원이 랜덤 롤보다 선행(있으면 이력 장비로 스폰)");
+            Assert.That(s, Does.Not.Contain("GuardEquipmentSystem.Instance.EquipGuard(gp, slot, item);"),
+                "GES 이중 장부 스폰 경로 제거 — 레지스트리 고아+플레이어 인벤 무단 소모 차단(249차)");
         }
 
         [Test]

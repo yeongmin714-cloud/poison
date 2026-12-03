@@ -93,7 +93,7 @@ namespace ProjectName.Tests.EditMode
         public void C4_Figma_Color_Measured_Pins()
         {
             string src = Src(SrcPath);
-            Assert.That(src, Does.Contain("Hex(0x11151B)"), "[302:2 색] 프레임 fill #11151B 실측.");
+            Assert.That(src, Does.Contain("UTKTheme.GlassPanelFill"), "[302:2 색][계약 진화 G3] 프레임 fill 핀 갱신 — #11151B 불투명 → 글래스 GlassPanelFill #161B22@0.702(V8 단일값). Figma 302:2 글래스 전환+재실측(Figma 측 #161B22@0.702 확정)에 따른 같은 차 계약 진화 — 구 핀은 삭제 아닌 글래스 진실치로 대체.");
             Assert.That(src, Does.Contain("Hex(0x192129)"), "[302:2 색] 카드 fill #192129 실측.");
             Assert.That(src, Does.Contain("Hex(0x0B1119)"), "[302:2 색] 트랙 fill #0B1119 실측.");
             Assert.That(src, Does.Contain("Hex(0x58A6FF)"), "[302:2 색] 성공구간/신뢰 fill #58A6FF 실측.");

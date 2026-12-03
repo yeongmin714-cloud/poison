@@ -537,6 +537,7 @@ namespace ProjectName.UI.Toolkit
             {
                 var slot = CraftPanelRoot.Q<UTKSlot>("BenchSlot_" + i);
                 if (slot == null) continue;
+                if (slot.GhostActive) continue;   // [246차] 고스트 프리뷰 — 아이콘/보유·요구 카운트는 베이스 고스트 경로(ApplyRecipeGhost)가 담당(오버레이 미개입)
                 string matId = ReadSlotItemId(i);
                 if (string.IsNullOrEmpty(matId))
                 {
@@ -640,11 +641,13 @@ namespace ProjectName.UI.Toolkit
             return placed;
         }
 
-        /// <summary>슬롯 배치 재료 id — 아이콘 텍스처 인스턴스 역매핑(UTKTextureSafe 사본 캐시 경로 동일성 이용, WeaponForge 선례).</summary>
+        /// <summary>슬롯 배치 재료 id — 아이콘 텍스처 인스턴스 역매핑(UTKTextureSafe 사본 캐시 경로 동일성 이용, WeaponForge 선례).
+        /// [246차] 고스트 프리뷰 슬롯은 실배치 아님 — 텍스처 역매핑 전에 GhostActive로 차단(매칭/카운트 오판 방지).</summary>
         private string ReadSlotItemId(int index)
         {
             var slot = CraftPanelRoot.Q<UTKSlot>("BenchSlot_" + index);
             if (slot == null) return null;
+            if (slot.GhostActive) return null;   // [246차] 고스트 = 미배치(사용자 승인 UX 2026-12-02 — 실배치 판정 제외)
             StyleBackground background = slot.IconHost.style.backgroundImage;
             if (background.keyword == StyleKeyword.Null || background.value.texture == null) return null;
             Texture2D texture = background.value.texture;

@@ -272,9 +272,49 @@ namespace ProjectName.Systems
         // [239차] 카메라 인벤토리 덤프 1회 플래그 — 3티어 전수 불통 시 세션 최초 1회만 전수 증거를 남긴다
         // (발사 시도마다 덤프 스팸 금지). 경고 플래그와 별개 운명: 경고는 2티어 기각 1회, 덤프는 전수 불통 1회.
         private bool _bowAimCameraInventoryDumped;
+        // [240차] 두 카메라 분기 진단 덤프 1회 플래그 — 실렌더 추적 카메라(TrackedAimCamera, 1순위 신설)와
+        // 정적 FollowCamera 바인딩이 서로 다른 인스턴스로 분리된 순간 세션 최초 1회만 전수 증거를 남긴다
+        // (조준 시도마다 스팸 금지). 이 덤프가 찍히면 "정적 바인딩이 실렌더와 어긋난 채 조준에 소비됐다"의
+        // 확정 증거 — 다음 라운드에서 어긋남의 생성 경로(입양/재바인딩 경쟁 등)를 역추적하는 재료.
+        private bool _bowAimCameraBranchDumped;
 
         private Camera ResolveBowAimCamera()
         {
+            // [240차] 분기 진단 1회 덤프 — 실렌더 추적 카메라(신설 1순위)와 정적 FollowCamera가 다른 인스턴스로
+            // 분리된 순간 두 카메라의 정체(name/id/pos/enabled/active/tag) + 씬 전 Camera 인벤토리를 경고 덤프.
+            // 근거: 239차 Play 실측 — [FollowProbe]는 플레이어 추적(12.2m 일정)인 반면 같은 세션 [BowAim]
+            // camId=-2316 pos=(0.30,11.50,-6.00)은 스폰 오빗 초기 위치 정지(플레이어 21m+ 이동). 덤프가 찍히면
+            // 다음 라운드의 정적 바인딩 근원 수리 재료다.
+            Camera trackedCamera = PlayerMovement.TrackedAimCamera;
+            Camera followCamera = PlayerMovement.FollowCamera;
+            if (!_bowAimCameraBranchDumped && trackedCamera != null && !ReferenceEquals(trackedCamera, followCamera))
+            {
+                _bowAimCameraBranchDumped = true;
+                string trackedDesc = $"{trackedCamera.name}(id={trackedCamera.GetInstanceID()}) " +
+                    $"pos={trackedCamera.transform.position} enabled={trackedCamera.enabled} " +
+                    $"activeInHierarchy={trackedCamera.gameObject.activeInHierarchy} tag={trackedCamera.tag}";
+                string branchFollowDesc = followCamera == null ? "<부재>" :
+                    $"{followCamera.name}(id={followCamera.GetInstanceID()}) " +
+                    $"pos={followCamera.transform.position} enabled={followCamera.enabled} " +
+                    $"activeInHierarchy={followCamera.gameObject.activeInHierarchy} tag={followCamera.tag}";
+                string branchInventory = "";
+                foreach (Camera c in FindObjectsByType<Camera>(FindObjectsSortMode.None))
+                    branchInventory += $"\n  - {c.name}(id={c.GetInstanceID()}) pos={c.transform.position} " +
+                        $"enabled={c.enabled} activeInHierarchy={c.gameObject.activeInHierarchy} tag={c.tag}";
+                Debug.LogWarning("[PlayerCombat][240차] 조준 카메라 2카메라 분기 감지 — TrackedAimCamera(실렌더 추적)≠FollowCamera(정적 바인딩) " +
+                    $"Tracked={trackedDesc} / Follow={branchFollowDesc} playerPos={transform.position} 씬 카메라 인벤토리{branchInventory}");
+            }
+
+            // [240차] 1순위(신설): 실렌더 추적 카메라 — PlayerMovement.ApplyFollowCamera가 LateUpdate에서 실제
+            // 매 프레임 이동시키는 카메라(진짜 렌더 시점). 239차 실측에서 조준 레이가 스폰 오빗 초기 위치에
+            // 정지한 카메라 투영으로 풀려 화살이 화면 조준선과 어긋났다 — 조준 단일 진실원을 실렌더 쪽으로
+            // 선행 고정한다. 활성+계층활성 경량 가드 후 IsPlausibleAimCamera(활성·활성화·거리≤60m·원점 매몰)
+            // 통과 시에만 채택(불합격 시 아래 2순위로 자연 폴백 — 기존 취소 경로 무손상).
+            if (trackedCamera != null && trackedCamera.enabled && trackedCamera.gameObject.activeInHierarchy
+                && PlayerMovement.IsPlausibleAimCamera(trackedCamera, transform))
+                return trackedCamera;
+
+            // [240차] 아래 FollowCamera 분기는 2순위로 강등(1순위 = 위 TrackedAimCamera 실렌더 추적).
             // [P206-P5] 1순위: 플레이어 팔로우(실렌더) 카메라 — PlayerMovement가 LateUpdate에서 매 프레임
             // 이동시키는 카메라로 [FollowProbe] 실측상 진짜 렌더 카메라. Camera.main은 세계 원점 매몰 별개
             // "Main Camera"(중복 태그)를 반환해 조준이 상시 원점 방향이 되던 근원이므로 이를 우선 회피한다.
@@ -282,7 +322,6 @@ namespace ProjectName.Systems
             // [207차 P1] 최종 선택 카메라에 IsPlausibleAimCamera 가드 적용(활성+활성화+거리≤60m) —
             // FollowCamera 불합격 시 아래 Camera.main을 검사하고, 둘 다 불합격이면 기존 동작(null 반환 →
             // TryBowShot의 발사 취소 경로)으로 폴백한다 + 경고 1회.
-            Camera followCamera = PlayerMovement.FollowCamera;
             if (PlayerMovement.IsPlausibleAimCamera(followCamera, transform))
                 return followCamera;
 
@@ -320,10 +359,18 @@ namespace ProjectName.Systems
                         mainDesc = $"{currentMainCamera.name}(id={currentMainCamera.GetInstanceID()}) " +
                             $"pos={currentMainCamera.transform.position} 사유={mainReason}";
                     }
+                    // [240차] 경고 서술 확장 — 신설 1순위(TrackedAimCamera)의 기각 사유도 병기(3후보 전체 판독).
+                    string trackedFailDesc = trackedCamera == null ? "<부재>" :
+                        $"{trackedCamera.name}(id={trackedCamera.GetInstanceID()}) " +
+                        $"pos={trackedCamera.transform.position} " +
+                        $"사유={PlayerMovement.DescribeAimCameraFailure(PlayerMovement.EvaluateAimCamera(trackedCamera, transform).reason)}";
                     Debug.LogWarning($"[PlayerCombat][207차] 조준 카메라 불합격 — " +
-                        $"FollowCamera={followDesc} / Camera.main={mainDesc} " +
+                        $"Tracked={trackedFailDesc} / FollowCamera={followDesc} / Camera.main={mainDesc} " +
                         $"playerPos={transform.position} " +
-                        $"모두 가드 기각(활성·활성화·거리≤{PlayerMovement.AimCameraPlausibleDistance}m). 발사를 취소합니다(이후 재발 미출력).");
+                        $"모두 가드 기각(활성·활성화·거리≤{PlayerMovement.AimCameraPlausibleDistance}m). 발사를 취소합니다(이후 재발 미출력)." +
+                        // [248차] T0-4 — 발사 취소 시점(이 경고가 유일 관측점)에 렌더 카메라 바인딩 스냅샷(T0-1 게터)을
+                        //   문자열 뒤에 덧붙인다. 기존 경고 문구는 그대로 유지(추가만), 다른 경로(정상 발사)는 무변경.
+                        " | " + PlayerMovement.DescribeRenderCameraBinding());
                 }
 
                 // [239차] 3티어 자가 수렴 — 2티어 불합격 시 씬 전체 카메라를 전수 순회해 최초 합격 후보를
@@ -351,6 +398,29 @@ namespace ProjectName.Systems
                             $"enabled={c.enabled} activeInHierarchy={c.gameObject.activeInHierarchy} tag={c.tag}";
                     Debug.LogWarning("[PlayerCombat][239차] 조준 카메라 전수 불통 — 씬 카메라 인벤토리 덤프" + inventory +
                         $"\n  FollowCamera={boundFollowDesc}");
+                }
+
+                // [248차 P1] 최후 폴백 — 가드 전원 기각이어도 씬의 활성 카메라가 '유일'하면 채택한다.
+                // 근거: 2026-12-03 실측 — 실내 씬에서 유일 카메라가 원점에 있던 순간(촬발 요인 불문) 가드가
+                // 전원 기각해 활 발사 자체가 봉쇄됐다(Editor.log 취소 4회). 조준 단일 진실원의 본질은
+                // "화면에 실제로 보이는 카메라"이므로, 씬에 그 카메라 하나뿐이라면 원점이어도 그것이 조준
+                // 진실이다(스크린픽셀→레이→조준점 솔버는 렌더 카메라 기준이라 화면 조준선과 자동 일치).
+                // 214차 P2의 원점 신규 생성 금지는 유지 — 기존에 존재하는 유일 활성 카메라의 채택만 허용.
+                // 후보가 둘 이상이면 모호성 때문에 채택하지 않고 기존 취소 경로를 유지한다.
+                var activeCameras = new System.Collections.Generic.List<Camera>();
+                foreach (Camera candidate in FindObjectsByType<Camera>(FindObjectsSortMode.None))
+                {
+                    if (!candidate.isActiveAndEnabled || !candidate.gameObject.activeInHierarchy) continue;
+                    activeCameras.Add(candidate);
+                }
+                if (activeCameras.Count == 1)
+                {
+                    Camera soleCamera = activeCameras[0];
+                    PlayerMovement.AdoptFollowCamera(soleCamera);
+                    Debug.LogWarning($"[PlayerCombat][248차] 최후 폴백 — 가드 전원 기각이었으나 씬 유일 활성 카메라 채택 " +
+                        $"{soleCamera.name}(id={soleCamera.GetInstanceID()}) pos={soleCamera.transform.position} playerPos={transform.position}. " +
+                        "발사를 계속합니다(원인 불명 원점 정체의 후속 추적은 [CameraWriterAudit]/렌더바인딩 스냅샷이 담당).");
+                    return soleCamera;
                 }
                 return null;
             }

@@ -19,6 +19,10 @@ namespace ProjectName.Tests.EditMode
     ///    소스계약 선례: Player156PickaxeAnimTests 계약 3(File.ReadAllText + 지역 슬라이스).
     ///  · B2 계약 3 — 트레일 가시성 상수 갱신: TrailTimeMin 0.15f→0.6f / TrailTimeMax 0.35f→0.9f
     ///    (폭·나머지 상수 유지). FxQualityH1G3H3G1Tests 동일 핀 병행 갱신.
+    ///    [240차 핀 갱신] 네온 화살 증강(사용자 요구 — 더 길고 선명한 네온 볼트): TrailTimeMin 0.6→0.85 /
+    ///    TrailTimeMax 0.9→1.25 / TrailStartWidth 0.15→0.19 / TrailGlowAlphaMin 0.45→0.6 +
+    ///    신규 승수 TrailColorIntensity 1.25(트레일 머티리얼 틴트 증광)·HeadGlowBoostMultiplier 1.3
+    ///    (헤드 스케일·밝기). EndWidth 0.006f·2키 색 계약(흰→옅은청)·티어 팔레트 무손상.
     ///  · B2 계약 4 — 헤드 네온 배선: EnsureHeadGlow(Awake/Spawn 호출) + ApplyHeadGlowColor(티어 재색)
     ///    + HeadGlowFallbackColor(투명 폴백 시안).
     /// </summary>
@@ -130,15 +134,23 @@ namespace ProjectName.Tests.EditMode
         {
             string src = Read(ArrowPath);
 
-            Assert.That(src, Does.Contain("public const float TrailTimeMin = 0.6f;"),
-                "[164차 B2] TrailTimeMin 0.15f→0.6f 갱신 미적용(수명 실측: 0.15s는 잔상이 사실상 안 보임).");
-            Assert.That(src, Does.Contain("public const float TrailTimeMax = 0.9f;"),
-                "[164차 B2] TrailTimeMax 0.35f→0.9f 갱신 미적용.");
-            // 유지 핀 — 폭 상수는 164차에서 변경 없음.
-            Assert.That(src, Does.Contain("public const float TrailStartWidth = 0.15f;"),
-                "[164차 B2] TrailStartWidth 0.15f 유지 계약 위반.");
+            // [240차 핀 갱신] 네온 화살 증강(사용자 요구) — 164차 B2 값(0.6/0.9)에서 0.85/1.25로 2차 증강.
+            Assert.That(src, Does.Contain("public const float TrailTimeMin = 0.85f;"),
+                "[164차 B2→240차 증강] TrailTimeMin 0.6f→0.85f 갱신 미적용(잔상 궤적 길이 ↑ — 네온 화살 증강).");
+            Assert.That(src, Does.Contain("public const float TrailTimeMax = 1.25f;"),
+                "[164차 B2→240차 증강] TrailTimeMax 0.9f→1.25f 갱신 미적용.");
+            // 유지 핀 → 240차 증강 갱신 — 시작 폭만 0.15f→0.19f(헤드 두께감), 테이퍼 폭은 유지.
+            Assert.That(src, Does.Contain("public const float TrailStartWidth = 0.19f;"),
+                "[164차 B2→240차 증강] TrailStartWidth 0.15f→0.19f 갱신 미적용.");
             Assert.That(src, Does.Contain("public const float TrailEndWidth = 0.006f;"),
-                "[164차 B2] TrailEndWidth 0.006f 유지 계약 위반.");
+                "[164차 B2→240차 증강] TrailEndWidth 0.006f 유지 계약 위반(테이퍼 계약 — 증강 대상 아님).");
+            // [240차 증강 신규 핀] 저속 네온 유지 알파 + 밝기/헤드 승수 상수 — 증강 값 고정.
+            Assert.That(src, Does.Contain("public const float TrailGlowAlphaMin = 0.6f;"),
+                "[240차 증강] TrailGlowAlphaMin 0.45f→0.6f 갱신 미적용(저속에서도 네온 유지).");
+            Assert.That(src, Does.Contain("public const float TrailColorIntensity = 1.25f;"),
+                "[240차 증강] TrailColorIntensity(트레일 머티리얼 틴트 밝기 승수 1.25배) 부재.");
+            Assert.That(src, Does.Contain("public const float HeadGlowBoostMultiplier = 1.3f;"),
+                "[240차 증강] HeadGlowBoostMultiplier(헤드 스케일·밝기 승수 1.3배) 부재.");
             // 스폰 시점 트레일 수명 적용 경로 — TrailTimeMin 상수 경유 유지.
             Assert.That(src, Does.Contain("_trail.time = TrailTimeMin;"),
                 "[164차 B2] EnsureTrailRenderer 스폰 수명(TrailTimeMin 상수 경유) 유지 계약 위반.");

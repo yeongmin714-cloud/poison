@@ -23,6 +23,7 @@ namespace ProjectName.UI.Toolkit
     ///  - 항목 상세:   entryName / description / location / rarity / GetRarityColor()
     ///
     /// 폴링 400ms(schedule.Execute().Every) + L 키 토글 / ESC 닫기.
+    /// [C5-315:191] 글래스 크롬 오버라이드 신설 (251차 C5) — 시맨틱색·기능 무수정.
     /// </summary>
     public class EncyclopediaWindowUTK : UTKWindowBase
     {
@@ -87,6 +88,20 @@ namespace ProjectName.UI.Toolkit
             EncyclopediaCategory.Lord,     EncyclopediaCategory.Territory,
             EncyclopediaCategory.Document, EncyclopediaCategory.Achievement
         };
+
+        // =====================================================================
+        //  [C5-315:191] 창 크롬 스타일 — 시각 전용(기능 로직과 무관), 이 창 한정.
+        //  공용 UTKTheme/UTKWindowBase·Theme.uss·타 UTK 창은 절대 수정하지 않는다.
+        // =====================================================================
+
+        // [C5-315:191] 글래스 크롬 오버라이드 신설 (251차 C5) — 시맨틱색·기능 무수정.
+        // [R1-글래스] 본체 크롬 글래스 — fill #161B22@0.702 · r14.4 · 보더 1.2 #30363D@0.502 (Figma 315:191).
+        private static class GlassChrome
+        {
+            public static readonly Color Body      = UTKTheme.GlassPanelFill;               // 창 본체 fill — #161B22@0.702 (공용 상수 참조)
+            public static readonly Color ChromeSub = new Color32(0x1C, 0x23, 0x2C, 0xB3);   // 타이틀바/닫기버튼 fill #1C232C@0.702 — 창 로컬 알파 칩
+            public static readonly Color Edge      = UTKTheme.GlassPanelStroke;             // 테두리/구분선 #30363D@0.502 (공용 상수 참조)
+        }
 
         // ===== 레퍼런스 =====
         private readonly VisualElement _tabBar;
@@ -164,8 +179,7 @@ namespace ProjectName.UI.Toolkit
             style.top = 70f;
             style.width = WinW;
             style.height = WinH;
-            style.backgroundColor = new StyleColor(UTKTheme.BgBase);
-            style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = UTKTheme.RadiusMain;
+            ApplyGlassChrome();   // [C5-315:191] 창 크롬(본체/타이틀바/닫기버튼) 글래스 리스타일 — 이 창 한정 (구 BgBase fill·RadiusMain 본체 오버라이드 대체)
         }
 
         private void SwitchTab(int tab)
@@ -407,6 +421,48 @@ namespace ProjectName.UI.Toolkit
             l.style.color = new StyleColor(color);
             l.style.unityTextAlign = align;
             return l;
+        }
+
+        // =====================================================================
+        //  [C5-315:191] 창 크롬 스타일 — 시각 전용(기능 로직과 무관), 이 창 한정.
+        //  =====================================================================
+
+        /// <summary>창 크롬(본체/타이틀바/닫기버튼) 글래스 리스타일 — 생성 시 1회.
+        /// 본체 fill #161B22@0.702 · 4면 보더 1.2 #30363D@0.502 · r14.4 (Figma 315:191 — 공용 크롬 위 창 한정 오버라이드).</summary>
+        private void ApplyGlassChrome()
+        {
+            // ── 본체 [315:191] — fill 글래스 #161B22@0.702 · 보더 1.2 #30363D@0.502 · r14.4 (구 BgBase fill·RadiusMain 본체 라인 대체) ──
+            style.backgroundColor = GlassChrome.Body;
+            style.backgroundImage = new StyleBackground(StyleKeyword.None);
+            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = UTKTheme.GlassStrokeWidth;
+            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = GlassChrome.Edge;
+            style.borderTopLeftRadius = UTKTheme.GlassRadius;
+            style.borderTopRightRadius = UTKTheme.GlassRadius;
+            style.borderBottomLeftRadius = UTKTheme.GlassRadius;
+            style.borderBottomRightRadius = UTKTheme.GlassRadius;
+
+            // ── 타이틀바 [315:191] — fill 글래스 칩 #1C232C@0.702 · 하단 보더 1 #30363D@0.502 ──
+            var titleBar = this.Q("TitleBar");
+            if (titleBar != null)
+            {
+                titleBar.style.backgroundColor = GlassChrome.ChromeSub;
+                titleBar.style.borderBottomWidth = 1f;
+                titleBar.style.borderBottomColor = GlassChrome.Edge;
+            }
+
+            // ── 닫기버튼 [315:191] — fill 글래스 칩 #1C232C@0.702 · 보더 0 · r4 ──
+            var closeBtn = this.Q<Button>("CloseButton");
+            if (closeBtn != null)
+            {
+                closeBtn.style.backgroundImage = new StyleBackground(StyleKeyword.None);
+                closeBtn.style.backgroundColor = GlassChrome.ChromeSub;
+                closeBtn.style.borderTopWidth = closeBtn.style.borderBottomWidth = closeBtn.style.borderLeftWidth = closeBtn.style.borderRightWidth = 0f;
+                closeBtn.style.borderTopColor = closeBtn.style.borderBottomColor = closeBtn.style.borderLeftColor = closeBtn.style.borderRightColor = new StyleColor(GlassChrome.ChromeSub);
+                closeBtn.style.borderTopLeftRadius = 4f;
+                closeBtn.style.borderTopRightRadius = 4f;
+                closeBtn.style.borderBottomLeftRadius = 4f;
+                closeBtn.style.borderBottomRightRadius = 4f;
+            }
         }
     }
 }

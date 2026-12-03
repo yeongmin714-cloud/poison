@@ -56,6 +56,7 @@ namespace ProjectName.Systems
         public LaborMarketSaveData laborMarket;     // 고용 시장 AI 고용 카운트 (LaborMarketSystem.Export/ImportSaveData 연동; 방출 풀의 병사 객체는 미저장)
         public SparedLordSaveData sparedLords;      // [F5] 살려준 영주 공물 멱등 상태 (v5+; 영지별 spare/충성도는 TerritorySaveData)
         public List<HorseSaveEntry> horses = new List<HorseSaveEntry>(); // [무번호 86-P1] v6: 말 상태(품종/길들임/위치). 구세이브는 필드 부재 → 빈 리스트로 로드(전부 야생 유지)
+        public string guardLoadouts; // [250차 P4] 병사 장비 이력(GuardLoadoutHistory 수출 JSON — 키 {씬}/{GO} + 6슬롯 id+count 최소 필드). 구세이브는 필드 부재 → null 로드되며 ImportSaveData가 무시
     }
 
     [System.Serializable]

@@ -17,6 +17,7 @@ namespace ProjectName.UI.Toolkit
     ///  ③ 닫기 버튼 + ESC(UTKWindowManager)로 닫힘.
     ///  ④ static Open(territoryId) — 호출 시 특정 영지로 포커스 갱신.
     ///  각 경로에 [TerrInfoUTK] Debug.Log 실측 로그.
+    /// [C4-315:155] 글래스 크롬 오버라이드 신설 + 카드 스트로크 플루언트 통일 (251차 C4) — 시맨틱색·기능 무수정
     /// [진입점] static Open(TerritoryId) / Ensure(). 순수 VisualElement 트리, 1회성 표시(g리드 없음).
     /// </summary>
     public class TerritoryInfoPopupUTK : UTKWindowBase
@@ -47,6 +48,20 @@ namespace ProjectName.UI.Toolkit
         private const float WinW = 420f;
         private const float WinH = 430f;
 
+        // =====================================================================
+        //  [C4-315:155] 창 크롬 스타일 — 시각 전용(기능 로직과 무관), 이 창 한정.
+        //  공용 UTKTheme/UTKWindowBase·Theme.uss·타 UTK 창은 절대 수정하지 않는다.
+        // =====================================================================
+
+        // [C4-315:155] 글래스 크롬 오버라이드 신설 + 카드 스트로크 플루언트 통일 (251차 C4) — 시맨틱색·기능 무수정.
+        // [R1-글래스] 본체 크롬 글래스 — fill #161B22@0.702 · r14.4 · 보더 1.2 #30363D@0.502 (Figma 315:155).
+        private static class GlassChrome
+        {
+            public static readonly Color Body      = UTKTheme.GlassPanelFill;               // 창 본체 fill — #161B22@0.702 (공용 상수 참조)
+            public static readonly Color ChromeSub = new Color32(0x1C, 0x23, 0x2C, 0xB3);   // 타이틀바/닫기버튼 fill #1C232C@0.702 — 창 로컬 알파 칩
+            public static readonly Color Edge      = UTKTheme.GlassPanelStroke;             // 테두리/구분선 #30363D@0.502 (공용 상수 참조)
+        }
+
         // ===== 상태 =====
         private TerritoryId _territoryId;
 
@@ -65,6 +80,8 @@ namespace ProjectName.UI.Toolkit
             _content.Add(_rows);
 
             ApplyUIToolkitFont(this);
+
+            ApplyGlassChrome();   // [C4-315:155] 창 크롬(본체/타이틀바/닫기버튼) 글래스 리스타일 — 이 창 한정
 
             // 위치는 Show에서 중앙 배치.
             style.display = DisplayStyle.None;
@@ -210,7 +227,7 @@ namespace ProjectName.UI.Toolkit
             card.style.borderRightWidth = 1f;
             card.style.borderBottomWidth = 1f;
             card.style.borderLeftWidth = 1f;
-            var stroke = new StyleColor(new Color32(46, 52, 61, 255));
+            var stroke = new StyleColor(UTKTheme.GlassPanelStroke);   // [C4-315:155] #30363D@0.502 플루언트 토큰 (구 #2E343D 불투명 폐기) — 카드 배경은 불투명 유지
             card.style.borderTopColor = stroke;
             card.style.borderRightColor = stroke;
             card.style.borderBottomColor = stroke;
@@ -318,6 +335,48 @@ namespace ProjectName.UI.Toolkit
         {
             int index = 1 + (int)def.difficulty; // Ring1=1 ~ Empire=5
             return $"유력 (추정 지수 {index})";
+        }
+
+        // =====================================================================
+        //  [C4-315:155] 창 크롬 스타일 — 시각 전용(기능 로직과 무관), 이 창 한정.
+        //  =====================================================================
+
+        /// <summary>창 크롬(본체/타이틀바/닫기버튼) 글래스 리스타일 — 생성 시 1회.
+        /// 본체 fill #161B22@0.702 · 4면 보더 1.2 #30363D@0.502 · r14.4 (Figma 315:155 — 공용 크롬 위 창 한정 오버라이드).</summary>
+        private void ApplyGlassChrome()
+        {
+            // ── 본체 [315:155] — fill 글래스 #161B22@0.702 · 보더 1.2 #30363D@0.502 · r14.4 ──
+            style.backgroundColor = GlassChrome.Body;
+            style.backgroundImage = new StyleBackground(StyleKeyword.None);
+            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = UTKTheme.GlassStrokeWidth;
+            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = GlassChrome.Edge;
+            style.borderTopLeftRadius = UTKTheme.GlassRadius;
+            style.borderTopRightRadius = UTKTheme.GlassRadius;
+            style.borderBottomLeftRadius = UTKTheme.GlassRadius;
+            style.borderBottomRightRadius = UTKTheme.GlassRadius;
+
+            // ── 타이틀바 [315:156] — fill 글래스 칩 #1C232C@0.702 · 하단 보더 1 #30363D@0.502 ──
+            var titleBar = this.Q("TitleBar");
+            if (titleBar != null)
+            {
+                titleBar.style.backgroundColor = GlassChrome.ChromeSub;
+                titleBar.style.borderBottomWidth = 1f;
+                titleBar.style.borderBottomColor = GlassChrome.Edge;
+            }
+
+            // ── 닫기버튼 [315:158] — fill 글래스 칩 #1C232C@0.702 · 보더 0 · r4 ──
+            var closeBtn = this.Q<Button>("CloseButton");
+            if (closeBtn != null)
+            {
+                closeBtn.style.backgroundImage = new StyleBackground(StyleKeyword.None);
+                closeBtn.style.backgroundColor = GlassChrome.ChromeSub;
+                closeBtn.style.borderTopWidth = closeBtn.style.borderBottomWidth = closeBtn.style.borderLeftWidth = closeBtn.style.borderRightWidth = 0f;
+                closeBtn.style.borderTopColor = closeBtn.style.borderBottomColor = closeBtn.style.borderLeftColor = closeBtn.style.borderRightColor = new StyleColor(GlassChrome.ChromeSub);
+                closeBtn.style.borderTopLeftRadius = 4f;
+                closeBtn.style.borderTopRightRadius = 4f;
+                closeBtn.style.borderBottomLeftRadius = 4f;
+                closeBtn.style.borderBottomRightRadius = 4f;
+            }
         }
     }
 }

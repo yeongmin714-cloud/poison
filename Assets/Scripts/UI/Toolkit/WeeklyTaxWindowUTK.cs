@@ -105,7 +105,7 @@ namespace ProjectName.UI.Toolkit
         {
             SetChrome(UTKWindowChrome.Frameless);
             // [144차 P7-WTX #13] fill=#13181F/1.0 stroke=#30363D@0.502 1.2 r=14.4 — 243:3 진실치
-            style.backgroundColor = PanelBg;
+            style.backgroundColor = UTKTheme.GlassPanelFill;   // [G3-243:3] 루트 fill #13181F 불투명 → 글래스 GlassPanelFill #161B22@0.702(V8 단일값, 진실원 UTKTheme 공용 상수) — 보더 1.2/0.502·r14.4는 기존 진실치 그대로 무수정, 내부 필터 탭 PanelBg(#13181F) 잔존
             style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = 1.2f;
             style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = StrokeAlpha;
             style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = 14.4f;

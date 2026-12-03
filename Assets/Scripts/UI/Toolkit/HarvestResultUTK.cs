@@ -325,13 +325,12 @@ namespace ProjectName.UI.Toolkit
         {
             var root = UIToolkitBootstrap.UIRoot;
             if (root == null) return;
-            FigmaCanvasLayout.Apply(this, new Rect(0f, 0f, 1920f, 1080f), root);
-            // [32차 수리] sx/sy 독립 스케일 = 게임뷰가 16:9가 아니면 세로 15% 늘어남(벌목 ui.PNG
-            //   "세로로 이상해짐"의 실측 원인) — 등배수 계약(k=min) 균일 스케일로 교정.
-            float kx = root.resolvedStyle.width / FigmaCanvasLayout.CanvasWidth;
-            float ky = root.resolvedStyle.height / FigmaCanvasLayout.CanvasHeight;
-            float k = Mathf.Min(kx, ky);
-            _header.style.width = 1920f * k; _header.style.height = 76.8f * k;
+            // [Figma 정합 v3 등배수 수리 — 31~34차 세로 신장 후속] 풀스크린 창 단일 경로 —
+            // 창 박스=(0,0,1920,1080)×k, Content=designSpace(raw 1920×1080 + scale=k, origin 0,0).
+            // 구 Apply(독립 sx/sy 창 신장)+자식 ×k 수동 곱의 이원화를 일원화하고 자식 좌표는 raw Figma px로 복원
+            // (16:9 렌더 불변, 비16:9는 창이 k 등배수 레터박스 — 세로 신장 제거).
+            FigmaCanvasLayout.ApplyDesignSpace(this, Content, new Rect(0f, 0f, 1920f, 1080f), root);
+            _header.style.width = 1920f; _header.style.height = 76.8f;
             _header.style.left = 0f; _header.style.top = 0f;
             float resultHeight = HarvestResultBridge.LatestKind switch
             {
@@ -355,17 +354,17 @@ namespace ProjectName.UI.Toolkit
                 HarvestResultBridge.HarvestKind.Woodcutting => 1030.1f,
                 _ => 1028.6f,
             };
-            _resultPanel.style.left = 672f * k; _resultPanel.style.top = resultTop * k;
-            _resultPanel.style.width = WinW * k; _resultPanel.style.height = resultHeight * k;
+            _resultPanel.style.left = 672f; _resultPanel.style.top = resultTop;
+            _resultPanel.style.width = WinW; _resultPanel.style.height = resultHeight;
             if (_panelShadow != null)
             {
-                _panelShadow.style.left = (672f - 14f) * k;
-                _panelShadow.style.top = (resultTop - 14f) * k;
-                _panelShadow.style.width = (WinW + 28f) * k;
-                _panelShadow.style.height = (resultHeight + 28f) * k;
+                _panelShadow.style.left = 672f - 14f;
+                _panelShadow.style.top = resultTop - 14f;
+                _panelShadow.style.width = WinW + 28f;
+                _panelShadow.style.height = resultHeight + 28f;
             }
-            _tip.style.left = 675.3f * k; _tip.style.top = tipTop * k;
-            _tip.style.width = 569.4f * k; _tip.style.height = 17f * k;
+            _tip.style.left = 675.3f; _tip.style.top = tipTop;
+            _tip.style.width = 569.4f; _tip.style.height = 17f;
         }
 
         private void BuildSpecBox(VisualElement parent, out Label lbl, out Label val, bool last = false)

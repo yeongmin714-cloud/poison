@@ -123,39 +123,50 @@ namespace ProjectName.UI.Toolkit
         private static Color Hex(uint rgb) =>
             new Color32((byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF), 0xFF);
 
-        /// <summary>창 크롬(본체/타이틀바/닫기버튼) GitHub-dark 리스타일 — 생성 시 1회.</summary>
+        // [C6-315:236] 창 크롬 글래스 전환 (251차 C6) — 시맨틱색·기능 무수정.
+        // [R1-글래스] 본체 크롬 글래스 — fill #161B22@0.702 · r14.4 · 보더 1.2 #30363D@0.502 (Figma 315:236).
+        // C4/C5 GlassChrome 패턴 정합(창 로컬 칩) — GitHubDark는 버튼/레시피행 담당 토큰으로 역할 분리 유지.
+        private static class GlassChrome
+        {
+            public static readonly Color Body      = UTKTheme.GlassPanelFill;               // 창 본체 fill — #161B22@0.702 (공용 상수 참조)
+            public static readonly Color ChromeSub = new Color32(0x1C, 0x23, 0x2C, 0xB3);   // 타이틀바/닫기버튼 fill #1C232C@0.702 — 창 로컬 알파 칩
+            public static readonly Color Edge      = UTKTheme.GlassPanelStroke;             // 테두리/구분선 #30363D@0.502 (공용 상수 참조)
+        }
+
+        /// <summary>[C6-315:236] 창 크롬(본체/타이틀바/닫기버튼) 글래스 리스타일 — 생성 시 1회.
+        /// 구 GitHub-dark 창 크롬을 Figma 315:236 글래스 토큰으로 전환 — GitHubDark는 버튼/레시피행 담당으로 역할 변경.</summary>
         private void ApplyGitHubDarkStyle()
         {
-            // 창 본체: bg_window.png/브론즈 베벨 2px → 다크 패널 + 1px 스트로크 + r8 (이 창에서만)
-            style.backgroundColor = GitHubDark.Panel;
+            // 창 본체 [C6-315:236]: bg_window.png/브론즈 베벨 → 글래스 패널 fill #161B22@0.702 + 1.2 스트로크 #30363D@0.502 + r14.4 (이 창에서만)
+            style.backgroundColor = GlassChrome.Body;   // [C6-315:236] GitHubDark.Panel → UTKTheme.GlassPanelFill 경유
             style.backgroundImage = new StyleBackground(StyleKeyword.None);
-            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = 1f;
-            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = GitHubDark.Stroke;
-            style.borderTopLeftRadius = 8f;
-            style.borderTopRightRadius = 8f;
-            style.borderBottomLeftRadius = 8f;
-            style.borderBottomRightRadius = 8f;   // 메인 반경 r8
+            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = UTKTheme.GlassStrokeWidth;   // [C6-315:236] 1f → 글래스 두께 1.2
+            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = GlassChrome.Edge;   // [C6-315:236] GitHubDark.Stroke → UTKTheme.GlassPanelStroke 경유
+            style.borderTopLeftRadius = UTKTheme.GlassRadius;      // [C6-315:236] r8 → 글래스 r14.4 — 좌상
+            style.borderTopRightRadius = UTKTheme.GlassRadius;      // [C6-315:236] r8 → 글래스 r14.4 — 우상
+            style.borderBottomLeftRadius = UTKTheme.GlassRadius;      // [C6-315:236] r8 → 글래스 r14.4 — 좌하
+            style.borderBottomRightRadius = UTKTheme.GlassRadius;      // [C6-315:236] 메인 반경 r14.4 — 우하
             style.color = GitHubDark.TextMain;
 
-            // 타이틀 바: 보조 패널 + 하단 1px 스트로크 (상단 코너 r8 — 창 클리핑 정합)
+            // 타이틀 바 [C6-315:236]: 글래스 칩 #1C232C@0.702 + 하단 1px 스트로크 #30363D@0.502 (상단 코너 r8 — 창 클리핑 정합)
             var titleBar = this.Q("TitleBar");
             if (titleBar != null)
             {
-                titleBar.style.backgroundColor = GitHubDark.PanelSub;
+                titleBar.style.backgroundColor = GlassChrome.ChromeSub;   // [C6-315:236] GitHubDark.PanelSub → 창 로컬 알파 칩
                 titleBar.style.borderTopLeftRadius = 8f;
                 titleBar.style.borderTopRightRadius = 8f;
                 titleBar.style.borderBottomWidth = 1f;
-                titleBar.style.borderBottomColor = GitHubDark.Stroke;
+                titleBar.style.borderBottomColor = GlassChrome.Edge;   // [C6-315:236] GitHubDark.Stroke → UTKTheme.GlassPanelStroke 경유
             }
             if (_titleLabel != null)
                 _titleLabel.style.color = GitHubDark.TextMain;
 
-            // 닫기 버튼: 보조 패널 바탕 + r4(작은배지)
+            // 닫기 버튼 [C6-315:236]: 글래스 칩 바탕 + r4(작은배지) — 보더 0·r4·보더색 유지
             var closeBtn = this.Q<Button>("CloseButton");
             if (closeBtn != null)
             {
                 closeBtn.style.backgroundImage = new StyleBackground(StyleKeyword.None);
-                closeBtn.style.backgroundColor = GitHubDark.PanelSub;
+                closeBtn.style.backgroundColor = GlassChrome.ChromeSub;   // [C6-315:236] GitHubDark.PanelSub → 창 로컬 알파 칩
                 closeBtn.style.borderTopWidth = closeBtn.style.borderBottomWidth = closeBtn.style.borderLeftWidth = closeBtn.style.borderRightWidth = 0f;
                 closeBtn.style.borderTopColor = closeBtn.style.borderBottomColor = closeBtn.style.borderLeftColor = closeBtn.style.borderRightColor = new StyleColor(GitHubDark.PanelSub);
                 closeBtn.style.borderTopLeftRadius = 4f;
@@ -192,6 +203,8 @@ namespace ProjectName.UI.Toolkit
         private Button _craftBtn;
         private Label _footerLabel;
         private VisualElement _presetDropPanel;
+        private VisualElement _craftPanel;   // [241차 전 크래프트 물결 연출] 제작(상세) 패널 루트 — 플래시 오버레이 호스트
+        private readonly CraftCompletionFxPlayer _craftFx = new CraftCompletionFxPlayer();   // [241차 전 크래프트 물결 연출] 공용 연출 플레이어 — 순수 장식(로직 결합 금지)
 
         // 프리셋 드롭다운 항목 버튼 (이름 → 삭제 핸들러)
         private readonly List<VisualElement> _presetRowCache = new List<VisualElement>();
@@ -293,6 +306,7 @@ namespace ProjectName.UI.Toolkit
             right.style.flexDirection = FlexDirection.Column;
             right.style.paddingLeft = 6f;
             split.Add(right);
+            _craftPanel = right;   // [241차 전 크래프트 물결 연출] 제작 패널 루트 보관 — 화이트 플래시 오버레이 호스트
 
             var rightTitle = new Label("레시피 상세");
             rightTitle.AddToClassList("utk-title-label");
@@ -654,7 +668,38 @@ namespace ProjectName.UI.Toolkit
                     break;
             }
 
+            // [241차 전 크래프트 물결 연출] 로직(재료 차감/지급/책갈피/경험치/SFX/토스트) 전부 실행 후 순수 장식 시작.
+            // 성공 3페이즈 + 실패 3변형 타입 매핑(앰버/레드/짙은 레드) — 사용자 지시(2026-12-02) 승인.
+            StartCraftFx(result);
             RefreshDisplay();
+        }
+
+        /// <summary>[241차 전 크래프트 물결 연출] 이 창 구조에 맞는 적응 배선 — 패널 플래시 중심.
+        /// 슬롯 배치 구조가 아니므로 베이스 슬롯 물결을 흉내 내지 않는다: 재료 표시 행 2개(_ingA/_ingB) 글로우 물결 +
+        /// 제작 패널 화이트 플래시 + 결과명 라벨(_detailName) 팝. 결과물은 토스트 지급 표시가 전부라 상세 라벨을 결과 표시 요소로 매핑.</summary>
+        private void StartCraftFx(CraftResult result)
+        {
+            switch (result)
+            {
+                case CraftResult.Success:
+                    _craftFx.PlaySuccess(this, new VisualElement[] { _ingA, _ingB }, _craftPanel, _detailName);
+                    break;
+                case CraftResult.Fail_MaterialPreserved:
+                    _craftFx.PlayFailure(this, CraftCompletionFxPlayer.CraftFailVariant.MaterialPreserved, _craftPanel);   // 앰버 — 재료 보존
+                    break;
+                case CraftResult.Fail_MaterialDestroyed:
+                    _craftFx.PlayFailure(this, CraftCompletionFxPlayer.CraftFailVariant.MaterialDestroyed, _craftPanel);   // 레드 — 일부 소멸
+                    break;
+                case CraftResult.Fail_Burned:
+                    _craftFx.PlayFailure(this, CraftCompletionFxPlayer.CraftFailVariant.Burned, _craftPanel);   // 짙은 레드 — 전소
+                    break;
+            }
+        }
+
+        protected override void OnWindowClosed()
+        {
+            base.OnWindowClosed();
+            _craftFx.Cleanup(new VisualElement[] { _ingA, _ingB }, _craftPanel, _detailName);   // [241차] 연출 중 창 닫힘 — 잔여 오버레이 제거·scale 원복 플레이어 위임(재창 시 기존 렌더 무변화)
         }
 
         /// <summary>표시 이름 또는 id로 보유 인벤토리 아이템 검색.</summary>

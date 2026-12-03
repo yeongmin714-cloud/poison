@@ -28,8 +28,10 @@ namespace ProjectName.UI.Toolkit
     ///        IStyle 4면 개별 속성(Top/Bottom/Left/Right) / static 진입점.
     ///
     /// [GitHub-dark 리스타일] 이 창 한정 인라인 오버라이드 — 공용 UTKColor(브론즈/우드 톤) 대신
-    /// 로컬 GitHubDark 팔레트(배경 #0B0E14 / 패널 #161B22 / 보조 #21262D / 액센트 #58A6FF /
-    /// 골드 #E3B341 / 텍스트 #F0F6FC / 보조텍스트 #8B949E / 스트로크 #2E343D) 사용.
+    /// 로컬 GitHubDark 팔레트(배경 #0B0E14 / 패널 #13181F / 보조 #1C232C / 액센트 #58A6FF /
+    /// 골드 #E3B341 / 텍스트 #F0F6FC / 보조텍스트 #8B949E / 스트로크 #30363D@0.502) 사용.
+    /// [C2-315:73] 크롬색 플루언트 토큰 통일 (251차 C2) — 시맨틱색 유지, 기능 무수정.
+    /// [R1-글래스] 본체 크롬 글래스 소급 — V8 단일값 #161B22@0.702 r14.4 (251차)
     /// 기능 로직(장비 등록·데이터 갱신·수명주기)은 무수정. 공용 파일/타 창은 건드리지 않는다.
     /// </summary>
     public class GuardInfoUTK : UTKWindowBase
@@ -74,13 +76,14 @@ namespace ProjectName.UI.Toolkit
         private static class GitHubDark
         {
             public static readonly Color BgBase   = Hex(0x0B0E14);   // 최배경 — 슬롯/게이지 인셋
-            public static readonly Color Panel    = Hex(0x161B22);   // 창 본체 패널
-            public static readonly Color PanelSub = Hex(0x21262D);   // 보조 패널(타이틀바/행/게이지 트랙)
+            public static readonly Color Panel    = UTKTheme.GlassPanelFill;   // 창 본체 패널 — [R1-글래스] V8 단일값 #161B22@0.702 경유 (구값 #13181F 불투명 폐기)
+            public static readonly Color TitleGlass = new Color32(0x1C, 0x23, 0x2C, 0xB3);   // [R1-글래스] 타이틀바 글래스 칩 #1C232C@0.702 — 창 내 알파 칩 하드코딩 유일
+            public static readonly Color PanelSub = Hex(0x1C232C);   // 보조 패널(행/게이지 트랙/장비등록 행 — 타이틀바는 TitleGlass 글래스 칩) — Figma (구값 #21262D)
             public static readonly Color Accent   = Hex(0x58A6FF);   // 강조(액센트)
             public static readonly Color Gold     = Hex(0xE3B341);   // 섹션 헤더 골드
             public static readonly Color TextMain = Hex(0xF0F6FC);   // 기본 텍스트(값)
             public static readonly Color TextSub  = Hex(0x8B949E);   // 보조 텍스트(라벨)
-            public static readonly Color Stroke   = Hex(0x2E343D);   // 테두리/구분선
+            public static readonly Color Stroke   = new Color32(0x30, 0x36, 0x3D, 0x80);   // 테두리/구분선 — Figma #30363D@0.502 (구값 #2E343D 불투명). hover 배경 겸용 → 반투명 hover는 근사(Δ)
             public static readonly Color Danger   = Hex(0xF85149);   // danger 톤
             public static readonly Color RankEpic = Hex(0xA371F7);   // epic 퍼플 — 중독/상태 라인
             public static readonly Color Health   = Hex(0x3FB950);   // GitHub success green — HP 게이지(건강색)
@@ -445,23 +448,25 @@ namespace ProjectName.UI.Toolkit
         //  [GitHub-dark] 스타일 헬퍼 — 시각 전용(기능 로직과 무관), 이 창 한정
         //  =====================================================================
 
-        /// <summary>창 크롬(본체/타이틀바/닫기버튼) GitHub-dark 리스타일 — 생성 시 1회.</summary>
+        // [C2-315:73] 크롬색 플루언트 토큰 통일 (251차 C2) — 시맨틱색 유지, 기능 무수정.
+        // [R1-글래스] 본체 크롬 글래스 소급 — V8 단일값 #161B22@0.702 r14.4 (251차)
+        /// <summary>창 크롬(본체/타이틀바/닫기버튼) GitHub-dark 리스타일 — 생성 시 1회. 본체 반경 r14(Figma 315:73 — 구값 r8).</summary>
         private void ApplyGitHubDarkStyle()
         {
-            style.backgroundColor = GitHubDark.Panel;
+            style.backgroundColor = GitHubDark.Panel;   // [R1-글래스] 본체 글래스 #161B22@0.702 경유
             style.backgroundImage = new StyleBackground(StyleKeyword.None);
             style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = 1f;
             style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = GitHubDark.Stroke;
-            style.borderTopLeftRadius = 8f;
-            style.borderTopRightRadius = 8f;
-            style.borderBottomLeftRadius = 8f;
-            style.borderBottomRightRadius = 8f;   // 메인 반경 r8
+            style.borderTopLeftRadius = UTKTheme.GlassRadius;
+            style.borderTopRightRadius = UTKTheme.GlassRadius;
+            style.borderBottomLeftRadius = UTKTheme.GlassRadius;
+            style.borderBottomRightRadius = UTKTheme.GlassRadius;   // 메인 반경 r14.4 — [R1-글래스] V8 (구 r14 폐기)
             style.color = GitHubDark.TextMain;
 
             var titleBar = this.Q("TitleBar");
             if (titleBar != null)
             {
-                titleBar.style.backgroundColor = GitHubDark.PanelSub;
+                titleBar.style.backgroundColor = GitHubDark.TitleGlass;   // [R1-글래스] TitleBar 글래스 칩 #1C232C@0.702 (구 불투명 PanelSub 폐기)
                 titleBar.style.borderTopLeftRadius = 8f;
                 titleBar.style.borderTopRightRadius = 8f;
                 titleBar.style.borderBottomWidth = 1f;

@@ -341,6 +341,20 @@ namespace ProjectName.UI.Toolkit
             RegisterCallback<DetachFromPanelEvent>(_ => UIToolkitBootstrap.UIRoot?.UnregisterCallback<KeyDownEvent>(OnRootKeyDown));
 
             ApplyUIToolkitFont(this);
+            ApplyGlassChrome();   // [G2-239:683] 창 본체(루트) 글래스 크롬 전환 — ctor 말미 1회(ShopWindow G1 선례)
+        }
+
+        // ═══════════════ [G2-239:683] 창 본체 글래스 크롬 ═══════════════
+
+        /// <summary>[G2-239:683] 창 본체(루트) 글래스 크롬 — Figma 239:683 루트 fill #161B22@0.702 ·
+        /// stroke #30363D@0.502 w1.2 · r14.4(V8 단일값). 진실원은 UTKTheme 공용 상수/헬퍼만 참조 —
+        /// 창당 새 하드코딩 없음. 경위: [125차 후속37] '투명 루트 역전'으로 #0B0E14@1.00 불투명 원복돼
+        /// 있었으나, 이번엔 Figma가 루트 글래스로 확정 → 정방향 전환. 기존 FigmaRootBg 불투명 루트 크롬
+        /// (ctor 315~318행)은 무훼손 — 아래 ApplyFigmaGlass가 오버라이드 승계(원복 주석 유지).
+        /// 좌/우 패널(PanelBg)·칩·버튼·스크롤바 등 내부 요소는 무수정 — 루트 크롬만.</summary>
+        private void ApplyGlassChrome()
+        {
+            UTKTheme.ApplyFigmaGlass(this);   // [G2-239:683] fill+stroke w1.2+r14.4 일괄 — 기존 불투명 루트 크롬 오버라이드
         }
 
         // ═══════════════ UTKWindowBase 라이프사이클 ═══════════════
@@ -441,6 +455,7 @@ namespace ProjectName.UI.Toolkit
             _lastFitTop = top;
 
             MeasureGeometryAndDefend(k, left, top);   // [96차 F3] worldBound 재실측+기하 0 방어 — 개방 즉시+16/120/400ms 스케줄 전 호출 경로.
+            LogElementWorldBoundAudit();              // [250차 요소감사] 요소별 worldBound 감사 로그(로그 전용 — 레이아웃/동작 변경 0건, 96차 조기 return에도 매 사이클 기록).
         }
 
         /// <summary>
@@ -488,6 +503,53 @@ namespace ProjectName.UI.Toolkit
             // 에서 콘텐츠 0x0이 연속 2회 실측되면 발동(재주입 1회 경과 조건).
             if (contentZero && _contentZeroCycles >= 2)
                 ReattachContentToUiRootFallback(k, left, top);
+        }
+
+        /// <summary>
+        /// [250차 요소감사] 요소별 worldBound 감사 로그(로그 전용 — 레이아웃/동작 변경 0건). ApplyCanvasFit의
+        /// MeasureGeometryAndDefend([96차 F3]) 직후 호출 — 개방 즉시+16/120/400ms 스케줄+폴링 전 경로 공통,
+        /// 96차 정상 판정 조기 return에도 매 사이클 기록. 창 루트/콘텐츠(+resolvedStyle.scale)/OverviewCard/
+        /// BlueprintBox(+BlueprintGridRect)/좌패널 worldBound와 _itemList scrollOffset(x,y)+contentContainer
+        /// 선두 3개 worldBound를 1줄 콤팩트 기록. 전 항목 null 가드 — 조회 실패 요소는 "null" 표기(NRE 금지).
+        /// </summary>
+        private void LogElementWorldBoundAudit()
+        {
+            string Fmt(VisualElement el)
+            {
+                if (el == null) return "null";
+                Rect r = el.worldBound;
+                return $"({r.x:F0},{r.y:F0},{r.width:F0}×{r.height:F0})";
+            }
+
+            var overview = _content?.Q("OverviewCard");
+            var bpBox = _content?.Q("BlueprintBox");
+            var bpGrid = bpBox != null ? bpBox.Q("BlueprintGridRect") : _content?.Q("BlueprintGridRect");
+            var leftPanel = _content?.Q("LeftPanel");
+
+            string content = "null", scale = "null";
+            if (_content != null)
+            {
+                Vector2 sv = _content.resolvedStyle.scale.value;   // 적용 scale 실측(ApplyCanvasFit의 k와 대조)
+                scale = $"({sv.x:F3},{sv.y:F3})";
+                content = Fmt(_content);
+            }
+
+            string list0 = "null", list1 = "null", list2 = "null", scroll = "null";
+            if (_itemList != null)
+            {
+                var cc = _itemList.contentContainer;
+                if (cc != null)
+                {
+                    int n = cc.childCount;
+                    if (n > 0) list0 = Fmt(cc[0]);
+                    if (n > 1) list1 = Fmt(cc[1]);
+                    if (n > 2) list2 = Fmt(cc[2]);
+                }
+                Vector2 so = _itemList.scrollOffset;
+                scroll = $"({so.x:F1},{so.y:F1})";   // x/y 두 축 모두 기록
+            }
+
+            Debug.Log($"[ConstructionUTK] [250차 요소감사] root={Fmt(this)} content={content} scale={scale} overview={Fmt(overview)} bpBox={Fmt(bpBox)} bpGrid={Fmt(bpGrid)} list0={list0} list1={list1} list2={list2} scroll={scroll} left={Fmt(leftPanel)}");
         }
 
         /// <summary>

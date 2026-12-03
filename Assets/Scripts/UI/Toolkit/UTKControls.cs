@@ -134,6 +134,13 @@ namespace ProjectName.UI.Toolkit
             if (_isEmpty)
                 SetEmpty(false);
 
+            // [246차] 실아이콘 배치 = 고스트 자동 해제(선명 전환 — SetGhostIcon 계약)
+            if (_ghostActive)
+            {
+                _ghostActive = false;
+                _iconHost.style.opacity = 1f;
+            }
+
             // [U8 수리] 소유 복사본 사용 — 외부 캐시 파괴 시 노란 경고 아이콘 방지
             _iconHost.style.backgroundImage = UTKTextureSafe.ToBackground(tex);
 
@@ -148,6 +155,37 @@ namespace ProjectName.UI.Toolkit
                 _iconRatioDiagLogged = true;
                 Debug.Log($"[UTKSlot][P22-7] 비정형 아이콘 감지 — {tex.width}x{tex.height} (scale-to-fit 적용, 잘림 없음)");
             }
+        }
+
+        // ── [246차] 조합 슬롯 고스트 프리뷰(opt-in) — 좌클릭=보기/설명 · 우클릭=배치/제거 UX(사용자 승인 2026-12-02) ──
+        //    미호출 창 기존 렌더 100% 무변화. Figma 계약: 슬롯 프레임/스트립/카운트 라벨은 기존 스타일 유지,
+        //    iconHost만 0.35 투명(slot 전체 opacity 금지 — 카운트 선명 유지). IStyle.opacity는 StyleFloat로 유효(UIElements 규약).
+        private bool _ghostActive;
+
+        /// <summary>[246차] 고스트 상태 — 실배치 판정 분리용(파생 ReadSlotItemId 역매핑이 고스트 텍스처를
+        /// 실배치로 오판하는 것을 차단 — 벤치 계열 매칭/보유·요구 카운트 판정 제외).</summary>
+        public bool GhostActive => _ghostActive;
+
+        /// <summary>[246차] 고스트 아이콘 — 레시피 필요 재료의 미배치 프리뷰.
+        /// iconHost에 아이콘 + opacity 0.35 + ScaleToFit(SetIcon 선례 — P22-7 잘림 원천 제거 동일 근거).
+        /// 슬롯 프레임/스트립/카운트 라벨은 기존 스타일 그대로(iconHost만 투명). 멱등 — 재호출 시 동일 상태.
+        /// tex가 null이면 프레임만(아이콘 부재 고스트 — 요구 텍스트 병기 폴백, 요리 카테고리 대표 아이콘 부재 케이스).
+        /// 실아이콘 배치(SetIcon) 시 자동 해제되어 선명 전환된다.</summary>
+        public void SetGhostIcon(Texture2D tex)
+        {
+            _ghostActive = true;
+            _iconHost.style.backgroundImage = UTKTextureSafe.ToBackground(tex);
+            _iconHost.style.unityBackgroundScaleMode = ScaleMode.ScaleToFit;   // SetIcon 선례 — scale-and-crop 잘림 방지
+            _iconHost.style.opacity = 0.35f;   // IStyle.opacity(StyleFloat) 유효 — slot 전체가 아닌 iconHost 한정
+        }
+
+        /// <summary>[246차] 고스트 해제 — iconHost opacity 1.0 원복 + 아이콘 제거. 멱등.
+        /// 실제 배치(SetIcon)가 자동 호출하므로 직접 호출은 "고스트 취소" 경로(레시피 선택 해제 등)에서만 필요.</summary>
+        public void ClearGhost()
+        {
+            _ghostActive = false;
+            _iconHost.style.opacity = 1f;
+            _iconHost.style.backgroundImage = null;   // StyleKeyword.None — 아이콘 제거(SetIcon(null)과 동일 결과)
         }
 
         /// <summary>카운트 표시. value &lt;= 0이면 숨김.</summary>
@@ -217,6 +255,44 @@ namespace ProjectName.UI.Toolkit
             var strip = EnsureTierStrip();
             strip.style.backgroundColor = new StyleColor(tierColor);
             RefreshOptionals();
+        }
+
+        // ── [242차] 크래프트 저장고 셀 전용 opt-in 지오메트리(Figma 64:337, 2026-12-02 라이브 실측) ──
+        //    본 API는 opt-in — 호출하지 않는 창(cooking/loot/shop/warehouse/inventory 등) 렌더는 100% 무변화.
+        //    생성자와 기존 어휘(SetEmpty/SetEmptyIcon/SetTierStrip/SetCount 2종)는 일절 변경하지 않는다.
+        /// <summary>[242차→243차] 슬롯 내부 지오메트리 — Figma 64:337 진실치 적용(opt-in).
+        /// [243차] 카운트 라벨 원점(left 57.6/top 60)을 우측정렬 진실치로 API화 —
+        ///    Figma 64:36 카운트 텍스트 박스: right 7.6 / bottom 4.6 / h 17 · TextAnchor.MiddleRight.
+        ///    left/top은 StyleKeyword.Auto로 상쇄(구 left/top 호출 잔존 무관 — 멱등), 마진 4면 0(USS margin 상쇄 유지).
+        ///    기본 파라미터(countRight 7.6 / countBottom 4.6 / countHeight 17)가 곧 우측정렬 진실치와 동일 결과.
+        /// ① 아이콘 호스트 — 생성자의 100%×100% 박스를 고정 iconSize² + 균등 인셋 margin(iconInset) 4면으로 치환.
+        ///    absolute 금지(계약) — flex 흐름 유지: 21.6+38.4+21.6=81.6 균등 분할이 곧 중앙 배치와 동일 결과.
+        ///    호스트 flexGrow(1)는 인셋 여백과 경합해 과잉 성장하므로 0으로 내린다(미호출 시 기존 1 유지).
+        ///    서체(fs13.2 Geist Mono #8B949E)는 SetCount(string) 계약 그대로 — countFontMedium=true 시에만
+        ///    FontStyle.Normal(fw500 매핑 규약)로 덮어쓴다.</summary>
+        public void ApplyFigmaSlotGeometry(float iconSize = 38.4f, float iconInset = 21.6f,
+            float countRight = 7.6f, float countBottom = 4.6f, float countHeight = 17f,
+            bool countFontMedium = false)
+        {
+            // ① 아이콘 호스트 — 인셋 균등 margin + 고정 크기(flex 유지, absolute 아님)
+            _iconHost.style.flexGrow = 0f;
+            _iconHost.style.width = iconSize;
+            _iconHost.style.height = iconSize;
+            _iconHost.style.marginLeft = _iconHost.style.marginRight = iconInset;
+            _iconHost.style.marginTop = _iconHost.style.marginBottom = iconInset;
+
+            // ② 카운트 라벨 — [243차] 우측정렬 진실치 absolute 재정의(Figma 64:36)
+            _countLabel.style.position = Position.Absolute;
+            _countLabel.style.left = new StyleLength(StyleKeyword.Auto);   // 구 left 고정 상쇄(멱등)
+            _countLabel.style.top = new StyleLength(StyleKeyword.Auto);    // 구 top 고정 상쇄(멱등)
+            _countLabel.style.right = countRight;
+            _countLabel.style.bottom = countBottom;
+            _countLabel.style.height = countHeight;
+            _countLabel.style.unityTextAlign = TextAnchor.MiddleRight;
+            _countLabel.style.marginLeft = _countLabel.style.marginRight =
+                _countLabel.style.marginTop = _countLabel.style.marginBottom = 0f;
+            if (countFontMedium)
+                _countLabel.style.unityFontStyleAndWeight = FontStyle.Normal;   // Figma fw500 → UITK Normal 매핑 규약
         }
 
         private VisualElement EnsureTierStrip()

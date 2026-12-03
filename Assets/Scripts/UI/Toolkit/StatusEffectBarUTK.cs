@@ -20,6 +20,9 @@ namespace ProjectName.UI.Toolkit
     public class StatusEffectBarUTK : VisualElement
     {
         // ── 배치 진실치 ──
+        // [315:50 / 251차] HUD 앵커 예외 — 등배수 디자인공간(ApplyDesignSpace) 미적용 요소.
+        // 창(모달)이 아닌 화면 좌표 고정 HUD 오버레이이므로 scale 환산 없이 원좌표 유지
+        // (HUD/핫바 예외 규정 계열 — Figma 315:50 주석 "@(14,96)" 진실치 직결).
         private const float BarLeft = 14f;   // 시계(TimeClockGlassUTK left=14)와 동일 열 정렬
         private const float BarTop = 96f;    // 시계 하단(top 12 + height GlyphHeight46+30 = 88) + 8px 간격
         private const float IconSize = 44f;  // HP/스태미너 게이지(137.6)보다 작은 동일 계열 원형
@@ -62,12 +65,17 @@ namespace ProjectName.UI.Toolkit
             _tooltip.style.position = Position.Absolute;
             _tooltip.style.top = -40f;
             _tooltip.style.maxWidth = 240f;
-            _tooltip.style.backgroundColor = new StyleColor(new Color(0x13 / 255f, 0x18 / 255f, 0x1F / 255f, 0.92f)); // #13181F/92%
-            _tooltip.style.borderTopLeftRadius = _tooltip.style.borderTopRightRadius = 5f;
-            _tooltip.style.borderBottomLeftRadius = _tooltip.style.borderBottomRightRadius = 5f;
+            // [315:61/62] 툴팁 크롬 — fill #1C232C · r8 · 스트로크 #30363D@0.502(두께 w1.2 = A0 보더 토큰) · 텍스트 11px.
+            _tooltip.style.backgroundColor = new StyleColor(Hex(0x1C232C));
+            _tooltip.style.borderTopWidth = _tooltip.style.borderBottomWidth = 1.2f;
+            _tooltip.style.borderLeftWidth = _tooltip.style.borderRightWidth = 1.2f;
+            _tooltip.style.borderTopColor = _tooltip.style.borderBottomColor = new StyleColor(WithAlpha(Hex(0x30363D), 0.502f));
+            _tooltip.style.borderLeftColor = _tooltip.style.borderRightColor = new StyleColor(WithAlpha(Hex(0x30363D), 0.502f));
+            _tooltip.style.borderTopLeftRadius = _tooltip.style.borderTopRightRadius = 8f;
+            _tooltip.style.borderBottomLeftRadius = _tooltip.style.borderBottomRightRadius = 8f;
             _tooltip.style.paddingLeft = 6f;
             _tooltip.style.paddingRight = 6f;
-            _tooltip.style.fontSize = 12f;
+            _tooltip.style.fontSize = 11f;
             _tooltip.style.color = new StyleColor(new Color(0.941f, 0.965f, 0.988f, 1f)); // #F0F6FC
             _tooltip.style.unityTextAlign = TextAnchor.MiddleCenter;
             _tooltip.style.whiteSpace = WhiteSpace.Normal;
@@ -172,15 +180,16 @@ namespace ProjectName.UI.Toolkit
             }
         }
 
-        /// <summary>상태별 아크 색 — 계획서 §3 매핑(#RRGGBB).</summary>
+        /// <summary>상태별 아크/스트로크 색 — [315:50] 4종(출혈·중독·둔화·탈진)은 Figma 진실치 스트로크색,
+        /// 나머지 10종은 기존 시맨틱 규약(계획서 §3 매핑) 유지(근거 우선).</summary>
         internal static Color EffectColor(StatusEffectId id)
         {
             switch (id)
             {
-                case StatusEffectId.Bleeding: return new Color(0.753f, 0.224f, 0.169f); // #C0392B
-                case StatusEffectId.Poisoning: return new Color(0.153f, 0.682f, 0.376f); // #27AE60
-                case StatusEffectId.Slowness: return new Color(0.498f, 0.549f, 0.553f); // #7F8C8D
-                case StatusEffectId.Exhaustion: return new Color(0.161f, 0.502f, 0.725f); // #2980B9
+                case StatusEffectId.Bleeding: return Hex(0xF85149);   // [315:53] 출혈
+                case StatusEffectId.Poisoning: return Hex(0x3FB950);  // [315:54] 중독
+                case StatusEffectId.Slowness: return Hex(0x58A6FF);   // [315:55] 둔화
+                case StatusEffectId.Exhaustion: return Hex(0xD29922); // [315:56] 탈진
                 case StatusEffectId.Fracture: return new Color(0.725f, 0.361f, 0.314f); // #B95C50
                 case StatusEffectId.Daze: return new Color(0.557f, 0.604f, 0.651f); // #8E9AA6
                 case StatusEffectId.Hunger: return new Color(0.902f, 0.494f, 0.133f); // #E67E22
@@ -194,6 +203,10 @@ namespace ProjectName.UI.Toolkit
                 default: return Color.white;
             }
         }
+
+        // [315:50] 토큰 리터럴 — EscMenuUTK.Hex 선례(8bit 정밀 매칭).
+        static Color Hex(int rgb) => new Color32((byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF), 0xFF);
+        static Color WithAlpha(Color c, float a) { c.a = a; return c; }
 
         // ─────────────────────── 갱신 ───────────────────────
 
@@ -248,6 +261,16 @@ namespace ProjectName.UI.Toolkit
             host.style.marginRight = IconGap;   // 여백 고정 — 개수 무관 일정 간격
             host.pickingMode = PickingMode.Position;   // 호버 전용 — 클릭 흡수는 피하되 이벤트 수신(P23 컨테이너는 Ignore 유지)
 
+            // [315:50] 이펙트 원형 — fill #1C232C · 상태별 의미색 스트로크 1.8 · r22(원형 근사 44×0.5).
+            var c = EffectColor(id);
+            host.style.backgroundColor = new StyleColor(Hex(0x1C232C));
+            host.style.borderTopWidth = host.style.borderBottomWidth = 1.8f;
+            host.style.borderLeftWidth = host.style.borderRightWidth = 1.8f;
+            host.style.borderTopColor = host.style.borderBottomColor = new StyleColor(c);
+            host.style.borderLeftColor = host.style.borderRightColor = new StyleColor(c);
+            host.style.borderTopLeftRadius = host.style.borderTopRightRadius = 22f;
+            host.style.borderBottomLeftRadius = host.style.borderBottomRightRadius = 22f;
+
             // 배경 링 — HUD와 동일 텍스처(UI/HudGaugeRing). 부재 시 생략(아크만으로 식별 가능).
             var ringTex = Resources.Load<Texture2D>("UI/HudGaugeRing");
             if (ringTex != null)
@@ -271,8 +294,7 @@ namespace ProjectName.UI.Toolkit
             arc.style.left = 0f; arc.style.top = 0f;
             arc.style.width = IconSize;
             arc.style.height = IconSize;
-            var c = EffectColor(id);
-            arc.style.unityBackgroundImageTintColor = new StyleColor(new Color(c.r, c.g, c.b, 0.95f));
+            arc.style.unityBackgroundImageTintColor = new StyleColor(new Color(c.r, c.g, c.b, 0.95f));   // [315:50 Δ] 잔여 링 — 프레임 스트로크의 동적 근사(UTKGaugeStripArc 유지)
             arc.Fraction = 1f;
             arc.CommitIfDirty();
             host.Add(arc);

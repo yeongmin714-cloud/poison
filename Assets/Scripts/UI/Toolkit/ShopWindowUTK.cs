@@ -78,6 +78,62 @@ namespace ProjectName.UI.Toolkit
         private static readonly Color ShopSlotHoverBg = new Color(0x30 / 255f, 0x36 / 255f, 0x3D / 255f, 0.8f);
         private static readonly Color ShopPriceTagBg = new Color(0x1F / 255f, 0x24 / 255f, 0x2C / 255f, 1f);
 
+        // ── [243차] Store 셀 Count 진실원 상수화(Figma 74:41) — 131차 배치치 그대로 상수화(테스트 단정용) ──
+        /// <summary>카운트 우측 여백 — 6.4.</summary>
+        public const float StoreCellCountRight = 6.4f;
+        /// <summary>카운트 상단 오프셋 — 44.4.</summary>
+        public const float StoreCellCountTop = 44.4f;
+        /// <summary>카운트 서체 크기 — 12(Figma fw500 → UITK Normal).</summary>
+        public const float StoreCellCountFontSize = 12f;
+        /// <summary>카운트 텍스트 박스 높이 — 16(Figma 74:41 박스 핀).</summary>
+        public const float StoreCellCountHeight = 16f;
+
+        // =====================================================================
+        //  [G1-74:4] 창 크롬 스타일 — 시각 전용(기능 로직과 무관), 이 창 한정.
+        //  공용 UTKTheme/UTKWindowBase·Theme.uss·타 UTK 창은 절대 수정하지 않는다.
+        // =====================================================================
+
+        // [G1-74:4] 글래스 크롬 오버라이드 신설 (251차 G1 B1) — 시맨틱색·기능 무수정.
+        // [R1-글래스] 본체는 full-canvas 투명 호스트(생성자 backgroundColor alpha0·보더0 — 계약 유지, 무수정).
+        //   글래스 본체 fill/보더/라운드는 패널 3종(MakePanel — ShopPanelBg #161B22@0.7 + ShopStroke
+        //   #30363D@0.502 1.2 + r14.4)이 이미 진실치 구현 — 재확인 완료, 무수정. 아래는 표준 크롬 칩만.
+        private static class GlassChrome
+        {
+            public static readonly Color ChromeSub = new Color32(0x1C, 0x23, 0x2C, 0xB3);   // 타이틀바/닫기버튼 fill #1C232C@0.702 — 창 로컬 알파 칩
+            public static readonly Color Edge      = UTKTheme.GlassPanelStroke;             // 테두리/구분선 #30363D@0.502 (공용 상수 참조)
+        }
+
+        /// <summary>[G1-74:4] 표준 크롬(타이틀바/닫기버튼) 글래스 리스타일 — 생성 시 1회.
+        /// 이 창은 표준 TitleBar를 display:none으로 숨기고 자체 PanelHeader/PanelCloseButton을 쓰므로
+        /// 아래 칩은 비가시 상태의 계약 정합 스타일 — 내부 요소(PanelCloseButton/패널 헤더)는 무수정.</summary>
+        private void ApplyGlassChrome()
+        {
+            // ── 본체 [74:4] — 무수정: 투명 호스트 유지(full-canvas 계약, 글래스는 패널 3종 소관) ──
+
+            // ── 표준 타이틀바 [74:4] — fill 글래스 칩 #1C232C@0.702 · 하단 보더 1 #30363D@0.502 ──
+            var titleBar = this.Q("TitleBar");
+            if (titleBar != null)
+            {
+                titleBar.style.backgroundColor = GlassChrome.ChromeSub;
+                titleBar.style.borderBottomWidth = 1f;
+                titleBar.style.borderBottomColor = GlassChrome.Edge;
+            }
+
+            // ── 표준 닫기버튼 [74:4] — fill 글래스 칩 #1C232C@0.702 · 보더 0 · r4 ──
+            var closeBtn = this.Q<Button>("CloseButton");
+            if (closeBtn != null)
+            {
+                closeBtn.style.backgroundImage = new StyleBackground(StyleKeyword.None);
+                closeBtn.style.backgroundColor = GlassChrome.ChromeSub;
+                closeBtn.style.borderTopWidth = closeBtn.style.borderBottomWidth = closeBtn.style.borderLeftWidth = closeBtn.style.borderRightWidth = 0f;
+                closeBtn.style.borderTopColor = closeBtn.style.borderBottomColor = closeBtn.style.borderLeftColor = closeBtn.style.borderRightColor = new StyleColor(GlassChrome.ChromeSub);
+                closeBtn.style.borderTopLeftRadius = 4f;
+                closeBtn.style.borderTopRightRadius = 4f;
+                closeBtn.style.borderBottomLeftRadius = 4f;
+                closeBtn.style.borderBottomRightRadius = 4f;
+            }
+        }
+
         /// <summary>[Figma] 패널 3종 공통 — #161B22/0.7 + stroke #30363D/1.2 + r14.4 + 코너 디칼 4개.
         /// [144차 P1-SHOP 기록] Figma StorePanel fx = BACKGROUND_BLUR 36.0 + DROP_SHADOW(#000000/0.251, 반경 38.4)
         /// (shop.md #6) — UI Toolkit은 배경 블러/외부 그림자 미지원 → 수리 보류(감사 보류 축, P1 계약 반영 D1 배경 알파는 유지).</summary>
@@ -330,6 +386,7 @@ namespace ProjectName.UI.Toolkit
             style.height = Length.Percent(100f);
             style.left = 0f;
             style.top = 0f;
+            ApplyGlassChrome();   // [G1-74:4] 표준 크롬(타이틀바/닫기버튼) 글래스 칩 리스타일 — 본체는 투명 호스트 계약 무수정
             _content.style.position = Position.Absolute;
             _content.style.left = _content.style.top = 0f;
             // [Figma 정합 v3] 디자인공간 = raw 1920×1080 — ApplyDesignSpace가 scale=k 전파(요소별 재스케일 금지 계약).
@@ -1412,12 +1469,14 @@ namespace ProjectName.UI.Toolkit
             slot.pickingMode = PickingMode.Ignore;
             slotBox.Add(slot);
 
-            // Count — 우측 하단(fs12 fw500 #8B949E, 우측 여백 6.4, y+44.4)
+            // Count — 우측 하단(fs12 fw500 #8B949E, 우측 여백 6.4, y+44.4, 박스 높이 16 — Figma 74:41 진실원 상수)
             var countLabel = new Label("") { name = "CellCount" };
             countLabel.style.position = Position.Absolute;
-            countLabel.style.right = 6.4f;
-            countLabel.style.top = 44.4f;
-            countLabel.style.fontSize = 12f;
+            countLabel.style.right = StoreCellCountRight;
+            countLabel.style.top = StoreCellCountTop;
+            countLabel.style.height = StoreCellCountHeight;              // [243차] height 16 핀(Figma 74:41 박스)
+            countLabel.style.fontSize = StoreCellCountFontSize;
+            countLabel.style.unityFontStyleAndWeight = FontStyle.Normal; // [243차] fw500 → UITK Normal 매핑 명시
             countLabel.style.color = UTKTheme.TextSub;
             countLabel.pickingMode = PickingMode.Ignore;
             slotBox.Add(countLabel);

@@ -135,6 +135,8 @@ namespace ProjectName.Systems
                     sparedLords = SparedLordTributeSystem.ExportSaveData(),
                     // [무번호 86-P1] 말 상태(품종/길들임/위치) — 구세이브 호환은 DTO 폴백(빈 리스트)
                     horses = HorseMountSystem.ExportSaveData(),
+                    // [250차 P4] 병사 장비 이력 수출 — 씬/GO명 키 + 6슬롯 id+count 최소 필드(빈 히스토리는 "[]")
+                    guardLoadouts = GuardLoadoutHistory.ExportSaveData(),
                 };
 
                 string json = JsonUtility.ToJson(data, prettyPrint: true);
@@ -207,6 +209,7 @@ namespace ProjectName.Systems
                 VillageDrugState.ImportSaveEntries(data?.villageDrugs);
                 ApplyConstructionData(data.constructions);
                 HorseMountSystem.ImportSaveData(data?.horses); // [무번호 86-P1] 말 상태 복원 — 널/빈 리스트는 무시(전부 야생 유지)
+                GuardLoadoutHistory.ImportSaveData(data?.guardLoadouts); // [250차 P4] 병사 장비 이력 복원 — null/빈("[]")은 무시, 이후 스폰 체인(TryApply)이 소비
                 ApplyEconomyAndMercenaryData(data);
 
                 // [A2 이계] 마지막 로드 슬롯 기록 — 이계 퍼머데스가 "현재 플레이 슬롯" 삭제에 사용

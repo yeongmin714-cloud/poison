@@ -101,6 +101,14 @@ namespace ProjectName.UI.Toolkit
                 new Color32((byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF), 0xFF);
         }
 
+        // [G1-93:230] 창 크롬 글래스 — 본체 fill #161B22@0.702 · 보더 1.2 #30363D@0.502 · r14.4 (251차 G1 B2).
+        private static class GlassChrome
+        {
+            public static readonly Color Body      = UTKTheme.GlassPanelFill;               // 창 본체 fill — #161B22@0.702 (공용 상수 참조)
+            public static readonly Color ChromeSub = new Color32(0x1C, 0x23, 0x2C, 0xB3);   // 타이틀바/닫기버튼 fill #1C232C@0.702 — 창 로컬 알파 칩
+            public static readonly Color Edge      = UTKTheme.GlassPanelStroke;             // 테두리/구분선 #30363D@0.502 (공용 상수 참조)
+        }
+
         /// <summary>GitHub-dark 버튼 인라인 오버라이드(이 창 한정) — IStyle 쇼트핸드 없음 → 4면 개별 대입.</summary>
         private static void StyleButton(Button btn, UTKButton.Variant variant)
         {
@@ -130,22 +138,31 @@ namespace ProjectName.UI.Toolkit
             btn.RegisterCallback<PointerLeaveEvent>(_ => btn.style.backgroundColor = baseBg);
         }
 
-        /// <summary>창 크롬(본체/타이틀바/닫기버튼) GitHub-dark 리스타일 — 생성 시 1회.</summary>
+        /// <summary>창 크롬(본체/타이틀바/닫기버튼) GitHub-dark 리스타일 — 생성 시 1회.
+        /// [G1-93:230] 본체/타이틀바/닫기버튼 크롬 글래스 전환(251차 G1 B2) — GlassChrome 상수, J키 도감 재배선 등 기능 로직 무수정.</summary>
         private void ApplyGitHubDarkStyle()
         {
-            // [144차] 공유 크롬 정합(93:230 어휘) — UTKTheme.ApplyFigmaGlass:
-            //  #161B22@0.702(D1 통일) + #30363D@0.502 1.2 4면 + r14.4. 구 0.85 불투명 크롬 폐기.
-            UTKTheme.ApplyFigmaGlass(this);
+            // [G1-93:230] 본체 크롬 글래스 전환(251차 G1 B2) — fill GlassPanelFill · 4면 보더 GlassStrokeWidth(1.2)+GlassPanelStroke · 4면 반경 GlassRadius.
+            //  구 UTKTheme.ApplyFigmaGlass(this) 공용 크롬 호출 폐기 — GlassChrome 상수 직결(창 로컬 크롬 어휘).
+            style.backgroundColor = GlassChrome.Body;
+            style.backgroundImage = new StyleBackground(StyleKeyword.None);
+            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = UTKTheme.GlassStrokeWidth;
+            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = GlassChrome.Edge;
+            style.borderTopLeftRadius = UTKTheme.GlassRadius;
+            style.borderTopRightRadius = UTKTheme.GlassRadius;
+            style.borderBottomLeftRadius = UTKTheme.GlassRadius;
+            style.borderBottomRightRadius = UTKTheme.GlassRadius;
             style.color = GitHubDark.TextMain;   // 명시색 없는 라벨 상속색 — 기본 텍스트
 
             var titleBar = this.Q("TitleBar");
             if (titleBar != null)
             {
-                titleBar.style.backgroundColor = GitHubDark.PanelSub;
+                // [G1-93:230] 타이틀바 크롬 글래스 — fill ChromeSub #1C232C@0xB3 + 하단보더 1 Edge(구 PanelSub/Stroke 폐기).
+                titleBar.style.backgroundColor = GlassChrome.ChromeSub;
                 titleBar.style.borderTopLeftRadius = 8f;
                 titleBar.style.borderTopRightRadius = 8f;
                 titleBar.style.borderBottomWidth = 1f;
-                titleBar.style.borderBottomColor = GitHubDark.Stroke;
+                titleBar.style.borderBottomColor = GlassChrome.Edge;
             }
 
             if (_titleLabel != null)
@@ -155,9 +172,10 @@ namespace ProjectName.UI.Toolkit
             if (closeBtn != null)
             {
                 closeBtn.style.backgroundImage = new StyleBackground(StyleKeyword.None);
-                closeBtn.style.backgroundColor = GitHubDark.PanelSub;
+                // [G1-93:230] 닫기버튼 크롬 글래스 — fill ChromeSub · 보더 0 · r4(구 PanelSub 폐기).
+                closeBtn.style.backgroundColor = GlassChrome.ChromeSub;
                 closeBtn.style.borderTopWidth = closeBtn.style.borderBottomWidth = closeBtn.style.borderLeftWidth = closeBtn.style.borderRightWidth = 0f;
-                closeBtn.style.borderTopColor = closeBtn.style.borderBottomColor = closeBtn.style.borderLeftColor = closeBtn.style.borderRightColor = new StyleColor(GitHubDark.PanelSub);
+                closeBtn.style.borderTopColor = closeBtn.style.borderBottomColor = closeBtn.style.borderLeftColor = closeBtn.style.borderRightColor = new StyleColor(GlassChrome.ChromeSub);
                 closeBtn.style.borderTopLeftRadius = 4f;
                 closeBtn.style.borderTopRightRadius = 4f;
                 closeBtn.style.borderBottomLeftRadius = 4f;

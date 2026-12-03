@@ -43,54 +43,16 @@ namespace ProjectName.Systems
                 return;
             }
 
-            // 1. 등급 결정
-            ItemRarity rarity = RarityProbabilityTable.Roll(guardLevel);
-
-            // 2. 행운 롤
-            rarity = LuckyRollSystem.TryLuck(rarity);
-
-            // [09-28] 영지 난이도 기반 장비 희귀도 승격 — GuardPlaceholder.GearDifficultyBonus(0~4)만큼 상향.
-            //   높은 난이도(Ring4/Empire) 영지의 병사가 고급 장비(강철/돌/크리스탈)를 더 잘 착용하게 한다.
-            int gearBonus = gp.GearDifficultyBonus;
-            if (gearBonus > 0)
-            {
-                ItemRarity boosted = (ItemRarity)Mathf.Min((int)rarity + gearBonus, (int)ItemRarity.Legendary);
-                if (boosted != rarity)
-                {
-                    Debug.Log($"[GuardEquipmentSpawner] {gp.GuardName} 장비 등급 승격 {rarity} → {boosted} (난이도 보너스 +{gearBonus})");
-                    rarity = boosted;
-                }
-            }
-
-            // 3. 장비 부위 롤
-            List<EquipmentPartConfig.EquipmentPart> parts = EquipmentPartConfig.RollSlots(guardLevel);
-
-                        // 4. 각 부위별 장비 생성 및 장착
-            foreach (EquipmentPartConfig.EquipmentPart part in parts)
-            {
-                // 이미 해당 슬롯에 장비가 있으면 건너뛰기
-                GuardEquipmentSystem.EquipSlot slot = MapPartToSlot(part);
-                GuardEquipmentSystem.EquippedItem existing = GuardEquipmentSystem.Instance.GetGuardEquipped(gp, slot);
-                if (existing != null)
-                {
-                    Debug.Log($"[GuardEquipmentSpawner] {gp.GuardName}의 {slot} 슬롯에 이미 장비가 있어 건너뜁니다.");
-                    continue;
-                }
-
-                // 아이템 생성
-                PlayerInventory.ItemData item = GenerateEquipmentItem(rarity, part, guardLevel);
-
-                // 장착
-                bool equipped = GuardEquipmentSystem.Instance.EquipGuard(gp, slot, item);
-                if (equipped)
-                {
-                    Debug.Log($"[GuardEquipmentSpawner] {gp.GuardName}에게 {item.displayName} 장착 완료 (슬롯: {slot})");
-                }
-            }
-
-            // ===== [후속22] 실착 플레이어 방어구(GLB 비주얼) 로드아웃 =====
-            // GuardPlaceholder 장비 필드에 저장 → GuardVisualAttachSystem(시각)과 DropEquippedItems(전리품)가 동일 소스로 사용.
-            SpawnPlayerLoadout(gp, guardLevel, gp.GearDifficultyBonus);
+            // [249차] 병사 장비 단일 진실원 정리 — GES 이중 장부 경로(등급 롤→생성→레지스트리 기록+플레이어
+            //   인벤 RemoveItem 소모) 제거. 해당 경로의 장비는 시각·상태창 어디에도 반영되지 않는 고아였고,
+            //   스폰 직후 SpawnPlayerLoadout이 같은 슬롯을 덮어써 의미가 없었다.
+            // ===== [후속22] 실착 로드아웃 + [249차] 지정 이력 복원 분기 =====
+            // GuardPlaceholder 장비 필드가 단일 진실원(시각·상태창 UI·전리품 공용 소스).
+            // 플레이어가 지정한 착용 이력이 있으면 그 장비를 끼고 스폰(롤 스킵). 없으면 기존 랜덤 롤 —
+            // 아군 무장비 규칙은 소속 확정 후 GuardLoadoutHistory.EnforceAllyNakedSpawn에서 시행한다
+            // (스폰 시점엔 소속 미확정 — TerritoryBuilder가 SetRecruited(true) 직후 호출).
+            if (!GuardLoadoutHistory.TryApply(gp))
+                SpawnPlayerLoadout(gp, guardLevel, gp.GearDifficultyBonus);
 
             // [201차] 시각 부착 시스템 부트 보장 — 부착 시스템이 씬에 없으면 착용 데이터가 시각화되지 않음.
             //   RequestRefreshFor 자가힐 패턴 준용(부재 시 자가 생성). 폴링 동기화가 다음 틱에 부착 수행.

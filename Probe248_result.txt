@@ -1,0 +1,3 @@
+=== 종료 시점(frameCount=24000, time=52.2s) ===
+PM인스턴스=1 Follow=PlayerCastleTestCamera(id=-10784) pos=(58.14, 10.71, -49.44) Tracked=id=-10784 Suppressed=False | 렌더바인딩[248차] 인스턴스(id=-1636) _cameraTransform=유효(id=-10782) pos=(58.14,10.71,-49.44) 소속Camera=있음(id=-10784) FollowCamera=id=-10784 CameraFollowSuppressed=False _lastFollowWriteFrame=24000(간격=0) _camSmoothPos=(58.14,10.71,-49.44)
+[발호#1 final=True frameCount=24000 t=52.2s] Screen=640x480

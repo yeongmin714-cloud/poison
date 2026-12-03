@@ -71,6 +71,7 @@ namespace ProjectName.UI.Toolkit
         private VisualElement _portraitCardWest, _portraitCardEast;   // [125차 후속20] 초상화 카드 핸들 — 선택 시 파란 테두리 갱신용
         private Button _confirmButton;
         private Label _errorLabel;
+        private VisualElement _rootBody;   // [G2-255:647] 창 본체(루트 패널 ArenaBetRoot) 핸들 — 글래스 크롬 적용용
 
         private ArenaWindowUTK() : base("투기장 베팅", new Vector2(WinW, WinH), UTKWindowChrome.Frameless)
         {
@@ -89,6 +90,7 @@ namespace ProjectName.UI.Toolkit
             _content.style.height = WinH;
             _content.style.position = Position.Relative;
             _content.Add(root);
+            _rootBody = root;   // [G2-255:647] 본체 루트 패널 핸들 저장 — ApplyGlassChrome에서 글래스 크롬 적용
 
             // [125차 후속13] 헤더바(전초기지/시간 그리드) 제거 — 사용자 지시("굳이 없어도 될 것 같아")
             //   BuildHeaderBar 호출 폐기(메서드 유지). 시계 라벨 널가드는 RefreshClock 참조.
@@ -101,6 +103,19 @@ namespace ProjectName.UI.Toolkit
             ApplyUIToolkitFont(this);
             ApplyMonoFonts();   // [144차 P0 #3/8/9] Geist Mono 라벨 — ApplyUIToolkitFont 전역 오버라이드 이후 재적용(순서 계약)
             DisableWindowShadow();   // [125차 후속13] 창 외곽 드롭 섀도우(음영) 제거 — 플루언트 계약(사용자 지시: 가장 바깥 음영 폐기)
+            ApplyGlassChrome();   // [G2-255:647] 창 본체(루트 패널) 글래스 크롬 전환 — ctor 말미 1회(ShopWindow G1 선례)
+        }
+
+        /// <summary>[G2-255:647] 창 본체(루트 패널 ArenaBetRoot) 글래스 크롬 — Figma 255:647 루트 fill
+        /// #161B22@0.702 · stroke #30363D@0.502 w1.2 · r14.4(V8 단일값). 진실원은 UTKTheme 공용
+        /// 상수/헬퍼(ApplyFigmaGlass)만 참조 — 창당 새 하드코딩 없음. [125차 후속12] 플루언트 계약
+        /// (불투명 풀캔버스 폐기·게임 화면 비침) 승계 — 글래스 α0.702 반투명이라 게임 화면은 계속 비침.
+        /// 기존 루트 Color.clear 크롬은 무훼손 — 아래 ApplyFigmaGlass가 오버라이드 승계.
+        /// 내부 판/카드/칩(UTKTheme.GlassPanel·GlassPanelSoft·CardBg)은 무수정 — 루트 크롬만.</summary>
+        private void ApplyGlassChrome()
+        {
+            if (_rootBody == null) return;
+            UTKTheme.ApplyFigmaGlass(_rootBody);   // [G2-255:647] fill+stroke w1.2+r14.4 일괄 — 기존 루트 크롬 오버라이드
         }
 
         // ═══════════════ 자가부트 / 개방 API ═══════════════

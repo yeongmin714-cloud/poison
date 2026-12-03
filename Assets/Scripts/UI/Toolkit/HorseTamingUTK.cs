@@ -34,8 +34,8 @@ namespace ProjectName.UI.Toolkit
         const float ZoneShrinkPerRound = 0.008f;
 
         // ── Figma 302:2 실측 색(전량 REST 실측 — 임의색 금지) ──
-        static readonly Color FrameBg = Hex(0x11151B);       // 프레임 fill
-        static readonly Color FrameStroke = Hex(0x30363D);   // 프레임/카드/divider 스트로크 w1
+        static readonly Color FrameBg = UTKTheme.GlassPanelFill;   // [G3-302:2] 프레임 fill — #11151B 불투명 → 글래스 GlassPanelFill #161B22@0.702(V8 단일값, 진실원 UTKTheme 공용 상수)
+        static readonly Color FrameStroke = Hex(0x30363D);   // 프레임/카드/divider 스트로크 w1 — [G3-302:2] 이후 내부 카드/divider 전용 유지(루트는 GlassPanelStroke로 전환)
         static readonly Color CardBg = Hex(0x192129);        // 타이밍/진행도 카드 fill r10
         static readonly Color TrackBg = Hex(0x0B1119);       // "Long timing track" r8
         static readonly Color TrackStroke = Hex(0x303C49);   // 트랙 스트로크 w1
@@ -82,11 +82,11 @@ namespace ProjectName.UI.Toolkit
         public HorseTamingUTK() : base("말 길들이기", WinSize)
         {
             SetChrome(UTKWindowChrome.Frameless);
-            // Figma 302:2 프레임 — fill #11151B / stroke #30363D 1px / r14.4 / drop shadow 없음(그림자 off 계약)
-            style.backgroundColor = new StyleColor(FrameBg);
-            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = 1f;
-            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = new StyleColor(FrameStroke);
-            style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = 14.4f;
+            // [G3-302:2] Figma 302:2 프레임 — fill 글래스 GlassPanelFill / stroke GlassPanelStroke w GlassStrokeWidth / r GlassRadius 유지 / drop shadow 없음(그림자 off 계약)
+            style.backgroundColor = new StyleColor(FrameBg);   // [G3-302:2] fill — FrameBg 상수가 UTKTheme.GlassPanelFill 참조로 전환(팔레트 블록 37행, #11151B 폐기 승계)
+            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = UTKTheme.GlassStrokeWidth;   // [G3-302:2] 1f → 글래스 두께 1.2
+            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = new StyleColor(UTKTheme.GlassPanelStroke);   // [G3-302:2] 루트 스트로크 #30363D 1px 불투명 → GlassPanelStroke(#30363D@0.5) — 내부 카드/divider FrameStroke #30363D 불투명은 무수정
+            style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = UTKTheme.GlassRadius;   // [G3-302:2] r14.4 = GlassRadius — 진실치 동일, 공용 상수 토큰 경유 승계
             DisableWindowShadow();   // [112차 F-A] Figma 프레임에 drop shadow 없음 → rim 음각 off
 
             var content = Content;

@@ -276,18 +276,18 @@ namespace ProjectName.UI.Toolkit
             row.Add(UTKButton.Create("❌ 무시", OnIgnoreEvent, UTKButton.Variant.Danger));
         }
 
-        // [144차 P8-EV #10] 패널 카드 크롬 — fill #13181F(구 #161B22/#21262D 통일) + stroke #30363D@0.502 1.0
-        //   (Figma 246:141 프레임 크롬 — UTKTheme.BorderChrome 재사용). r6은 기존 게임 카드 크롬 유지
-        //   (진실 프레임 r10은 UTKWindowBase 창 크롬 몫 — 판단 기록).
+        // [144차 P8-EV #10] 패널 카드 크롬 — fill 글래스 GlassPanelFill + stroke #30363D@0.502 두께 GlassStrokeWidth
+        //   (Figma 246:141 프레임 크롬 — UTKTheme.BorderChrome 재사용). [계약 진화 G3] r6 '기존 게임 카드 크롬 유지'
+        //   폐기 → UTKTheme.GlassRadius 전환 — Figma 246:141 r14.4 재실측 근거(글래스 진실원 단일값 승계).
         private static VisualElement CreateCard()
         {
             var card = new VisualElement();
-            card.style.backgroundColor = new StyleColor(new Color(0x13 / 255f, 0x18 / 255f, 0x1F / 255f, 1f));   // #13181F
-            UTKTheme.ApplyElementBorder(card, UTKTheme.BorderChrome, 1.0f);   // #30363D@0.502 · 1.0 (Figma 246:141)
-            card.style.borderTopLeftRadius = 6f;
-            card.style.borderTopRightRadius = 6f;
-            card.style.borderBottomLeftRadius = 6f;
-            card.style.borderBottomRightRadius = 6f;
+            card.style.backgroundColor = new StyleColor(UTKTheme.GlassPanelFill);   // [G3-246:141] 패널 fill #13181F 불투명 → 글래스 GlassPanelFill #161B22@0.702(V8 단일값, 진실원 UTKTheme 공용 상수)
+            UTKTheme.ApplyElementBorder(card, UTKTheme.BorderChrome, UTKTheme.GlassStrokeWidth);   // [G3-246:141] 두께 1.0f → GlassStrokeWidth 1.2 — 색 BorderChrome(#30363D@0.502) 유지
+            card.style.borderTopLeftRadius = UTKTheme.GlassRadius;   // [계약 진화 G3] r6 → GlassRadius(r14.4) — Figma 246:141 r14.4 재실측 근거
+            card.style.borderTopRightRadius = UTKTheme.GlassRadius;
+            card.style.borderBottomLeftRadius = UTKTheme.GlassRadius;
+            card.style.borderBottomRightRadius = UTKTheme.GlassRadius;
             card.style.paddingLeft = 12f;
             card.style.paddingRight = 12f;
             return card;

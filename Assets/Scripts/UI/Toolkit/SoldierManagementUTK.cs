@@ -1191,32 +1191,51 @@ namespace ProjectName.UI.Toolkit
             return s;
         }
 
-        // ===== 창 크롬 =====
+        // [G1-69:4] 창 크롬 스타일 — 시각 전용(기능 로직과 무관), 이 창 한정.
+
+        // [G1-69:4] 글래스 크롬 오버라이드 — 본체 글래스 + 타이틀바/닫기버튼 칩 (패턴: TerritoryInfoPopupUTK GlassChrome).
+        private static class GlassChrome
+        {
+            public static readonly Color Body      = UTKTheme.GlassPanelFill;               // 창 본체 fill — #161B22@0.702 (공용 상수 참조)
+            public static readonly Color ChromeSub = new Color32(0x1C, 0x23, 0x2C, 0xB3);   // 타이틀바/닫기버튼 fill #1C232C@0.702 — 창 로컬 알파 칩
+            public static readonly Color Edge      = UTKTheme.GlassPanelStroke;             // 테두리/구분선 #30363D@0.502 (공용 상수 참조)
+        }
+
+        /// <summary>창 크롬(본체/타이틀바/닫기버튼) 글래스 리스타일 — 생성 시 1회.
+        /// [G1-69:4] 본체 fill #161B22@0.702 · 4면 보더 1.2 #30363D@0.502 · r14.4 (공용 크롬 위 창 한정 오버라이드).</summary>
         private void ApplyGitHubDarkWindowStyle()
         {
-            style.backgroundColor = GitHubDark.Panel;
+            // ── 본체 [G1-69:4] — fill 글래스 #161B22@0.702 · 보더 1.2 #30363D@0.502 · r14.4 ──
+            style.backgroundColor = GlassChrome.Body;
             style.backgroundImage = new StyleBackground(StyleKeyword.None);
-            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = 1f;
-            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = GitHubDark.Stroke;
-            style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = 8f;
+            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = UTKTheme.GlassStrokeWidth;
+            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = GlassChrome.Edge;
+            style.borderTopLeftRadius = UTKTheme.GlassRadius;
+            style.borderTopRightRadius = UTKTheme.GlassRadius;
+            style.borderBottomLeftRadius = UTKTheme.GlassRadius;
+            style.borderBottomRightRadius = UTKTheme.GlassRadius;
             style.color = GitHubDark.TextMain;
 
             var tb = this.Q("TitleBar");
             if (tb != null)
             {
-                tb.style.backgroundColor = GitHubDark.PanelSub;
+                tb.style.backgroundColor = GlassChrome.ChromeSub;   // [G1-69:4] fill 글래스 칩 #1C232C@0.702
                 tb.style.borderTopLeftRadius = 8f;
                 tb.style.borderTopRightRadius = 8f;
                 tb.style.borderBottomWidth = 1f;
-                tb.style.borderBottomColor = GitHubDark.Stroke;
+                tb.style.borderBottomColor = GlassChrome.Edge;      // [G1-69:4] 하단 보더 1 #30363D@0.502
             }
             if (_titleLabel != null) _titleLabel.style.color = GitHubDark.TextMain;
             var close = this.Q<Button>("CloseButton");
             if (close != null)
             {
                 close.style.backgroundImage = new StyleBackground(StyleKeyword.None);
-                close.style.backgroundColor = GitHubDark.PanelSub;
+                close.style.backgroundColor = GlassChrome.ChromeSub;   // [G1-69:4] fill 글래스 칩 #1C232C@0.702 · 보더 0
                 close.style.borderTopWidth = close.style.borderBottomWidth = close.style.borderLeftWidth = close.style.borderRightWidth = 0f;
+                close.style.borderTopLeftRadius = 4f;                  // [G1-69:4] 닫기버튼 r4
+                close.style.borderTopRightRadius = 4f;
+                close.style.borderBottomLeftRadius = 4f;
+                close.style.borderBottomRightRadius = 4f;
                 close.style.color = GitHubDark.TextMain;
             }
         }

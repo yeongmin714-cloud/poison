@@ -197,6 +197,44 @@ namespace ProjectName.UI.Toolkit
 
             ApplyUIToolkitFont(this);
             DisableWindowShadow();   // [144차 P7-RST #9] Figma 프레임(237:792) drop shadow 부재 — 창 외곽 rim 음영 제거(ArenaResultWindowUTK/ConstructionWindowUTK 선례)
+            ApplyGlassChrome();      // [G2-237:792] 창 본체(좌/우 패널) 크롬 V8 단일값 글래스 오버라이드 — 루트는 투명 호스트 계약 유지(무수정)
+        }
+
+        // ═══════════════ [G2-237:792] 창 본체 크롬 — V8 단일값 글래스 오버라이드(시각 전용, 기능 무관) ═══════════════
+
+        /// <summary>[G2-237:792] 창 본체(LeftPanel/RightPanel) 크롬 글래스 리스타일 — 생성 시 1회(ctor 말미 호출).
+        /// 루트는 투명 호스트 계약(backgroundColor alpha0 — [134차 C3]) 유지·무수정(G1 ShopWindow 선례).
+        /// 기존 134차 본체 대입(PanelGlassBg #161B22@0xCC 0.80 · ApplyStroke w1 · RadiusPanel 14) 라인은 유지하고
+        /// 아래에서 공용 V8 단일값으로 오버라이드 승계(원본 라인 삭제 대신 최소 변경):
+        /// fill #161B22@0.702(UTKTheme.GlassPanelFill) · 4면 보더 1.2(UTKTheme.GlassStrokeWidth) #30363D@0.502
+        /// (UTKTheme.GlassPanelStroke) · r14.4(UTKTheme.GlassRadius). 내부 칩/버튼/카드는 무수정 — 본체 배경만.</summary>
+        private void ApplyGlassChrome()
+        {
+            // ── 좌 패널 [237:804] — fill 글래스 V8 단일값 · 보더 1.2 #30363D@0.502 · r14.4 ──
+            var leftPanel = this.Q("LeftPanel");
+            if (leftPanel != null)
+            {
+                leftPanel.style.backgroundColor = new StyleColor(UTKTheme.GlassPanelFill);
+                leftPanel.style.borderTopWidth = leftPanel.style.borderBottomWidth = UTKTheme.GlassStrokeWidth;
+                leftPanel.style.borderLeftWidth = leftPanel.style.borderRightWidth = UTKTheme.GlassStrokeWidth;
+                leftPanel.style.borderTopColor = leftPanel.style.borderBottomColor = new StyleColor(UTKTheme.GlassPanelStroke);
+                leftPanel.style.borderLeftColor = leftPanel.style.borderRightColor = new StyleColor(UTKTheme.GlassPanelStroke);
+                leftPanel.style.borderTopLeftRadius = leftPanel.style.borderTopRightRadius = UTKTheme.GlassRadius;
+                leftPanel.style.borderBottomLeftRadius = leftPanel.style.borderBottomRightRadius = UTKTheme.GlassRadius;
+            }
+
+            // ── 우 패널 [237:925] — 좌 패널과 동일 V8 단일값 글래스 크롬 ──
+            var rightPanel = this.Q("RightPanel");
+            if (rightPanel != null)
+            {
+                rightPanel.style.backgroundColor = new StyleColor(UTKTheme.GlassPanelFill);
+                rightPanel.style.borderTopWidth = rightPanel.style.borderBottomWidth = UTKTheme.GlassStrokeWidth;
+                rightPanel.style.borderLeftWidth = rightPanel.style.borderRightWidth = UTKTheme.GlassStrokeWidth;
+                rightPanel.style.borderTopColor = rightPanel.style.borderBottomColor = new StyleColor(UTKTheme.GlassPanelStroke);
+                rightPanel.style.borderLeftColor = rightPanel.style.borderRightColor = new StyleColor(UTKTheme.GlassPanelStroke);
+                rightPanel.style.borderTopLeftRadius = rightPanel.style.borderTopRightRadius = UTKTheme.GlassRadius;
+                rightPanel.style.borderBottomLeftRadius = rightPanel.style.borderBottomRightRadius = UTKTheme.GlassRadius;
+            }
         }
 
         // ═══════════════ 자가부트 / 개방 API (시그니처 불변) ═══════════════

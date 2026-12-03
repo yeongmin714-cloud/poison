@@ -5,7 +5,8 @@ namespace ProjectName.Tests.EditMode
     /// <summary>
     /// [아이콘 꽉 채움 수리] 핫바 아이콘 호스트 명시 배치 계약테스트 — 실제 렌더는 Play 영역, EditMode는 소스계약만.
     /// 근원: 224차 인벤 수리(InventoryWindowUTK.ApplyDarkSlotBase — 셀 꽉 채움 아이콘 호스트, 인셋 4px + 크기−8)와
-    /// 동일 취급을 핫바(HotbarUIUTK)에도 적용. UTKSlot.SetIcon/ScaleToFit은 iconHost 크기를 재설정하지 않으므로
+    /// 동일 취급을 핫바(HotbarUIUTK)에도 적용. [244차] 근원 인벤은 Figma 정합(아이콘 38.4²@21.6)으로 계약 진화 —
+    /// 핫바 4px 꽉 채움은 본 창 고유 계약으로 유지(본 테스트는 HotbarUIUTK만 단정, 인벤 미접촉). UTKSlot.SetIcon/ScaleToFit은 iconHost 크기를 재설정하지 않으므로
     /// 호스트 명시 크기가 곧 아이콘 렌더 상한 — 기본 100%와 등가여도 후속 CSS/구조 변경 잠금 목적으로 블록 유지.
     ///  ① 인셋 상수 존재 — const float iconInset = 4f
     ///  ② 크기식 존재 — SlotSize - iconInset * 2f (width/height 모두)

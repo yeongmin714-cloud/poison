@@ -118,6 +118,14 @@ namespace ProjectName.UI.Toolkit
             btn.RegisterCallback<PointerLeaveEvent>(_ => btn.style.backgroundColor = baseBg);
         }
 
+        // [G1-70:4] 창 크롬 글래스 — 본체 fill #161B22@0.702 · 보더 1.2 #30363D@0.502 · r14.4 (251차 G1 B2).
+        private static class GlassChrome
+        {
+            public static readonly Color Body      = UTKTheme.GlassPanelFill;               // 창 본체 fill — #161B22@0.702 (공용 상수 참조)
+            public static readonly Color ChromeSub = new Color32(0x1C, 0x23, 0x2C, 0xB3);   // 타이틀바/닫기버튼 fill #1C232C@0.702 — 창 로컬 알파 칩
+            public static readonly Color Edge      = UTKTheme.GlassPanelStroke;             // 테두리/구분선 #30363D@0.502 (공용 상수 참조)
+        }
+
 
         /// <summary>GitHub-dark 그리드 슬롯 — 다크 인셋 + 1px 스트로크 + r6 + 등급 상단 테두리 (이 창 한정).</summary>
         private static void ApplyDarkSlotStyle(VisualElement slot, int rarityIndex)
@@ -183,6 +191,11 @@ namespace ProjectName.UI.Toolkit
             UTKTheme.ApplyElementBorder(panelHeader);   // [144차 P3-LOOT #44] 70:18 헤더 프레임 스트로크 #30363D@0.502 4면(테두리 미설정 → 전면)
             // [144차 P3-LOOT #17] 70:18 헤더 pb 9.6 — 콘텐트박스 38.4 중앙정렬로 Title y≈5.2 귀결(#18, 감사 산식).
             panelHeader.style.paddingBottom = 9.6f;
+            // [G1-70:4] 타이틀바 크롬 글래스 — fill ChromeSub #1C232C@0xB3 + 하단보더 1 Edge (251차 G1 B2).
+            //  ApplyElementBorder(144차 P3-LOOT #44) 무훼손 — 하단면만 Edge 1 오버라이드.
+            panelHeader.style.backgroundColor = GlassChrome.ChromeSub;
+            panelHeader.style.borderBottomWidth = 1f;
+            panelHeader.style.borderBottomColor = GlassChrome.Edge;
             var lootTitle = MkTextLabel("전리품", UTKTheme.FontTitleLarge, UTKTheme.TextMain);   // [136차 B2-L] 21.6→24/700 진실화
             lootTitle.style.unityFontStyleAndWeight = FontStyle.Bold;
             panelHeader.Add(lootTitle);
@@ -198,6 +211,15 @@ namespace ProjectName.UI.Toolkit
             headerClose.style.flexShrink = 0f;
             StyleButton(headerClose, UTKButton.Variant.Secondary);
             headerClose.style.color = new StyleColor(UTKTheme.TextSub);   // [144차 P3-LOOT #22] 70:23 x-circle 벡터→글리프 근사 유지, 색 TextMain→#8B949E
+            // [G1-70:4] 닫기버튼 크롬 글래스 — fill ChromeSub · 보더 0 · r4 (StyleButton 세컨더리 오버라이드, 호버/리브 리셋 차단).
+            headerClose.style.backgroundColor = GlassChrome.ChromeSub;
+            headerClose.style.borderTopWidth = headerClose.style.borderBottomWidth = headerClose.style.borderLeftWidth = headerClose.style.borderRightWidth = 0f;
+            headerClose.style.borderTopLeftRadius = 4f;
+            headerClose.style.borderTopRightRadius = 4f;
+            headerClose.style.borderBottomLeftRadius = 4f;
+            headerClose.style.borderBottomRightRadius = 4f;
+            headerClose.RegisterCallback<PointerEnterEvent>(_ => headerClose.style.backgroundColor = GlassChrome.ChromeSub);
+            headerClose.RegisterCallback<PointerLeaveEvent>(_ => headerClose.style.backgroundColor = GlassChrome.ChromeSub);
             panelHeader.Add(headerClose);
             _content.Add(panelHeader);
             SetDragHandle(panelHeader);
@@ -509,7 +531,7 @@ namespace ProjectName.UI.Toolkit
             // borderTop 3.6으로 렌더하고 SetTierStrip(true)는 어휘 계약 호출로 남긴다(내부 요소는 프레임 모드에서 숨김 유지).
             slot.style.borderTopWidth = 3.6f;
             slot.style.borderTopColor = new StyleColor(UTKTheme.TextSub);   // #8B949E(70:56)
-            slot.style.borderBottomWidth = slot.style.borderLeftWidth = slot.style.borderRightWidth = 1f;
+            slot.style.borderBottomWidth = slot.style.borderLeftWidth = slot.style.borderRightWidth = 1.2f;   // [243차] 1→1.2(빈셀 좌/우/하 스트로크 진실치 — 상단 스트립 3.6 유지, Figma 70:29)
             slot.style.borderBottomColor = slot.style.borderLeftColor = slot.style.borderRightColor = new StyleColor(UTKTheme.GlassPanelStroke);   // [136차 B2-L] stroke #30363D@0.502
             slot.style.borderTopLeftRadius = slot.style.borderTopRightRadius = 9.6f;    // [136차 B2-L] r6→9.6 진실화
             slot.style.borderBottomLeftRadius = slot.style.borderBottomRightRadius = 9.6f;

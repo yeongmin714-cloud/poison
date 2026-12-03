@@ -59,7 +59,8 @@ namespace ProjectName.UI.Toolkit
             root.style.position = Position.Absolute;
             root.style.left = 0f; root.style.top = 0f;
             root.style.width = WinW; root.style.height = WinH;
-            root.style.backgroundColor = new StyleColor(RootBg);   // 피그마 루트 fill — 결과 모달은 불투명(게임 화면 가림)
+            root.style.backgroundColor = new StyleColor(RootBg);   // 피그마 루트 fill — 기본 불투명(아래 [G3-280:163]/[G3-280:381] ApplyFigmaGlass가 글래스로 오버라이드 승계)
+            UTKTheme.ApplyFigmaGlass(root);   // [G3-280:163]/[G3-280:381] 창 본체(루트 ArenaResultRoot) 글래스 크롬 전환 — fill GlassPanelFill·stroke GlassPanelStroke w GlassStrokeWidth·r GlassRadius(V8 단일값, 진실원 UTKTheme 공용 상수). 승리/패배 공용 경로 1회 착지(ArenaWindowUTK G2 선례) — 불투명 fill+스트로크/r 부재 해소, 내부 좌우 판/카드 무수정
             _content.style.width = WinW;
             _content.style.height = WinH;
             _content.style.position = Position.Relative;

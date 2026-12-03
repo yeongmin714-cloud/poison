@@ -61,6 +61,22 @@ namespace ProjectName.Systems
         //   마지막 캐시 시점의 인스턴스를 유지(파괴 시 Unity null 연산자로 자연 무효화).
         public static Camera FollowCamera { get; private set; }
 
+        // [240차] _cameraTransform의 정적 미러 — TrackedAimCamera 게터 전용. 바인딩 확정 지점에서만 기록하고
+        //   매 프레임 기록은 하지 않는다(프레임 예산 보호). 미러는 _cameraTransform과 항상 동일 객체 참조.
+        private static Transform _trackedCameraTransform;
+
+        // [240차] 실렌더 추적 카메라 정적 노출 — ApplyFollowCamera가 LateUpdate에서 실제 매 프레임 이동시키는
+        //   카메라(_cameraTransform 소속 컴포넌트)의 조준용 게터 = 조준의 진짜 렌더 시점. 정적 바인딩
+        //   FollowCamera(:62)와 별개 인스턴스일 수 있다: 239차 Play 실측에서 같은 세션 [FollowProbe]는
+        //   플레이어 추적(12.2m 일정)인 반면 [BowAim] camId=-2316은 스폰 오빗 초기 위치(0.30, 11.50, -6.00)
+        //   정지 — 두 카메라 분리 확정. 구현 비고: _cameraTransform은 인스턴스 필드라 정적 게터에서 직접
+        //   접근 불가(CS0120) → 위 정적 미러를 통해 동일 참조를 반환한다(지연/엇갈림 없음).
+        //   파괴/부재 안전: Unity null 연산자로 fake-null 일괄 처리(파괴 시 null 반환 — GetComponent 미호출).
+        public static Camera TrackedAimCamera
+        {
+            get { return _trackedCameraTransform != null ? _trackedCameraTransform.GetComponent<Camera>() : null; }
+        }
+
         // [207차 P1] 자가 치유 바인딩 코어 — 매 프레임 실제 이동시키는 카메라(실렌더 카메라)를 참조 삼인조
         //   (_camera/_cameraTransform/FollowCamera 정적 :62)의 단일 진실원으로 동기화하는 순수 판정부.
         //   변경 시에만 할당한다(매 프레임 재할당 금지 — 프레임 예산 보호). 목적: 어떤 경로로 카메라가
@@ -1655,6 +1671,49 @@ namespace ProjectName.Systems
         // 추적이 스스로 건너뛰고 End에서 복구된다(세터는 DialogueCameraDirector Begin/End — 멱등).
         public static bool CameraFollowSuppressed;
 
+        // [248차] T0-1 발사 시점 렌더 카메라 바인딩 스냅샷 — 로직 무변경 순수 진단 게터(계측 전용, 상태 갱신 없음).
+        //   소비처: PlayerCombat [207차] 조준 카메라 불합격 1회 경고 블록(T0-4 덧붙임 — 발사 취소 케이스의 유일 관측점).
+        //   _cameraTransform/_camSmoothPos는 인스턴스 필드라 씬의 첫 PlayerMovement를 판독원으로 사용하며,
+        //   이중 인스턴스 의심(248차 후보 (a)) 감별을 위해 발견 인스턴스의 id도 함께 출력한다.
+        private static int _lastFollowWriteFrame = -1;   // T0-3 스탬프 — ApplyFollowCamera 최종 대입 직후 기록(기본 -1)
+
+        /// <summary>[248차] 발사 시점 실렌더 카메라 바인딩 상태 문자열 — 진단 게터(판독 전용).</summary>
+        public static string DescribeRenderCameraBinding()
+        {
+            PlayerMovement owner = FindFirstObjectByType<PlayerMovement>();
+            if (owner == null)
+            {
+                return $"렌더바인딩[248차] PlayerMovement 인스턴스 없음 CameraFollowSuppressed={CameraFollowSuppressed} " +
+                    $"_lastFollowWriteFrame={_lastFollowWriteFrame}(간격={Time.frameCount - _lastFollowWriteFrame})";
+            }
+            Transform t = owner._cameraTransform;
+            string tState;
+            string tDetail;
+            if (ReferenceEquals(t, null))
+            {
+                tState = "진짜null";
+                tDetail = "";
+            }
+            else if (t == null)
+            {
+                tState = "파괴(fake-null)";
+                tDetail = "";
+            }
+            else
+            {
+                tState = "유효";
+                Camera tCam = t.GetComponent<Camera>();
+                string camDesc = tCam == null ? "없음" : $"있음(id={tCam.GetInstanceID()})";
+                tDetail = $"(id={t.GetInstanceID()}) pos=({t.position.x:F2},{t.position.y:F2},{t.position.z:F2}) " +
+                    $"소속Camera={camDesc}";
+            }
+            return $"렌더바인딩[248차] 인스턴스(id={owner.GetInstanceID()}) _cameraTransform={tState}{tDetail} " +
+                $"FollowCamera={(FollowCamera == null ? "<무효>" : $"id={FollowCamera.GetInstanceID()}")} " +
+                $"CameraFollowSuppressed={CameraFollowSuppressed} " +
+                $"_lastFollowWriteFrame={_lastFollowWriteFrame}(간격={Time.frameCount - _lastFollowWriteFrame}) " +
+                $"_camSmoothPos=({owner._camSmoothPos.x:F2},{owner._camSmoothPos.y:F2},{owner._camSmoothPos.z:F2})";
+        }
+
         /// <summary>[207차 P1 → 214차 P2 갱신] 팔로우 카메라 취득 체인 — ①셋업 주도 등록 적립분(RegisterFollowCamera)
         /// → ②Camera.main → ③미태그 카메라(anyCamera, MainCamera 태그 부여). Awake의 인라인 체인을 추출한 것으로
         /// 동작 무손상(로그·태그 부여·FOV·흔들림 원위치 캐시 포함). ApplyFollowCamera의 자가 치유 재바인딩이
@@ -1678,6 +1737,7 @@ namespace ProjectName.Systems
             if (Camera.main != null)
             {
                 _cameraTransform = Camera.main.transform;
+                _trackedCameraTransform = _cameraTransform;   // [240차] TrackedAimCamera 정적 미러 동기화
                 _camera = Camera.main;
                 FollowCamera = _camera;   // [P206-P5] 렌더 카메라 정적 노출
                 _defaultFOV = _camera.fieldOfView;
@@ -1690,6 +1750,7 @@ namespace ProjectName.Systems
             if (anyCamera != null)
             {
                 _cameraTransform = anyCamera.transform;
+                _trackedCameraTransform = _cameraTransform;   // [240차] TrackedAimCamera 정적 미러 동기화
                 _camera = anyCamera;
                 FollowCamera = _camera;   // [P206-P5] 렌더 카메라 정적 노출
                 _defaultFOV = _camera.fieldOfView;
@@ -1760,10 +1821,17 @@ namespace ProjectName.Systems
         {
             _camera = cam;
             _cameraTransform = cam.transform;
+            _trackedCameraTransform = _cameraTransform;   // [240차] TrackedAimCamera 정적 미러 동기화
             FollowCamera = cam;   // [P206-P5] 렌더 카메라 정적 노출
             _defaultFOV = cam.fieldOfView;
             _cameraOriginalLocalPosition = cam.transform.localPosition;
         }
+
+        // [248차] T0-3 외부 기록자 감사 상태 — static 유지(이중 PlayerMovement 인스턴스가 같은 카메라를
+        //   경쟁 기록하는 248차 후보 (a)를 교차 관측하기 위함). 초기화 판정은 별도 bool 없이
+        //   "_lastWrittenPos != Vector3.zero" 플래그로 대체한다(신규 static 필드 2개 한도 준수).
+        private static Vector3 _lastWrittenPos;    // 마지막 감사 기준 우리 기록 위치(_camSmoothPos 최종 대입값)
+        private static float _lastWriterAuditTime;  // 감사 경고 1초 스로틀 기준 시각(Time.time)
 
         private void ApplyFollowCamera()
         {
@@ -1888,11 +1956,33 @@ namespace ProjectName.Systems
             }
             catch (System.Exception) { }
 
+            // [248차] T0-3 외부 기록자 감사 — 위치 쓰기 직전 진입 시점 캡처(로직 무변경, 관측 전용).
+            Vector3 posBefore = _cameraTransform.position;
+
             _cameraTransform.position = camPos;
             // 2026-09-09(3): 카메라 위치/시선 평활 — 직접 대입 스냅 제거(부드러운 추적)
             if (_camSmoothPos.sqrMagnitude < 0.001f) _camSmoothPos = camPos;
             _camSmoothPos = Vector3.Lerp(_camSmoothPos, camPos, 1f - Mathf.Exp(-14f * Time.deltaTime));
             _cameraTransform.position = _camSmoothPos;
+
+            // [248차] T0-1 스탬프 — 최종 대입(_camSmoothPos) 블록 끝에서 기록 프레임 갱신(기본 -1).
+            //   감사 판정은 스탬프 갱신 '직전' 간격 스냅샷으로 수행한다(억제 간극 후 재개 프레임에서
+            //   간격>2가 성립 — 248차 후보 (b) CameraFollowSuppressed 토글 간극 관측점).
+            int writerFrameGap = Time.frameCount - _lastFollowWriteFrame;
+            _lastFollowWriteFrame = Time.frameCount;
+
+            // [248차] T0-3 외부 기록자 감사 — 직전 기록 대비 진입 시점 카메라가 0.5m 이상 이동했으면
+            //   외부 기록자(타 스크립트/이중 인스턴스) 의심. 프레임 간격>2(연속 기록 프레임 간 간극)만 평가,
+            //   1초 스로틀. 판정 후 기록을 갱신한다(출력 여부와 무관 — 다음 프레임 비교 기준 확보).
+            if (_lastWrittenPos != Vector3.zero
+                && Vector3.Distance(posBefore, _lastWrittenPos) > 0.5f
+                && writerFrameGap > 2
+                && Time.time - _lastWriterAuditTime >= 1f)
+            {
+                _lastWriterAuditTime = Time.time;
+                Debug.LogWarning($"[CameraWriterAudit] 외부 기록자 의심 — {writerFrameGap}프레임 전 기록={_lastWrittenPos:F1} → 진입 시={posBefore:F1} playerPos={playerT.position:F1}");
+            }
+            _lastWrittenPos = _camSmoothPos;   // [248차] 기록 갱신 — 감사 판정 후
             Vector3 lookTarget = playerT.position + new Vector3(0f, 1.2f, 0f);
             _cameraTransform.rotation = Quaternion.LookRotation(lookTarget - _camSmoothPos);
 
@@ -1902,7 +1992,8 @@ namespace ProjectName.Systems
             {
                 _followProbeTimer = 0f;
                 _followProbeCount++;
-                Debug.Log($"[FollowProbe#{_followProbeCount}] camPos={camPos:F1} playerPos={playerT.position:F1} dist={Vector3.Distance(camPos, playerT.position):F1}m");
+                Debug.Log($"[FollowProbe#{_followProbeCount}] camPos={camPos:F1} playerPos={playerT.position:F1} dist={Vector3.Distance(camPos, playerT.position):F1}m" +
+                    $" actual={_cameraTransform.position:F1} suppressed={CameraFollowSuppressed}");   // [248차] T0-2 — camPos는 계산치이므로 실제 transform.position 병기(원점 매몰 감별)
             }
         }
 

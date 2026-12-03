@@ -60,12 +60,35 @@ namespace ProjectName.UI.Toolkit
         public static readonly Rect DetailPanelBounds = new Rect(672f, 84f, 576f, 912f);
         public static readonly Rect StoragePanelBounds = new Rect(1272f, 84f, 504f, 912f);
         private const float SlotSize = 76.8f;
+        // ── [243차] 셀 내부 진실원 상수화(Figma 64:36/64:38/64:41/64:58) — 테스트 단정용 ──
+        private const float InputSlotIconSize = 33.6f;     // 64:38 입력셀 아이콘 박스 33.6²
+        private const float InputSlotIconInset = 21.6f;    // 입력셀 아이콘 균등 인셋(21.6+33.6+21.6=76.8 중앙)
+        private const float CountTopInset = 55.2f;         // 64:41 Count top 55.2
+        private const float ResultSlotIconSize = 43.2f;    // 64:58 결과셀 아이콘 박스 43.2²
+        private const float ResultSlotIconInset = 24f;     // 결과셀 아이콘 균등 인셋(24+43.2+24=91.2 중앙)
+
+        // ── [수리] 슬롯 셀 스킨 3종 진실원(Figma 64:36 입력·64:58 결과·64:199 스토리지) — 테스트 단정용 ──
+        //    셀 프레임 r9.6 · fill #21262D@0.6(결과셀 #30363D@0.8) · stroke #30363D@0.502 1.2(144차 공용 어휘).
+        //    .utk-slot USS 기본(#0D1015@0.902·2px)을 셀 생성부 인라인으로 교체 — 244차 레시피 행 64:72 선례 복제.
+        private static readonly Color SlotCellFill = new Color(0x21 / 255f, 0x26 / 255f, 0x2D / 255f, 0.6f);      // 64:36/64:199 셀 fill
+        private static readonly Color ResultCellFill = new Color(0x30 / 255f, 0x36 / 255f, 0x3D / 255f, 0.8f);   // 64:58 결과셀 fill
+        private const float StorageCellIconSize = 38.4f;    // 64:201 스토리지 셀 아이콘 박스 38.4²
+        private const float StorageCellIconInset = 21.6f;   // 스토리지 셀 아이콘 균등 인셋(21.6+38.4+21.6=81.6 중앙)
+        private const float CountRightInset = 7f;           // 64:41/47/53 Count 우측 인셋 6.8~7.2 → ≈7(대조표 수리방향)
+
+        // ── [244차] 요리 레시피 행 슬롯(64:72) 내부 진실원 — 테스트 단정용 상수화 ──
+        //    셀 프레임 r9.6 · fill #21262D@0.6 · stroke #30363D@0.5 1.2(144차 공용 어휘) + 아이콘 24² 균등 인셋 14.4.
+        private static readonly Color RecipeRowCellFill = new Color(0x21 / 255f, 0x26 / 255f, 0x2D / 255f, 0.6f);   // #21262D@0.6 — 64:72 셀 프레임 fill
+        private const float RecipeRowCellIconSize = 24f;    // 64:72 아이콘 박스 24²
+        private const float RecipeRowCellIconInset = 14.4f; // 64:72 아이콘 균등 인셋(14.4+24+14.4=52.8 중앙)
         public const int StoragePlaceholderCount = 25;
         private const int StorageGridColumns = 5;
         private const long RefreshMs = 300L;
         private const float InnerLeft = 24f;
         private const float InnerWidth = 456f;
         private static readonly Rect HeaderLocalBounds = new Rect(24f, 24f, 456f, 52.8f);
+        // [수리] 64:119 Detail PanelHeader w=528(24,24,528,52.8) — 공용 456과 Δ72(상세 패널 576폭 전용).
+        private static readonly Rect DetailHeaderLocalBounds = new Rect(24f, 24f, 528f, 52.8f);
         private static readonly Rect TabsLocalBounds = new Rect(24f, 96f, 456f, 37.2f);
         private static readonly Rect CombinationLocalBounds = new Rect(24f, 152.4f, 456f, 194.4f);
         private static readonly Rect RecipeLocalBounds = new Rect(24f, 386.4f, 456f, 419.2f);
@@ -85,6 +108,11 @@ namespace ProjectName.UI.Toolkit
         private readonly PlayerInventory.ItemData[] _slots = new PlayerInventory.ItemData[3];
         private RecipeTab _tab = RecipeTab.All;
         private RecipeCatalog.RecipeDef? _selectedRecipe;
+        // ── [246차] 고스트 프리뷰 상태 — 좌클릭=보기/설명 · 우클릭=배치/제거 UX(사용자 승인 2026-12-02) ──
+        //    구 SelectRecipe 인벤 자동 채움 폐지 → 레시피 선택 시 슬롯 3칸에 필요 cats 대표 재료를 반투명 고스트로 표시.
+        private RecipeCatalog.RecipeDef? _ghostRecipe;   // 고스트 표시 대상 레시피(선택 상태 — 폴링 갱신 대응)
+        private readonly PlayerInventory.ItemData[] _ghostItems = new PlayerInventory.ItemData[3];   // 슬롯별 대표 재료(인벤 보유분 스캔, 부재 시 null=테두리만)
+        private PlayerInventory.ItemData _detailOverride;   // 좌클릭 선택 재료 상세 — 배치/제거/재선택 시 해제(폴링 갱신에도 유지)
 
         // ===== 레퍼런스 =====
         private readonly Label[] _slotLabels = new Label[3];
@@ -106,6 +134,7 @@ namespace ProjectName.UI.Toolkit
         private VisualElement _recipeListHost;
         private VisualElement _ingGridHost;
         private VisualElement _craftPanel;
+        private readonly CraftCompletionFxPlayer _craftFx = new CraftCompletionFxPlayer();   // [241차] 공용 연출 플레이어 — 순수 장식(로직 결합 금지), 크래프트 계열 전 창 공용
         private VisualElement _detailPanel;
         private VisualElement _storagePanel;
         private VisualElement _detailItemIcon;
@@ -182,7 +211,7 @@ namespace ProjectName.UI.Toolkit
         private void BuildPanelHeaders()
         {
             AddPanelHeader(_craftPanel, "요리 제작", "COOKING", HeaderLocalBounds, true);
-            AddPanelHeader(_detailPanel, "요리 정보", "RECIPE", HeaderLocalBounds, true);   // [144차 P2-COOK C22] 64:121-122 진실 문구
+            AddPanelHeader(_detailPanel, "요리 정보", "RECIPE", DetailHeaderLocalBounds, true);   // [144차 P2-COOK C22] 64:121-122 진실 문구 · [수리] 64:119 헤더 폭 456→528
             AddPanelHeader(_storagePanel, "재료 가방", "INGREDIENTS", HeaderLocalBounds, true);
         }
 
@@ -247,11 +276,11 @@ namespace ProjectName.UI.Toolkit
                 placeholder.style.marginRight = (i % StorageGridColumns == StorageGridColumns - 1) ? 0f : 9.6f;
                 // [Figma 64:2 GridRow pitch 91.2] 모든 셀 세로 gap 9.6 — 마지막 행도 다음 행 예약 간격 유지
                 placeholder.style.marginBottom = 9.6f;
-                placeholder.style.borderTopWidth = placeholder.style.borderBottomWidth = 1f;
-                placeholder.style.borderLeftWidth = placeholder.style.borderRightWidth = 1f;
-                placeholder.style.borderTopColor = placeholder.style.borderBottomColor = UTKTheme.Stroke;
-                placeholder.style.borderLeftColor = placeholder.style.borderRightColor = UTKTheme.Stroke;
-                placeholder.style.backgroundColor = new StyleColor(UTKTheme.PanelSub);
+                // [수리] 스토리지 셀 스킨 — Figma 64:199 fill #21262D@0.6 · stroke #30363D@0.502 1.2 · r9.6.
+                //   (구 PanelSub 단색 #21262D@1.0 / Stroke #2E343D 1px / radius 부재 — 242차 벤치 64:337 선례 동형 수리).
+                placeholder.style.backgroundColor = new StyleColor(SlotCellFill);
+                UTKTheme.ApplyElementBorder(placeholder);
+                UTKTheme.ApplyRadius(placeholder, 9.6f);
                 // [144차 P2-COOK C37] 64:274-276 빈셀 circle-dashed 28.8 @(26,27) 근사 — ◇ 글리프 폐기.
                 // (V3 SetEmptyIcon 38.4 진실치는 loot 전용 — 본 창은 64:274 진실 28.8 @(26,27) 직접 근사)
                 var emptyMark = new VisualElement { name = "cooking-empty-slot-mark-" + i, pickingMode = PickingMode.Ignore };
@@ -329,15 +358,29 @@ namespace ProjectName.UI.Toolkit
                 entry.style.marginRight = 0f;
                 entry.style.marginTop = 0f;
                 entry.style.marginBottom = 0f;
+                // [수리] 점유 셀 — 100% 오버레이 슬롯이 .utk-slot USS 배경(#0D1015@0.902·2px)으로 셀 프레임을 덮으므로
+                // 셀과 동일 프레임 스타일(bg/r9.6/stroke 1.2)을 슬롯 인스턴스에도 지정(242차 벤치 64:337 선례, Figma 64:199).
+                entry.style.backgroundColor = new StyleColor(SlotCellFill);
+                UTKTheme.ApplyElementBorder(entry);
+                UTKTheme.ApplyRadius(entry, 9.6f);
                 entry.SetIcon(ItemIconDatabase.GetOrCreateIcon(items[i].item));
                 entry.SetCount(items[i].count);
                 entry.SetRank(UTKRarity.ClassForIndex((int)items[i].item.rarity));
+                // [수리] 셀 내부 지오메트리 — 아이콘 38.4² 중앙(균등 인셋 21.6, Figma 64:201). 구 100%×100% 채움 폐기.
+                entry.ApplyFigmaSlotGeometry(StorageCellIconSize, StorageCellIconInset);
+                // [수리] 보유셀 상단 스트립 h3.6(64:200) — 재료 등급 실데이터(TierColorFor, 위조 금지).
+                entry.SetTierStrip(true, TierColorFor((int)items[i].item.rarity));
                 entry.tooltip = items[i].item.displayName;
                 entry.pickingMode = PickingMode.Position;
                 entry.RegisterCallback<PointerDownEvent>(evt =>
                 {
-                    if (evt.button == 1) return;
-                    PlaceIngredient(ingredient);
+                    if (evt.button == 1)
+                        PlaceIngredient(ingredient);   // [246차] 우클릭 = 배치 (좌클릭 반전)
+                    else if (evt.button == 0)
+                    {
+                        _detailOverride = ingredient;   // [246차] 좌클릭 = 재료 상세 오버라이드
+                        ShowIngredientDetail(ingredient);
+                    }
                 });
                 _storageCells[i].Add(entry);
             }
@@ -421,6 +464,8 @@ namespace ProjectName.UI.Toolkit
             footer.style.height = StorageFooterLocalBounds.height;
             footer.style.flexShrink = 0f;
             footer.style.flexDirection = FlexDirection.Column;
+            // [수리] 64:327 StorageFooter stroke #30363D@0.502 1.2 — 보더 신설(구 무보더).
+            UTKTheme.ApplyElementBorder(footer);
 
             var weightRow = new VisualElement { name = "cooking-storage-capacity-row" };
             weightRow.style.position = Position.Absolute;
@@ -431,8 +476,9 @@ namespace ProjectName.UI.Toolkit
             weightRow.style.flexDirection = FlexDirection.Row;
             weightRow.style.alignItems = Align.Center;
             weightRow.style.justifyContent = Justify.SpaceBetween;
-            // [144차 P2-COOK C38/C39] 64:332 문구 "재료 적재 중량" — 값은 무게 데이터 부재 → "—" 슬롯 유지(D7).
-            var weightTitle = new Label("재료 적재 중량") { name = "cooking-storage-weight-title" };
+            // [수리] 64:332 문구 "가방 적재 중량"(WeaponForge StorageFooterWeightLabel 63:302 동일 문구) — 구 "재료 적재 중량" 폐기.
+            // 값은 무게 데이터 부재 → "—" 슬롯 유지(D7).
+            var weightTitle = new Label("가방 적재 중량") { name = "cooking-storage-weight-title" };
             weightTitle.style.fontSize = 15.6f;   // [C38] 12→15.6
             weightTitle.style.color = new StyleColor(UTKColor.TextSecondary);
             weightRow.Add(weightTitle);
@@ -506,27 +552,43 @@ namespace ProjectName.UI.Toolkit
                 var cell = new UTKSlot { name = "cooking-input-slot-" + idx };
                 cell.style.width = SlotSize;
                 cell.style.height = SlotSize;
+                // [수리] 입력셀 스킨 — Figma 64:36 fill #21262D@0.6 · stroke #30363D@0.502 1.2 · r9.6
+                //   (.utk-slot USS 기본 #0D1015@0.902·2px 교체 — 244차 레시피 행 64:72 선례 복제).
+                cell.style.backgroundColor = new StyleColor(SlotCellFill);
+                UTKTheme.ApplyElementBorder(cell);
+                UTKTheme.ApplyRadius(cell, 9.6f);
+                // [243차] 입력셀 내부 지오메트리 — 아이콘 33.6² 중앙(균등 인셋 21.6, Figma 64:38). 현 100% 호스트 불일치 수리.
+                cell.ApplyFigmaSlotGeometry(InputSlotIconSize, InputSlotIconInset);
                 holder.Add(cell);
                 _slotCells[i] = cell;
 
                 var lbl = new Label("—") { name = "cooking-input-count-" + idx };
                 lbl.style.position = Position.Absolute;
-                lbl.style.left = 0f;
-                lbl.style.top = 55f;   // [144차 P2-COOK C11] 64:41 Count top 59.8→55
-                lbl.style.width = SlotSize;
+                lbl.style.top = CountTopInset;   // [243차] 64:41 Count top 55→55.2(진실치 소수 1자리, CountTopInset=55.2f)
+                // [수리] 64:41/47/53 Count 우측정렬 — 우측 인셋 6.8~7.2 → ≈7(구 left 0·width 76.8·MiddleCenter 폐기, Δx 최대 ≈19.2).
+                lbl.style.right = CountRightInset;
                 lbl.style.height = 17f;
                 lbl.style.fontSize = 13.2f;   // [144차 P2-COOK C11] 12→13.2(GeistMono600 폴백)
                 lbl.style.unityFont = GetGeistMonoFont();
                 lbl.style.color = new StyleColor(UTKColor.TextSecondary);
-                lbl.style.unityTextAlign = TextAnchor.MiddleCenter;
+                lbl.style.unityTextAlign = TextAnchor.UpperRight;   // [수리] 우측정렬(구 MiddleCenter)
                 holder.Add(lbl);
                 _slotLabels[i] = lbl;
 
                 cell.RegisterCallback<PointerDownEvent>(evt =>
                 {
-                    if (evt.button != 1) return;
-                    _slots[idx] = null;
-                    RefreshAll();
+                    if (evt.button == 0)
+                    {
+                        _detailOverride = _slots[idx] ?? _ghostItems[idx];   // [246차] 좌클릭 = 배치 재료(엔 고스트 대표) 상세 오버라이드
+                        if (_detailOverride != null)
+                            ShowIngredientDetail(_detailOverride);
+                    }
+                    else if (evt.button == 1)
+                    {
+                        _detailOverride = null;   // [246차] 우클릭 = 슬롯 해제 + 상세 오버라이드 해제
+                        _slots[idx] = null;
+                        RefreshAll();
+                    }
                 });
             }
 
@@ -549,7 +611,12 @@ namespace ProjectName.UI.Toolkit
             _resultCell = new UTKSlot { name = "cooking-result-slot" };
             _resultCell.style.width = 91.2f;
             _resultCell.style.height = 91.2f;
+            // [수리] 64:58 결과셀 fill #30363D@0.8(.utk-slot USS 기본 #0D1015@0.902 교체 — 보더 Accent 1.8·r9.6은 기존 일치).
+            _resultCell.style.backgroundColor = new StyleColor(ResultCellFill);
             UTKTheme.ApplyElementBorder(_resultCell, UTKTheme.Accent, 1.8f);   // [144차 P2-COOK C13] 64:58 #58A6FF 1.8(UTKSlot 기본 2px #2E343D 교체)
+            // [243차] 결과셀 내부 지오메트리 — 아이콘 43.2² 중앙(균등 인셋 24, Figma 64:58).
+            // 결과셀 카운트는 Figma 64:58에 노드가 없으므로 표시하지 않음(SetCount 미호출 — Figma 정합 우선).
+            _resultCell.ApplyFigmaSlotGeometry(ResultSlotIconSize, ResultSlotIconInset);
             resultHolder.Add(_resultCell);
             _resultNameLabel = new Label("—");
             _resultNameLabel.style.position = Position.Absolute;
@@ -927,18 +994,29 @@ namespace ProjectName.UI.Toolkit
             {
                 var item = _slots[i];
                 // [144차 P2-COOK C11] 64:41 Count 형식 "보유/요구" — 보유=인벤토리 실보유량, 요구=1(제작 시 슬롯당 1개 차감).
-                _slotLabels[i].text = item != null
-                    ? $"{(PlayerInventory.Instance != null ? PlayerInventory.Instance.GetItemCount(item.id) : 0)}/1"
-                    : "—";
                 if (item != null)
                 {
+                    _slotLabels[i].text = $"{(PlayerInventory.Instance != null ? PlayerInventory.Instance.GetItemCount(item.id) : 0)}/1";
                     _slotCells[i].SetIcon(ItemIconDatabase.GetOrCreateIcon(item));
                     _slotCells[i].SetRank(UTKRarity.ClassForIndex((int)item.rarity));
+                    _slotCells[i].SetTierStrip(true, TierColorFor((int)item.rarity));   // [수리] 64:37/43/49 입력셀 상단 스트립 h3.6 — 배치 재료 등급 실데이터(위조 금지)
+                    continue;
                 }
-                else
+                // [246차] 고스트 프리뷰 — 미배치 슬롯에 필요 cats 대표 재료 반투명 표시(실배치 아님).
+                // 폴링 갱신(300ms)에도 유지되도록 본 갱신 경로에서 재적용(SetGhostIcon 멱등).
+                var ghost = _ghostItems[i];
+                if (_ghostRecipe.HasValue && i < _ghostRecipe.Value.cats.Length)
                 {
-                    _slotCells[i].SetIcon(null);
+                    var inv = PlayerInventory.Instance;
+                    int held = ghost != null && inv != null ? inv.GetItemCount(ghost.id) : 0;
+                    _slotLabels[i].text = ghost != null ? held + "/1" : "요구 1";   // 대표 아이콘 부재 시 요구 텍스트 폴백(테두리만)
+                    _slotCells[i].SetGhostIcon(ghost != null ? ItemIconDatabase.GetOrCreateIcon(ghost) : null);
+                    _slotCells[i].SetTierStrip(false, Color.clear);   // [수리] 고스트는 미배치 프리뷰 — 스트립 미표시(64:37은 실배치 셀 진실)
+                    continue;
                 }
+                _slotLabels[i].text = "—";
+                _slotCells[i].SetIcon(null);   // 고스트 미활성 슬롯 — 기존 경로(SetIcon이 잔여 고스트 원복)
+                _slotCells[i].SetTierStrip(false, Color.clear);   // [수리] 빈 슬롯 — 스트립 숨김(표시 이력 정리)
             }
         }
 
@@ -953,28 +1031,29 @@ namespace ProjectName.UI.Toolkit
                 _rateValueLabel.text = "100%";                                        // [C14] 우측 값만 갱신
                 _rateValueLabel.style.color = new StyleColor(CookValueGreen);         // #56D364
                 _resultCell.SetIcon(ItemIconDatabase.GetOrCreateIcon(_selectedDetailItem));
-                _resultCell.SetCount(1);
+                _resultCell.SetTierStrip(true, TierColorFor((int)_selectedDetailItem.rarity));   // [수리] 64:59 결과셀 상단 스트립 h3.6 — dish 등급 실데이터(위조 금지)
+                // [243차] 결과셀 SetCount(1) 제거 — Figma 64:58에 카운트 노드가 없음(데이터 위조 금지 — Figma 정합 우선).
                 _resultNameLabel.text = selected.name;
-                _detailLabel.text = selected.name;
-                // [144차 P2-COOK C26] TierBadge — 선택 dish 등급 실데이터(DishDatabase)로 재구축.
-                _detailTierBadgeHost.Clear();
-                _detailTierBadgeHost.Add(UTKTheme.CreateTierBadge(
-                    _selectedDetailItem.rarity.ToString().ToUpperInvariant(),
-                    TierColorFor((int)_selectedDetailItem.rarity),
-                    "cooking-detail-tier-badge"));
-                var icon = ItemIconDatabase.GetOrCreateIcon(_selectedDetailItem);
-                _detailItemIcon.style.backgroundImage = icon != null ? new StyleBackground(icon) : StyleKeyword.None;
-                _detailStats.text = CategoryKo(selected.cats);
-                _detailIngredients.text = CategoryKo(selected.cats);
-                _detailEffectsLabel.text = string.IsNullOrEmpty(_selectedDetailItem.effects) ? "—" : _selectedDetailItem.effects;
-                _detailDescriptionLabel.text = _selectedDetailItem.description ?? "";
+                RenderRecipeDetail(selected, _selectedDetailItem);   // [246차] 상세 렌더 추출 — 고스트 경로와 공용
                 SetMessage("", UTKColor.TextSecondary);
             }
             else
             {
                 _selectedDetailItem = null;
                 int placed = PlacedCategories().Count;
-                if (placed >= 2)
+                if (_ghostRecipe.HasValue && placed < 2)
+                {
+                    // [246차] 레시피 선택 고스트 상태 — 배치 전에도 선택 요리 상세 유지(폴링 갱신 대응).
+                    // 결과셀은 실매칭 전까지 공백 유지(기존 어휘 — 조합 확정 전 데이터 표기 금지).
+                    var ghostDef = _ghostRecipe.Value;
+                    var ghostDish = BuildDishItem(ghostDef);
+                    _selectedDetailItem = ghostDish;
+                    _rateValueLabel.text = "0%";
+                    _rateValueLabel.style.color = new StyleColor(UTKColor.TextSecondary);
+                    RenderRecipeDetail(ghostDef, ghostDish);
+                    SetMessage("레시피 선택 — 재료를 우클릭으로 배치하세요.", UTKColor.TextSecondary);
+                }
+                else if (placed >= 2)
                 {
                     _rateValueLabel.text = "0%";
                     _rateValueLabel.style.color = new StyleColor(UTKColor.HealthRed);
@@ -987,15 +1066,42 @@ namespace ProjectName.UI.Toolkit
                     SetMessage("재료 2~3개를 배치하세요.", UTKColor.TextSecondary);
                 }
                 _resultCell.SetIcon(null);
+                _resultCell.SetTierStrip(false, Color.clear);   // [수리] 미매칭 — 결과셀 스트립 숨김(64:59는 매칭 결과셀 진실)
                 _resultNameLabel.text = "—";
-                _detailLabel.text = "레시피를 선택하세요.";
-                _detailItemIcon.style.backgroundImage = StyleKeyword.None;
-                _detailTierBadgeHost.Clear();   // [C26] 미선택 — 배지 숨김
-                _detailStats.text = "—";
-                _detailIngredients.text = "—";
-                _detailEffectsLabel.text = "—";
-                _detailDescriptionLabel.text = "";
+                if (!_ghostRecipe.HasValue)
+                {
+                    _detailLabel.text = "레시피를 선택하세요.";
+                    _detailItemIcon.style.backgroundImage = StyleKeyword.None;
+                    _detailTierBadgeHost.Clear();   // [C26] 미선택 — 배지 숨김
+                    _detailStats.text = "—";
+                    _detailIngredients.text = "—";
+                    _detailEffectsLabel.text = "—";
+                    _detailDescriptionLabel.text = "";
+                }
             }
+
+            // [246차] 좌클릭 선택 재료 상세 — 배치/제거/재선택 시 해제되기 전까지 폴링 갱신에도 유지(최종 우선).
+            if (_detailOverride != null)
+                ShowIngredientDetail(_detailOverride);
+        }
+
+        /// <summary>[246차] 레시피 상세 렌더 — 기존 매칭 경로의 상세 갱신 블록 추출(어휘/노드 무변화).
+        /// 고스트 상태(레시피 선택, 미배치)에서도 동일 상세를 표기하기 위해 공용화.</summary>
+        private void RenderRecipeDetail(RecipeCatalog.RecipeDef recipe, PlayerInventory.ItemData dish)
+        {
+            _detailLabel.text = recipe.name;
+            // [144차 P2-COOK C26] TierBadge — 선택 dish 등급 실데이터(DishDatabase)로 재구축.
+            _detailTierBadgeHost.Clear();
+            _detailTierBadgeHost.Add(UTKTheme.CreateTierBadge(
+                dish.rarity.ToString().ToUpperInvariant(),
+                TierColorFor((int)dish.rarity),
+                "cooking-detail-tier-badge"));
+            var icon = ItemIconDatabase.GetOrCreateIcon(dish);
+            _detailItemIcon.style.backgroundImage = icon != null ? new StyleBackground(icon) : StyleKeyword.None;
+            _detailStats.text = CategoryKo(recipe.cats);
+            _detailIngredients.text = CategoryKo(recipe.cats);
+            _detailEffectsLabel.text = string.IsNullOrEmpty(dish.effects) ? "—" : dish.effects;
+            _detailDescriptionLabel.text = dish.description ?? "";
         }
 
         private static PlayerInventory.ItemData BuildDishItem(RecipeCatalog.RecipeDef recipe)
@@ -1101,12 +1207,13 @@ namespace ProjectName.UI.Toolkit
             }
         }
 
-        /// <summary>[144차 P2-COOK C19] 64:70-101 RecipeRow — 456×72 행(pad 9.6, 아이콘 슬롯 52.8,
+        /// <summary>[144차 P2-COOK C19 → 244차] 64:70-101 RecipeRow — 456×72 행(pad 9.6, 아이콘 슬롯 52.8,
         /// 이름 16.8/700 + 부제 13.2, 우측 LV./SELECTED 배지 13.2 GeistMono600, 행간 7.2).
         /// 기존 UTKButton h26 텍스트 전용 행 폐기. 클릭 선택 동작 유지.
         /// 레벨 데이터 판정(2026-10-31): RecipeDef/DishDatabase에 요리 레벨 필드 부재 → 우측 "LV. —" 슬롯(위조 금지 D7),
         /// 부제는 실데이터(재료 카테고리명)로 표기. 티어 스트립은 DishDatabase 등급 실데이터 사용.
-        /// 아이콘 텍스처는 행 2024건 GLB 베이크 비용 문제로 미장착(프레임+티어스트립만 — 보완 시 SetIcon 1줄 연결).</summary>
+        /// [244차] 아이콘 슬롯 내부 정합 — 프레임(r9.6·#21262D@0.6·크롬 스트로크 1.2) + dish 실데이터 아이콘 24²@(14.4,14.4)
+        /// (구 "GLB 베이크 비용 미장착" 판정 철회 — 2026-12-02 사용자 승인 전 창 Figma 정합, ItemIconDatabase 1줄 연결).</summary>
         private VisualElement BuildRecipeRow(RecipeCatalog.RecipeDef def, bool selected)
         {
             var row = new VisualElement { name = "cooking-recipe-row-" + def.id };
@@ -1137,8 +1244,19 @@ namespace ProjectName.UI.Toolkit
             rowCell.style.width = 52.8f;   // 64:72 ItemSlot 52.8×52.8
             rowCell.style.height = 52.8f;
             rowCell.style.marginRight = 12f;   // 64:71 RecipeLeft gap 12
+            // [244차] 셀 프레임 — Figma 64:72 r9.6 · fill #21262D@0.6 · stroke #30363D@0.5 1.2
+            //   (144차 공용 어휘 — .utk-slot USS 기본(#0D1015@0.902·2px)을 행 슬롯 진실치로 교체).
+            rowCell.style.backgroundColor = new StyleColor(RecipeRowCellFill);
+            UTKTheme.ApplyElementBorder(rowCell);
+            UTKTheme.ApplyRadius(rowCell, 9.6f);
             var dish = BuildDishItem(def);   // 티어 실데이터(DishDatabase) — 위조 금지
             rowCell.SetTierStrip(true, TierColorFor((int)dish.rarity));
+            // [244차] 행 아이콘 — Figma 64:72는 아이콘 보유(axe 목업 → 실데이터=dish 아이콘).
+            //   획득 경로는 본 창 기존 선례(_resultCell 등)와 동일 — ItemIconDatabase.GetOrCreateIcon(BuildDishItem(def)).
+            rowCell.SetIcon(ItemIconDatabase.GetOrCreateIcon(dish));
+            // [244차] 아이콘 24²@(14.4,14.4) 지오메트리 — 카운트 노드는 64:72에 없으므로 명시 숨김(빈 텍스트+display None).
+            rowCell.ApplyFigmaSlotGeometry(RecipeRowCellIconSize, RecipeRowCellIconInset);
+            rowCell.SetCount(0);
             rowLeft.Add(rowCell);
 
             var rowText = new VisualElement { name = "cooking-recipe-row-text" };
@@ -1256,36 +1374,80 @@ namespace ProjectName.UI.Toolkit
             return ellipse;
         }
 
-        /// <summary>레시피 선택 — 보유 재료에서 각 카테고리 대표 아이템을 슬롯에 자동 채움.</summary>
+        /// <summary>[246차] 레시피 선택 — 좌클릭=보기/설명 UX(사용자 승인 2026-12-02).
+        /// 구 인벤 자동 채움 루프(_slots[slotIdx++] 채움) 폐지 →
+        /// ①슬롯 3칸 고스트 프리뷰(필요 cats 대표 재료 아이콘 — 보유분 스캔, 부재 시 테두리만+요구 텍스트)
+        /// ②중앙 상세창에 결과 요리 설명(RefreshRateAndDetail 고스트 분기 — _ghostRecipe 연결)
+        /// ③우클릭 배치 안내 메시지. 실배치는 재료 그리드/보관함 우클릭 경로.</summary>
         private void SelectRecipe(RecipeCatalog.RecipeDef def)
         {
             _selectedRecipeId = def.id;   // [144차 P2-COOK C19] 목록 SELECTED 배지 동기화
             Debug.Log($"[CookingUTK] 레시피 선택: {def.name} ({def.id})");
-            for (int i = 0; i < 3; i++) _slots[i] = null;
+            _detailOverride = null;   // [246차] 재선택 — 좌클릭 재료 상세 오버라이드 해제
+            for (int i = 0; i < 3; i++) { _slots[i] = null; _ghostItems[i] = null; }
+            _ghostRecipe = def;
+            ApplyGhostPreview(def);
 
+            RefreshAll();   // 고스트 상세/안내 메시지는 RefreshRateAndDetail 고스트 분기가 표기
+        }
+
+        /// <summary>[246차] 고스트 대표 재료 결정 — RecipeDef에는 재료 id 필드가 없고(id/name/cats만),
+        /// 카테고리→아이템 정적 매핑 DB도 부재(2026-12-02 실측) → 인벤 보유 재료 스캔으로 대표 아이콘 확정
+        /// (ResolveCategory 일치 우선). 보유분 부재 시 SetGhostIcon(null) = 테두리만 + "요구 1" 텍스트 폴백
+        /// (RefreshSlotRow 고스트 분기 — 데이터 위조 없는 진실 표기).</summary>
+        private void ApplyGhostPreview(RecipeCatalog.RecipeDef def)
+        {
             var inv = PlayerInventory.Instance;
+            var held = new List<PlayerInventory.ItemData>();
             if (inv != null)
             {
                 var slots = inv.GetAllSlots();
-                int slotIdx = 0;
-                for (int c = 0; c < def.cats.Length && slotIdx < 3; c++)
-                {
-                    for (int i = 0; i < slots.Length; i++)
+                if (slots != null)
+                    foreach (var s in slots)
                     {
-                        var s = slots[i];
                         if (s == null || s.item == null || s.count <= 0) continue;
-                        if (ResolveCategory(s.item) != def.cats[c]) continue;
-                        _slots[slotIdx++] = s.item;
-                        break;
+                        if (ResolveCategory(s.item) == RecipeCatalog.None) continue;
+                        held.Add(s.item);   // foreach(읽기전용) 규약 — 스캔은 목록 구축 후 단일 순회
                     }
-                }
             }
+            int ghostCount = Mathf.Min(3, def.cats != null ? def.cats.Length : 0);
+            for (int i = 0; i < ghostCount; i++)
+            {
+                PlayerInventory.ItemData rep = null;
+                foreach (var candidate in held)
+                {
+                    if (def.cats[i] != RecipeCatalog.None && ResolveCategory(candidate) == def.cats[i]) { rep = candidate; break; }
+                }
+                _ghostItems[i] = rep;
+                _slotCells[i].SetGhostIcon(rep != null ? ItemIconDatabase.GetOrCreateIcon(rep) : null);
+            }
+            for (int i = ghostCount; i < 3; i++)
+            {
+                _ghostItems[i] = null;
+                _slotCells[i].SetGhostIcon(null);   // 프레임만 — cats 부족 슬롯은 고스트 없음(요구 텍스트도 미표기)
+            }
+        }
 
-            RefreshAll();
-            if (_selectedRecipe.HasValue)
-                SetMessage($"'{_selectedRecipe.Value.name}' 재료 배치 완료.", UTKColor.GuildGreen);
-            else
-                SetMessage($"'{def.name}' 재료가 인벤토리에 부족합니다.", UTKColor.HealthRed);
+        /// <summary>[246차] 재료 상세(좌클릭) — 가방 셀/입력 슬롯의 재료 정보를 중앙 상세창에 표기.
+        /// 기존 상세 렌더 어휘(_detailLabel/_detailTierBadgeHost/_detailItemIcon/_detailStats/_detailIngredients/
+        /// _detailEffectsLabel/_detailDescriptionLabel) 재사용 — 신규 노드 0. 우클릭 배치/제거 계약과 분리.</summary>
+        private void ShowIngredientDetail(PlayerInventory.ItemData item)
+        {
+            if (item == null) return;
+            _detailLabel.text = !string.IsNullOrEmpty(item.displayName) ? item.displayName : item.id;
+            _detailTierBadgeHost.Clear();
+            _detailTierBadgeHost.Add(UTKTheme.CreateTierBadge(
+                item.rarity.ToString().ToUpperInvariant(),
+                TierColorFor((int)item.rarity),
+                "cooking-detail-tier-badge"));
+            var icon = ItemIconDatabase.GetOrCreateIcon(item);
+            _detailItemIcon.style.backgroundImage = icon != null ? new StyleBackground(icon) : StyleKeyword.None;
+            _detailStats.text = item.category.ToString();
+            var inv = PlayerInventory.Instance;
+            int heldCount = inv != null ? inv.GetItemCount(item.id) : 0;
+            _detailIngredients.text = "보유 수량: " + heldCount;
+            _detailEffectsLabel.text = string.IsNullOrEmpty(item.effects) ? "—" : item.effects;
+            _detailDescriptionLabel.text = item.description ?? "";
         }
 
         // =====================================================================
@@ -1351,8 +1513,13 @@ namespace ProjectName.UI.Toolkit
                 cell.tooltip = invSlot.item.displayName;
                 cell.RegisterCallback<PointerDownEvent>(evt =>
                 {
-                    if (evt.button == 1) return;
-                    PlaceIngredient(invSlot.item);
+                    if (evt.button == 1)
+                        PlaceIngredient(invSlot.item);   // [246차] 우클릭 = 배치 (좌클릭 반전)
+                    else if (evt.button == 0)
+                    {
+                        _detailOverride = invSlot.item;   // [246차] 좌클릭 = 재료 상세 오버라이드
+                        ShowIngredientDetail(invSlot.item);
+                    }
                 });
                 _ingGridHost.Add(cell);
             }
@@ -1361,6 +1528,7 @@ namespace ProjectName.UI.Toolkit
         /// <summary>재료를 첫 빈 슬롯에 배치 (중복 카테고리는 기존 슬롯 교체).</summary>
         private void PlaceIngredient(PlayerInventory.ItemData item)
         {
+            _detailOverride = null;   // [246차] 배치 시 좌클릭 상세 오버라이드 해제
             var cat = ResolveCategory(item);
             if (cat == RecipeCatalog.None)
             {
@@ -1453,8 +1621,14 @@ namespace ProjectName.UI.Toolkit
             cheerDriver?.TriggerCheer();
             Debug.Log($"[CookingUTK] 요리 성공: {string.Join(" + ", cats.ToArray())} → {r.name} ({r.id})");
 
-            for (int i = 0; i < 3; i++) _slots[i] = null;
+            for (int i = 0; i < 3; i++) { _slots[i] = null; _ghostItems[i] = null; }
+            _ghostRecipe = null;      // [246차] 고스트 프리뷰 해제
+            _detailOverride = null;   // [246차] 성공 토스트가 고스트 안내로 덮이는 것 방지
             RefreshAll();
+
+            // [241차] 요리 성공 3페이즈 연출 — 로직(차감/지급/책갈피/경험치/토스트/슬롯 해제/RefreshAll) 전부 실행 후 순수 장식 시작.
+            // 이 창은 판정 후 실패 분기가 없다(미매칭 조합은 로직 전 사전 리턴 — 연출 대상 아님) → 성공 전용 배선.
+            _craftFx.PlaySuccess(this, _slotCells, _craftPanel, _resultCell);
         }
 
         private void SetMessage(string message, Color color)
@@ -1483,10 +1657,17 @@ namespace ProjectName.UI.Toolkit
             }
             ApplyFigmaBounds();
             for (int i = 0; i < 3; i++) _slots[i] = null;
+            _detailOverride = null;   // [246차] 개방 시 좌클릭 상세 오버라이드 초기화
             SetMessage("", UTKColor.TextSecondary);
             RefreshAll();
             StartRefreshLoop();
             Debug.Log("[CookingUTK] 요리 창 열림");
+        }
+
+        protected override void OnWindowClosed()
+        {
+            base.OnWindowClosed();
+            _craftFx.Cleanup(_slotCells, _craftPanel, _resultCell);   // [241차] 연출 중 창 닫힘 — 잔여 오버레이 제거·scale 원복 플레이어 위임(재창 시 기존 렌더 무변화)
         }
 
         private void OnCanvasRootGeometryChanged(GeometryChangedEvent evt) => ApplyFigmaBounds();

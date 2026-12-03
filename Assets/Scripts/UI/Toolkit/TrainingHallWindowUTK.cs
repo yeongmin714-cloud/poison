@@ -89,6 +89,46 @@ namespace ProjectName.UI.Toolkit
             BuildRightPanel();
             BuildHelpBar();
             RegisterKeyTick();
+            ApplyGlassChrome();   // [G2-269:322] 창 본체(병사 명부/훈련 진행 패널) 크롬 V8 단일값 글래스 오버라이드 — 루트는 투명 호스트 계약 유지(무수정)
+        }
+
+        // =====================================================================
+        //  [G2-269:322] 창 본체 크롬 — V8 단일값 글래스 오버라이드(시각 전용, 기능 무관)
+        // =====================================================================
+
+        /// <summary>[G2-269:322] 창 본체(SoldierRoster/TrainingProgress) 크롬 글래스 리스타일 — 생성 시 1회(ctor 말미 호출).
+        /// 루트는 투명 호스트 계약(backgroundColor alpha0 — 79행) 유지·무수정(G1 ShopWindow 선례).
+        /// 기존 본체 대입(PanelBg #13181F 불투명 · Chrome r14 w1) 라인은 유지하고 아래에서 공용 V8 단일값으로
+        /// 오버라이드 승계(원본 라인 삭제 대신 최소 변경): fill #161B22@0.702(UTKTheme.GlassPanelFill) ·
+        /// 4면 보더 1.2(UTKTheme.GlassStrokeWidth) #30363D@0.502(UTKTheme.GlassPanelStroke) · r14.4(UTKTheme.GlassRadius).
+        /// 내부 칩/버튼/카드(#191F27·#0F141B·white@2% 인셋 등)는 무수정 — 본체 배경만.</summary>
+        private void ApplyGlassChrome()
+        {
+            // ── 좌 패널 병사 명부 — fill 글래스 V8 단일값 · 보더 1.2 #30363D@0.502 · r14.4 ──
+            var roster = this.Q("SoldierRoster");
+            if (roster != null)
+            {
+                roster.style.backgroundColor = new StyleColor(UTKTheme.GlassPanelFill);
+                roster.style.borderTopWidth = roster.style.borderBottomWidth = UTKTheme.GlassStrokeWidth;
+                roster.style.borderLeftWidth = roster.style.borderRightWidth = UTKTheme.GlassStrokeWidth;
+                roster.style.borderTopColor = roster.style.borderBottomColor = new StyleColor(UTKTheme.GlassPanelStroke);
+                roster.style.borderLeftColor = roster.style.borderRightColor = new StyleColor(UTKTheme.GlassPanelStroke);
+                roster.style.borderTopLeftRadius = roster.style.borderTopRightRadius = UTKTheme.GlassRadius;
+                roster.style.borderBottomLeftRadius = roster.style.borderBottomRightRadius = UTKTheme.GlassRadius;
+            }
+
+            // ── 우 패널 훈련 진행 현황 — 좌 패널과 동일 V8 단일값 글래스 크롬 ──
+            var progress = this.Q("TrainingProgress");
+            if (progress != null)
+            {
+                progress.style.backgroundColor = new StyleColor(UTKTheme.GlassPanelFill);
+                progress.style.borderTopWidth = progress.style.borderBottomWidth = UTKTheme.GlassStrokeWidth;
+                progress.style.borderLeftWidth = progress.style.borderRightWidth = UTKTheme.GlassStrokeWidth;
+                progress.style.borderTopColor = progress.style.borderBottomColor = new StyleColor(UTKTheme.GlassPanelStroke);
+                progress.style.borderLeftColor = progress.style.borderRightColor = new StyleColor(UTKTheme.GlassPanelStroke);
+                progress.style.borderTopLeftRadius = progress.style.borderTopRightRadius = UTKTheme.GlassRadius;
+                progress.style.borderBottomLeftRadius = progress.style.borderBottomRightRadius = UTKTheme.GlassRadius;
+            }
         }
 
         // =====================================================================
