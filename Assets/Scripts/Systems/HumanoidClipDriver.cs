@@ -463,6 +463,14 @@ namespace ProjectName.Systems
         /// 트리거발 상태 진행 중엔 무손상.</summary>
         private void CrossFadeSequenceExit()
         {
+            // [252차 P-C] 탑승 공격 복귀 — 콤보 종료 복귀처가 Idle/BowIdle 대신 SitHold(탑승 자세 유지 계약).
+            //   SitHold 진출 전이 전무(Player_AC 실측, [215차 P-M2])라 재진입은 CrossFade가 유일 수단.
+            //   미탑승 경로는 기존 그대로 무변경.
+            if (IsMountedPose)
+            {
+                _anim.CrossFade("SitHold", ComboExitBlend, 0);
+                return;
+            }
             _anim.CrossFade(_bowStanceActive ? "BowIdle" : MeleeComboExitStateName, ComboExitBlend, 0);
         }
 
@@ -1277,6 +1285,22 @@ namespace ProjectName.Systems
                     SetSwingTrailEmitting(false);
                 }
                 _prevAttackStateHash = -1;
+            }
+
+            // [252차 P-C] 탑승 공격 복귀 모니터 — 원샷 공격/피격 클립이 착지 상태로 빠지는 순간 SitHold 재진입.
+            //   근거(Player_AC 실측): AttackThrust/AttackBase/Attack/ArcheryShot/HitLight → Idle(무조건),
+            //   DrawShoot → BowAimedF, BowAimed*·BowBack* → BowIdle(Speed=0 조건). 공격 클립 재생 중
+            //   (WeaponCombo/AttackThrust/ArcheryShot/DrawShoot)과 SitDown/SitHold/SitUp에는 개입 금지.
+            //   게이트 판정 실측: UpdatePlayer 지역변수 mountedLocomotionGate(:1048, IsMountedPose 소비
+            //   게이트 단일 판정)가 동일 메서드 내 접근 가능 — 이를 그대로 소비(별도 프로퍼티 재판정 불필요).
+            if (mountedLocomotionGate && !_anim.IsInTransition(0))
+            {
+                var mountLandState = _anim.GetCurrentAnimatorStateInfo(0);
+                if (mountLandState.IsName("Idle") || mountLandState.IsName("BowIdle")
+                    || mountLandState.IsName("BowAimedF") || mountLandState.IsName("BowAimedB")
+                    || mountLandState.IsName("BowAimedL") || mountLandState.IsName("BowAimedR")
+                    || mountLandState.IsName("BowBackAimed") || mountLandState.IsName("BowBack1"))
+                    _anim.CrossFade("SitHold", 0.15f, 0);
             }
 
             // 구르기 — 상승엣지 1회 ([132차] LastRollKind 방향 분기 / [134차 E4] 측면은 롤클립 미재생 —

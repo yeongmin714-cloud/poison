@@ -111,13 +111,19 @@ namespace ProjectName.Tests.EditMode
         // ── 배선 소스 어서션 (HudBottomAnchorTests 선례) ──
 
         [Test]
-        public void PlayerMovement_FKey_RoutesSoldierToFigmaPanel()
+        public void PlayerMovement_FKey_RoutesSoldierToCircularWindow()
         {
+            // [252차] 계약 진화 — F키 병사 분기는 피그마 315:138 원형 상호작용창(SoldierInteractUTK) 직접 개방으로
+            //   갱신(사용자 지시: 병사 옆에 원형 상호작용창이 직접 부착). 병사 분기 핀만 갱신 —
+            //   영주/아레나/마을NPC/주민 분기의 통합 패널 브리지 핀은 무변경 유지.
             var src = System.IO.File.ReadAllText("Assets/Scripts/Systems/PlayerMovement.cs");
+            Assert.That(src, Does.Contain("SoldierInteractBridge.RaiseInteract(nearest);"),
+                "F키 병사 분기가 원형 상호작용창(SoldierInteractUTK) 직접 개방 브리지로 라우팅되어야 한다.");
+            Assert.That(src, Does.Contain("[252차] F키(병사 근처)"),
+                "252차 F키 원형창 직접 개방 마커가 있어야 한다.");
+            // 병사 외 대상(영주/아레나/마을NPC/주민) F키 분기 — 통합 패널 브리지 유지(무변경 핀).
             Assert.That(src, Does.Contain("RaiseTargetInteraction("),
-                "F키 병사 분기가 피그마 상호작용 패널(InteractionPanelUTK) 브리지로 라우팅되어야 한다.");
-            Assert.That(src, Does.Contain("[68차 P1]"),
-                "68차 F키 교체 마커가 있어야 한다.");
+                "병사 외 F키 분기(영주/아레나/NPC/주민)는 통합 패널 브리지를 유지해야 한다.");
         }
 
         [Test]

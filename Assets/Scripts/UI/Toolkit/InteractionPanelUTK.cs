@@ -764,6 +764,8 @@ namespace ProjectName.UI.Toolkit
         /// 기존 중심 거리 판정(≤120px)과 병기(머리 위 시맨틱 계약 전용 판정).
         /// [101차 F-1] 본체 실측 대조 판정 병기 — 배치에 쓴 앵커 좌표와 본체 실측 좌표(직접 투영 경로)를
         /// 별도 산출해 대조(자기참조 방지): 몸중심 x 편차 ≤20px AND 패널하단↔머리 y ≤24px = 부착(성공).
+        /// [252차] 배치 실패 판정 시 진단 suffix 병기 — projCam/targetWorld/anchorWorld/unlayout
+        /// (실패 판정 때만 로그 말미 1줄 추가 — 성공/판정불가 시 출력 없음).
         /// </summary>
         private void LogPlacementVerify(Vector2? screenPx, string path, string reason = null)
         {
@@ -823,7 +825,68 @@ namespace ProjectName.UI.Toolkit
             }
             // [99차 F-A] A-3 폴백 숨김 사유 부기 — reason 존재 시 검증 로그 말미에 병기(비가시숨김/재표시).
             string reasonSuffix = string.IsNullOrEmpty(reason) ? "" : $" 사유={reason}";
-            Debug.Log($"[InteractionPanelUTK] [97차 F3] 부착 검증 — 경로={path} npc screenPx={px} panel worldBound=({wb.x:F0},{wb.y:F0},{wb.width:F0}x{wb.height:F0}) 배치=({style.left.value.value:F0},{style.top.value.value:F0}) {verdict} [100차 F-1] {semantic}{reasonSuffix} [101차 F-1] {bodyVerdict}");
+            // [252차] 배치 실패 진단 suffix — 실패 판정일 때만 로그 말미 병기(성공 시 출력 없음 — 스팸 방지).
+            //   로그 표시 전용 게이트(판정 로직/분기 무변경): 판정 문자열의 "(실패" 토큰으로 ①부착 거리
+            //   초과(AttachVerifyMaxDistancePx 120px) 또는 ②본체부착 실패만 통과 — "측정실패(…)" 등
+            //   판정불명 문자열은 토큰 미포함으로 제외.
+            string diagSuffix = verdict.Contains("(실패") || bodyVerdict.Contains("(실패")
+                ? BuildPlacementFailProbeSuffix(wb)
+                : "";
+            Debug.Log($"[InteractionPanelUTK] [97차 F3] 부착 검증 — 경로={path} npc screenPx={px} panel worldBound=({wb.x:F0},{wb.y:F0},{wb.width:F0}x{wb.height:F0}) 배치=({style.left.value.value:F0},{style.top.value.value:F0}) {verdict} [100차 F-1] {semantic}{reasonSuffix} [101차 F-1] {bodyVerdict}{diagSuffix}");
+        }
+
+        /// <summary>
+        /// [252차] 배치 실패 진단 덤프 — 부착/본체부착 실패 로그 말미 1회 병기, 4정보 한 줄 수집(근원 후보
+        /// ①프로젝션 카메라≠실렌더 카메라 ②첫 프레임 worldBound 0x0 배치 판별용). 판정 로직 무변경 —
+        /// 로그 표시 전용 프로브.
+        ///  ① projCam — 투영에 실제 사용한 카메라 실측. TargetScreenProjector.TryProject는 카메라 참조를
+        ///     반환하지 않고(out camName=문자열, 호출처는 out _ 폐기 — [97차 F3]/[101차 F-1] 소스핀이 호출
+        ///     형태 보호) 유틸과 동일 결정 순서를 재현해 실측: Camera.main 우선 → allCameras 최초 z>0
+        ///     (동일 프레임·동일 앵커라 동일 선정 — IsValidScreenPoint 재사용). 부재 시 null 명시.
+        ///  ② targetWorld — _trackedTarget 월드좌표 실측(transform.position).
+        ///  ③ anchorWorld — 본체앵커 실측치. 본 패널에는 앵커 UI 요소가 없고([101차 F-1] 본체 단일 앵커)
+        ///     _bodyAnchorProxy Transform 월드점이 앵커 단일소스(worldBound center 대응 실측치) —
+        ///     PlaceAtTarget 동일 스택(:456 대입)이라 로그 시점값 = 투영에 쓴 값(스테일 없음).
+        ///  ④ unlayout=1 — 패널 worldBound 0x0(첫 프레임 미레이아웃) 마커 — 판정 로직 무변경, 표시만.
+        /// </summary>
+        private string BuildPlacementFailProbeSuffix(Rect wb)
+        {
+            var proxy = _bodyAnchorProxy;
+            string anchorInfo = proxy != null
+                ? $"({proxy.position.x:F1},{proxy.position.y:F1},{proxy.position.z:F1})"
+                : "(null)";
+            // ① projCam — 유틸 계약 동일 순서 재현(Camera.main → allCameras 최초 z>0 — TargetScreenProjector 무수정).
+            Camera projCam = null;
+            if (proxy != null)
+            {
+                Vector3 anchorW = proxy.position;
+                Camera main = Camera.main;
+                if (main != null)
+                {
+                    Vector3 vp = main.WorldToScreenPoint(anchorW);
+                    if (IsValidScreenPoint(vp) && vp.z > 0f) projCam = main;
+                }
+                if (projCam == null)
+                {
+                    var all = Camera.allCameras;
+                    for (int i = 0; i < all.Length && projCam == null; i++)
+                    {
+                        Vector3 vp = all[i].WorldToScreenPoint(anchorW);
+                        if (IsValidScreenPoint(vp) && vp.z > 0f) projCam = all[i];
+                    }
+                }
+            }
+            string camInfo = projCam != null
+                ? $"{projCam.name}#{projCam.GetInstanceID()} ({projCam.transform.position.x:F1},{projCam.transform.position.y:F1},{projCam.transform.position.z:F1})"
+                : "null";
+            // ② targetWorld — _trackedTarget 실측(월드좌표).
+            var tracked = _trackedTarget as Component;
+            string targetInfo = tracked != null
+                ? $"({tracked.transform.position.x:F1},{tracked.transform.position.y:F1},{tracked.transform.position.z:F1})"
+                : "(null)";
+            // ④ unlayout — worldBound 0x0 = 첫 프레임 미레이아웃 마커(표시만).
+            string unlayout = wb.width <= 0f && wb.height <= 0f ? " unlayout=1" : "";
+            return $" [252차] projCam=({camInfo}) targetWorld={targetInfo} anchorWorld={anchorInfo}{unlayout} scene={UnityEngine.SceneManagement.SceneManager.GetActiveScene().name}";
         }
 
         /// <summary>

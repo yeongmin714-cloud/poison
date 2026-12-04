@@ -113,7 +113,13 @@ namespace ProjectName.Systems
                 : ray.direction.normalized;
             Debug.LogWarning($"[BowAim] screen={aimScreenPoint} camera={camera.name} camId={camera.GetInstanceID()} camPos={camera.transform.position} rayO={ray.origin} rayD={ray.direction} "
                 + $"hit={(foundWorldPoint ? acceptedHit.collider.name : "<none; ray+100m>")} "
-                + $"point={aimPoint} muzzle={muzzleOrigin} dir={muzzleDirection}");
+                + $"point={aimPoint} muzzle={muzzleOrigin} dir={muzzleDirection}"
+                // [252차 T-A] 조준 솔버 카메라 해석 4참조 동시 대조 suffix — 솔버가 쓴 camera 인자를 실이동 대상
+                //   (_cameraTransform)·FollowCamera·TrackedAimCamera·Camera.main과 한 줄에서 대조(카메라 해석
+                //   불일치 확정용). 판독 전용 게터만 호출 — 로직/값/분기 무변경.
+                + $" render={PlayerMovement.DescribeRenderCameraBinding()}"
+                + $" TrackedAim={(PlayerMovement.TrackedAimCamera == null ? "<무효>" : $"id={PlayerMovement.TrackedAimCamera.GetInstanceID()} pos={PlayerMovement.TrackedAimCamera.transform.position}")}"
+                + $" Main={(Camera.main == null ? "<부재>" : $"id={Camera.main.GetInstanceID()} pos={Camera.main.transform.position}")} scene={UnityEngine.SceneManagement.SceneManager.GetActiveScene().name}");
             return true;
         }
 

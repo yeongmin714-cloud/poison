@@ -140,6 +140,11 @@ namespace ProjectName.UI.Toolkit
         private bool _refreshing;
         private VisualElement _canvasLayoutRoot;   // [Figma 정합 v3] UIRoot 훅 — 등배수 디자인공간 스케일 재적용용
 
+        // ── [252차 T-C] 프로브 전용 — 보유재료(저장고) 그리드 rect 실측 덤프 상태(로직/값/분기 무변경) ──
+        private bool _craftStorageRectDumped;                                    // 개방 후 첫 덤프 완료 플래그 — 재갱신(ExecuteCraft 등) 스팸 방지
+        private int _craftStorageRectProbeTicksWaited;                           // 같은 프레임 틱 스킵 카운터 — attach 프레임 레이아웃 완료 후 실측 보장
+        private UnityEngine.UIElements.IVisualElementScheduledItem _craftStorageRectProbeTask;   // [252차 T-G] StartingIn(1)+Every(1) 2틱 프로토콜 — tick1 스킵/tick2 덤프(구판 단발은 덤프 틱 부재)
+
         public VisualElement CraftPanelRoot { get; private set; }
         public VisualElement DetailPanelRoot { get; private set; }
         public VisualElement StoragePanelRoot { get; private set; }
@@ -320,6 +325,7 @@ namespace ProjectName.UI.Toolkit
 
         protected override void OnWindowOpen()
         {
+            _craftStorageRectDumped = false;   // [252차 T-C] 프로브 — 개방 전환마다 덤프 1회 재허용(로직 무변경)
             RebuildFilters();
             RebuildBook();
             RefreshMatch();
@@ -345,6 +351,19 @@ namespace ProjectName.UI.Toolkit
                     _canvasLayoutRoot.RegisterCallback<GeometryChangedEvent>(OnCanvasRootGeometryChanged);
             }
             ApplyBenchLayout();
+
+            // [252차 T-C] 프로브 전용 — attach(root.Add) 완료 후 스케줄(개방당 1회, 로직 무변경).
+            // StartingIn(1)은 같은 프레임 패널 업데이트에서 조기 발화할 수 있어, 콜백에서 첫 틱을
+            // 스킵해 attach 프레임의 레이아웃 완료 이후(다음 프레임 틱)에 실측한다(1프레임 지연 보장).
+            if (_craftStorageRectProbeTask == null && !_craftStorageRectDumped)   // [252차 T-G] 덤프 완료 세션 재예약 방지 — scheduled/완료 마커 1:1 대응 유지
+            {
+                _craftStorageRectProbeTicksWaited = 0;
+                // [252차 T-G] 결함 수리 — 무 Every 단발 스케줄은 유일 틱을 스킵에 소진해 덤프가
+                // 미발화였고, 잔여 task 핸들이 재예약까지 봉쇄했다. Every(1)로 둘째 틱 보장,
+                // tick2 덤프 후 원샷 정지(스킵 1틱 + 덤프 1틱).
+                _craftStorageRectProbeTask = schedule.Execute(DumpCraftStorageRectProbe).StartingIn(1).Every(1);
+                Debug.Log("[252차] [CraftStorageRect] scheduled=1 (StartingIn=1ms Every=1ms — tick1 스킵 후 tick2 덤프)");
+            }
         }
 
         private void OnCanvasRootGeometryChanged(GeometryChangedEvent evt) => ApplyBenchLayout();
@@ -812,6 +831,70 @@ namespace ProjectName.UI.Toolkit
         }
 
         // =====================================================================
+        //  [252차 T-C] 프로브 전용 — 보유재료(저장고) 그리드 rect 실측 덤프
+        //  로직/값/분기 무변경 — 진단 로그 추가만(부모 QA 게이트 대상). 개방(Show) 후
+        //  attach 완료 프레임의 레이아웃이 끝난 다음 틱에 1회 덤프, 이후 갱신은 무음.
+        // =====================================================================
+
+        /// <summary>[252차] 그리드 실측 덤프 틱 — 첫 틱(같은 프레임 가능)은 스킵, 둘째 틱(=다음 프레임)에 1회 덤프.
+        /// [252차 T-G] Every(1) 반복으로 둘째 틱 존재 보장(구판 단발 스케줄은 첫 틱을 스킵에 소진해 덤프 미발화).</summary>
+        private void DumpCraftStorageRectProbe()
+        {
+            if (_craftStorageRectProbeTicksWaited == 0)
+            {
+                _craftStorageRectProbeTicksWaited++;   // attach 프레임 틱 스킵 — 레이아웃 1패스 이후 실측(1프레임 지연 보장)
+                return;
+            }
+            StopCraftStorageRectProbeTask();           // 원샷 — 잔여 반복 틱 정지
+            if (_craftStorageRectDumped || !IsOpen) return;
+            _craftStorageRectDumped = true;
+            var cell0 = _storageCells[0];
+            var grid = cell0 != null ? cell0.parent : null;
+            if (grid == null || panel == null)
+            {
+                Debug.Log("[252차] [CraftStorageRect] skip: 그리드/패널 미부착 cells=" + _storageCells.Length);
+                return;
+            }
+            var cell1 = _storageCells[1];
+            var cell5 = _storageCells[5];    // 행요소 없음(flex 직접 wrap) — 둘째 행 첫 셀로 행 피치 실측
+            var cell24 = _storageCells[StorageCellCount - 1];
+            float pitchX = cell1 != null ? cell1.worldBound.x - cell0.worldBound.x : float.NaN;
+            float pitchY = cell5 != null ? cell5.worldBound.y - cell0.worldBound.y : float.NaN;
+            // expected — StorageGridBounds(캔버스 진실원)+[144차] 상수 계산값: 셀 81.6·gap 9.6·stride 91.2,
+            // c0은 그리드 원점(패딩 0), c24는 c0+(4×91.2, 4×91.2). deltaC0 = 실측−기대(부모 오프셋/마진 이중부여 정량화).
+            float stride = StorageCellSize + StorageCellGap;
+            Rect expC0 = new Rect(grid.worldBound.x, grid.worldBound.y, StorageCellSize, StorageCellSize);
+            Rect expC24 = new Rect(expC0.x + 4f * stride, expC0.y + 4f * stride, StorageCellSize, StorageCellSize);
+            var p2 = grid.parent != null ? grid.parent.parent : null;
+            var p3 = p2 != null ? p2.parent : null;
+            Debug.Log("[252차] [CraftStorageRect] 완료=1 cells=" + _storageCells.Length + "(" + grid.childCount + ")"
+                + " grid=" + grid.worldBound
+                + " rows=(행요소 없음-직접wrap; c5=" + DescribeProbeElement(cell5)
+                + " pitchX=" + pitchX.ToString("F2") + " pitchY=" + pitchY.ToString("F2") + ")"
+                + " c0=" + cell0.worldBound + " c1=" + cell1.worldBound + " c24=" + cell24.worldBound
+                + " expected=StorageGridBounds" + StorageGridBounds
+                + " cell=" + StorageCellSize + " gap=" + StorageCellGap + " stride=" + stride.ToString("F1")
+                + " expC0=" + expC0 + " expC24=" + expC24
+                + " deltaC0=(" + (cell0.worldBound.x - expC0.x).ToString("F2") + "," + (cell0.worldBound.y - expC0.y).ToString("F2") + ")"
+                + " chain=p1:" + DescribeProbeElement(grid.parent) + " → p2:" + DescribeProbeElement(p2) + " → p3:" + DescribeProbeElement(p3)
+                + " scene=" + UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+        }
+
+        /// <summary>[252차] 프로브 스케줄 정지(멱등) — 덤프 후/창 닫힘 시 잔여 틱 제거(선례: InventoryWindowUTK.StopRefreshLoop Pause).</summary>
+        private void StopCraftStorageRectProbeTask()
+        {
+            if (_craftStorageRectProbeTask == null) return;
+            _craftStorageRectProbeTask.Pause();
+            _craftStorageRectProbeTask = null;
+        }
+
+        /// <summary>[252차] 부모 체인 덤프용 — name(클래스)@worldBound 한 줄 서식(진단 전용).</summary>
+        private static string DescribeProbeElement(VisualElement element)
+        {
+            return element == null ? "null" : element.name + "(" + element.GetType().Name + ")@" + element.worldBound;
+        }
+
+        // =====================================================================
         //  [241차 전 크래프트 물결 연출] 연출 본체는 공용 플레이어(CraftCompletionFxPlayer)로 이관.
         //  베이스는 연출 대상 배선만 위임 — 순수 장식(로직 결합 금지)·16ms 드라이버·탈착 조기 종료·
         //  벡터메시 금지 계약은 플레이어가 단일 보관한다.
@@ -854,6 +937,7 @@ namespace ProjectName.UI.Toolkit
         protected override void OnWindowClosed()
         {
             base.OnWindowClosed();
+            StopCraftStorageRectProbeTask();   // [252차 T-C] 프로브 정리 — 닫힘 시 잔여 스케줄 해제(로직 무변경)
             _craftFx.Cleanup(_slots, _combinationContainer, _resultSlot);   // [241차] 연출 중 창 닫힘 — 잔여 오버레이 제거·scale 원복 플레이어 위임(재창 시 기존 렌더 무변화)
         }
     }

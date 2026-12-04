@@ -143,6 +143,10 @@ namespace ProjectName.UI.Toolkit
         private Label _detailIngredients;   // [Figma 64:2 StatsGrid] 레시피 재료 StatRow
         private Label _messageLabel;
         private IVisualElementScheduledItem _refreshTask;
+        // ── [252차 P-D 후속] 프로브 전용 — 보유재료(저장고) 그리드 rect 실측 덤프 상태(로직/값/분기 무변경) ──
+        private bool _cookStorageRectDumped;                            // 개방 세션당 첫 덤프 완료 플래그 — 폴링(300ms) 재덤프 스팸 방지
+        private int _cookStorageRectProbeTicksWaited;                   // 같은 프레임 틱 스킵 카운터 — Show 프레임 레이아웃 완료 후 실측 보장
+        private IVisualElementScheduledItem _cookStorageRectProbeTask;  // StartingIn(1)+Every(1) 2틱 프로토콜 — tick1 스킵/tick2 덤프(벤치 T-G 선례 이식)
         private VisualElement _canvasLayoutRoot;
 
         private CookingWindowUTK() : base("🍳 요리 테이블", FigmaBounds.size, UTKWindowChrome.Frameless)
@@ -399,6 +403,74 @@ namespace ProjectName.UI.Toolkit
                 entry.pickingMode = PickingMode.Ignore;
                 _storageItemsHost.Add(entry);
             }
+        }
+
+        // =====================================================================
+        //  [252차 P-D 후속] 프로브 전용 — 보유재료(저장고) 그리드 rect 실측 덤프
+        //  로직/값/분기 무변경 — 진단 로그 추가만(부모 QA 게이트 대상). 요리창은
+        //  CraftBenchBaseUTK 파생이 아니어서 벤치 [CraftStorageRect] 덤프가 미발화 →
+        //  선례(CraftBenchBaseUTK [252차 T-C/T-G])를 이식해 측정 커버 확장.
+        //  개방(Show) 후 attach 프레임의 레이아웃이 끝난 다음 틱에 1회 덤프, 이후 갱신은 무음.
+        // =====================================================================
+
+        /// <summary>[252차] 그리드 실측 덤프 틱 — 첫 틱(같은 프레임 가능)은 스킵, 둘째 틱(=다음 프레임)에 1회 덤프.
+        /// 벤치 T-G 선례: Every(1) 반복으로 둘째 틱 존재 보장(단발 스케줄은 첫 틱을 스킵에 소진해 덤프 미발화).</summary>
+        private void DumpCookStorageRectProbe()
+        {
+            if (_cookStorageRectProbeTicksWaited == 0)
+            {
+                _cookStorageRectProbeTicksWaited++;   // Show 프레임 틱 스킵 — 레이아웃 1패스 이후 실측(1프레임 지연 보장)
+                return;
+            }
+            StopCookStorageRectProbeTask();           // 원샷 — 잔여 반복 틱 정지
+            if (_cookStorageRectDumped || !IsOpen) return;
+            _cookStorageRectDumped = true;
+            var cell0 = _storageCells[0];
+            var grid = cell0 != null ? cell0.parent : null;
+            if (grid == null)
+            {
+                Debug.Log("[252차] [CookStorageRect] skip: 그리드 미부착 cells=" + _storageCells.Length);
+                return;
+            }
+            var cell1 = _storageCells[1];
+            var cell5 = _storageCells[5];    // 행요소 없음(flex 직접 wrap) — 둘째 행 첫 셀로 행 피치 실측
+            var cell24 = _storageCells[StoragePlaceholderCount - 1];
+            float pitchX = cell1 != null ? cell1.worldBound.x - cell0.worldBound.x : float.NaN;
+            float pitchY = cell5 != null ? cell5.worldBound.y - cell0.worldBound.y : float.NaN;
+            // expected — StorageGridLocalBounds(캔버스 진실원)+[144차] 상수 계산값: 셀 81.6·gap 9.6·stride 91.2,
+            // c0은 그리드 원점(grid 패딩 0), c24는 c0+(4×91.2, 4×91.2). deltaC0 = 실측−기대(부모 오프셋/마진 이중부여 정량화).
+            const float cookStorageCell = 81.6f;   // MakeStorageGrid 리터럴 동일값 — 신규 클래스 상수 없이 지역 const(프로브 전용)
+            const float cookStorageGap = 9.6f;
+            float stride = cookStorageCell + cookStorageGap;
+            Rect expC0 = new Rect(grid.worldBound.x, grid.worldBound.y, cookStorageCell, cookStorageCell);
+            Rect expC24 = new Rect(expC0.x + 4f * stride, expC0.y + 4f * stride, cookStorageCell, cookStorageCell);
+            var p2 = grid.parent != null ? grid.parent.parent : null;
+            var p3 = p2 != null ? p2.parent : null;
+            Debug.Log("[252차] [CookStorageRect] 완료=1 cells=" + _storageCells.Length + "(" + grid.childCount + ")"
+                + " grid=" + grid.worldBound
+                + " rows=(행요소 없음-직접wrap; c5=" + DescribeProbeElement(cell5)
+                + " pitchX=" + pitchX.ToString("F2") + " pitchY=" + pitchY.ToString("F2") + ")"
+                + " c0=" + cell0.worldBound + " c1=" + cell1.worldBound + " c24=" + cell24.worldBound
+                + " expected=StorageGridLocalBounds" + StorageGridLocalBounds
+                + " cell=" + cookStorageCell + " gap=" + cookStorageGap + " stride=" + stride.ToString("F1")
+                + " expC0=" + expC0 + " expC24=" + expC24
+                + " deltaC0=(" + (cell0.worldBound.x - expC0.x).ToString("F2") + "," + (cell0.worldBound.y - expC0.y).ToString("F2") + ")"
+                + " chain=p1:" + DescribeProbeElement(grid.parent) + " → p2:" + DescribeProbeElement(p2) + " → p3:" + DescribeProbeElement(p3)
+                + " scene=" + UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+        }
+
+        /// <summary>[252차] 프로브 스케줄 정지(멱등) — 덤프 후/창 닫힘 시 잔여 틱 제거(선례: StopRefreshLoop Pause).</summary>
+        private void StopCookStorageRectProbeTask()
+        {
+            if (_cookStorageRectProbeTask == null) return;
+            _cookStorageRectProbeTask.Pause();
+            _cookStorageRectProbeTask = null;
+        }
+
+        /// <summary>[252차] 부모 체인 덤프용 — name(클래스)@worldBound 한 줄 서식(진단 전용).</summary>
+        private static string DescribeProbeElement(VisualElement element)
+        {
+            return element == null ? "null" : element.name + "(" + element.GetType().Name + ")@" + element.worldBound;
         }
 
         private VisualElement _storageItemsHost;
@@ -1661,6 +1733,16 @@ namespace ProjectName.UI.Toolkit
             SetMessage("", UTKColor.TextSecondary);
             RefreshAll();
             StartRefreshLoop();
+            // [252차 P-D 후속] 프로브 전용 — Show(개방) 후 스케줄(개방당 1회, 로직 무변경).
+            // 벤치 선례([252차 T-C/T-G]): StartingIn(1)은 같은 프레임 패널 갱신에서 조기 발화할 수 있어,
+            // 콜백에서 첫 틱을 스킵해 레이아웃 완료 이후(다음 프레임 틱)에 실측한다(1프레임 지연 보장).
+            if (_cookStorageRectProbeTask == null && !_cookStorageRectDumped)   // [252차] 덤프 완료 세션 재예약 방지 — scheduled/완료 마커 1:1 대응 유지
+            {
+                _cookStorageRectProbeTicksWaited = 0;
+                // [252차] 벤치 T-G 선례 이식 — Every(1)로 둘째 틱 보장(단발 스케줄은 유일 틱을 스킵에 소진해 덤프 미발화).
+                _cookStorageRectProbeTask = schedule.Execute(DumpCookStorageRectProbe).StartingIn(1).Every(1);
+                Debug.Log("[252차] [CookStorageRect] scheduled=1 (StartingIn=1ms Every=1ms — tick1 스킵 후 tick2 덤프)");
+            }
             Debug.Log("[CookingUTK] 요리 창 열림");
         }
 
@@ -1668,6 +1750,8 @@ namespace ProjectName.UI.Toolkit
         {
             base.OnWindowClosed();
             _craftFx.Cleanup(_slotCells, _craftPanel, _resultCell);   // [241차] 연출 중 창 닫힘 — 잔여 오버레이 제거·scale 원복 플레이어 위임(재창 시 기존 렌더 무변화)
+            StopCookStorageRectProbeTask();   // [252차 P-D 후속] 프로브 정리 — 잔여 틱 제거(멱등, 벤치 선례 Pause+null)
+            _cookStorageRectDumped = false;   // [252차] 세션 리셋 — 재개방 시 덤프 1회 재허용(개방당 1회 보장)
         }
 
         private void OnCanvasRootGeometryChanged(GeometryChangedEvent evt) => ApplyFigmaBounds();

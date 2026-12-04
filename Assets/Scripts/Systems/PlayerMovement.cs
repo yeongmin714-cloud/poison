@@ -696,13 +696,12 @@ namespace ProjectName.Systems
                 }
                 if (nearest != null)
                 {
-                    // [68차 P1] F키 = 피그마 상호작용 패널(InteractionPanelUTK) — 구 SoldierInteractUTK 창 경로
-                    //   (RaiseInteract)에서 통합 패널 경로로 전환. 영입 병사=Ally / 미영입=EnemyGuard.
-                    //   RaiseTargetInteraction은 NPC 분기(아래)와 동일 브리지 API.
-                    SoldierInteractBridge.RaiseTargetInteraction(
-                        nearest.IsRecruited ? HoverTargetClassifier.TargetKind.Ally
-                                            : HoverTargetClassifier.TargetKind.EnemyGuard,
-                        nearest);
+                    // [252차] F키(병사 근처) = 피그마 315:138 원형 상호작용창(SoldierInteractUTK) 직접 개방 —
+                    //   사용자 지시: 병사 옆에 원형 상호작용창이 직접 부착해야 한다. RaiseInteract 브리지 →
+                    //   SoldierInteractUTK.Open(guard) — 기본 상태(6메뉴 전체)로 개방(아이템 모드는 창 내 버튼 경로).
+                    //   아군/적병사 구분 없이 동일 원형창(창 내부 IsAlly 2분기 유지). 병사 옆 앵커 부착은
+                    //   SoldierInteractUTK 측 [252차] 앵커 경로 담당.
+                    SoldierInteractBridge.RaiseInteract(nearest);
                 }
                 else
                 {
@@ -1714,6 +1713,82 @@ namespace ProjectName.Systems
                 $"_camSmoothPos=({owner._camSmoothPos.x:F2},{owner._camSmoothPos.y:F2},{owner._camSmoothPos.z:F2})";
         }
 
+        // [252차 T-D] 발사 시점 PlayerMovement 인스턴스 전수 + 활성 카메라 전수 덤프 — 신설 판독 전용 게터(로직 무변경).
+        //   배경(252차 T-A 실측 후속): 발사 시점 4참조(render/TrackedAim/Main/fired camId)가 전부 Main Camera#-2410·
+        //   transform 초기 궤도(0.30,11.50,-6.00) 정지 판독(6발 전부)인 반면 같은 세션 [FollowProbe] actual=는 추적 중.
+        //   유력 분기 ①PlayerMovement 이중 인스턴스 경쟁(한 인스턴스의 카메라만 매 프레임 이동) ②ApplyFollowCamera
+        //   계산→대입 단락 불일치 — 판정 결정타는 전수 덤프. DescribeRenderCameraBinding(:1681)은
+        //   FindFirstObjectByType로 인스턴스 1개만 판독하므로 이중 인스턴스 경쟁을 감별하지 못한다.
+        //   구현 비고: 상태 변경 0(문자열 조립만). 복수형 API(FindObjectsInactive.Include)로 비활성 인스턴스까지 전수 —
+        //   Unity 6 단수형 2인자 오버로드 부재(CS1501 — PlayerCombat :383 계산서와 동일 근거). Camera.allCameras는
+        //   씬 활성(활성화+계층 활성) 렌더 카메라 전수.
+        /// <summary>[252차 T-D] 씬 내 PlayerMovement 인스턴스 전수(각 인스턴스 id + 그 인스턴스의 _cameraTransform
+        /// id/pos/소속 Camera id)와 Camera.allCameras 전수(name/InstanceId/pos/enabled/depth/tag)를 한 줄로 판독 —
+        /// 진단 게터(판독 전용, 상태 변경 없음). 인스턴스가 1개면 "x1" 마커를 명시한다.</summary>
+        public static string DescribeAllAimBinding()
+        {
+            PlayerMovement[] instances = FindObjectsByType<PlayerMovement>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            string countMarker = instances.Length == 1
+                ? "x1(단일 인스턴스)"   // 이중 인스턴스 경쟁 분기 ① 배제 근거 마커
+                : $"x{instances.Length}(복수 인스턴스!)";
+            string instanceDump = "";
+            for (int i = 0; i < instances.Length; i++)
+            {
+                PlayerMovement pm = instances[i];
+                Transform t = pm._cameraTransform;
+                string tState;
+                string tDetail;
+                if (ReferenceEquals(t, null))
+                {
+                    tState = "진짜null";
+                    tDetail = "";
+                }
+                else if (t == null)
+                {
+                    tState = "파괴(fake-null)";
+                    tDetail = "";
+                }
+                else
+                {
+                    tState = "유효";
+                    Camera tCam = t.GetComponent<Camera>();
+                    string camDesc = tCam == null ? "없음" : $"id={tCam.GetInstanceID()}";
+                    // [252차 P-A] _cameraTransform.hasChanged 플래그 병기 — 판독 후 리셋 금지(리셋은 로직 변경).
+                    tDetail = $"(id={t.GetInstanceID()}) pos=({t.position.x:F2},{t.position.y:F2},{t.position.z:F2}) hasChanged={t.hasChanged} 소속Camera={camDesc}";
+                }
+                instanceDump += $" [{i}]id={pm.GetInstanceID()} _cameraTransform={tState}{tDetail}";
+            }
+
+            Camera[] activeCams = Camera.allCameras;
+            string cameraDump = "";
+            for (int i = 0; i < activeCams.Length; i++)
+            {
+                Camera c = activeCams[i];
+                if (c == null)
+                {
+                    cameraDump += $" [{i}]<무효>";
+                    continue;
+                }
+                Vector3 p = c.transform.position;
+                // [252차 P-A] 외부 기록자 특정용 확장 판독(전부 읽기 전용, 로직 무변경) — ①활성 카메라 GO의
+                //   컴포넌트 전수(TypeName+enabled, Behaviour 파생만 on/off·비파생은 '-') ②transform.localEulerAngles
+                //   ③transform.hasChanged 플래그(판독 후 리셋 금지). 컴포넌트 전수가 범인 후보명(예: TopDownCameraController
+                //   재부착, DialogueCameraDirector 등)을 로그로 직접 노출한다.
+                string compDump = "";
+                Component[] comps = c.GetComponents<Component>();
+                for (int j = 0; j < comps.Length; j++)
+                {
+                    Component comp = comps[j];
+                    if (comp == null) { compDump += " <missing>"; continue; }
+                    Behaviour beh = comp as Behaviour;
+                    string enabledState = beh != null ? (beh.enabled ? "on" : "off") : "-";
+                    compDump += $" {comp.GetType().Name}({enabledState})";
+                }
+                cameraDump += $" [{i}]{c.name}(InstanceId={c.GetInstanceID()}) pos=({p.x:F2},{p.y:F2},{p.z:F2}) rot(Euler)={c.transform.localEulerAngles:F1} hasChanged={c.transform.hasChanged} enabled={c.enabled} depth={c.depth} tag={c.tag} comps=[{compDump}]";
+            }
+            return $"인스턴스전수[252차] PlayerMovement={countMarker} |{instanceDump} | 활성카메라={activeCams.Length}개 |{cameraDump}";
+        }
+
         /// <summary>[207차 P1 → 214차 P2 갱신] 팔로우 카메라 취득 체인 — ①셋업 주도 등록 적립분(RegisterFollowCamera)
         /// → ②Camera.main → ③미태그 카메라(anyCamera, MainCamera 태그 부여). Awake의 인라인 체인을 추출한 것으로
         /// 동작 무손상(로그·태그 부여·FOV·흔들림 원위치 캐시 포함). ApplyFollowCamera의 자가 치유 재바인딩이
@@ -1830,8 +1905,11 @@ namespace ProjectName.Systems
         // [248차] T0-3 외부 기록자 감사 상태 — static 유지(이중 PlayerMovement 인스턴스가 같은 카메라를
         //   경쟁 기록하는 248차 후보 (a)를 교차 관측하기 위함). 초기화 판정은 별도 bool 없이
         //   "_lastWrittenPos != Vector3.zero" 플래그로 대체한다(신규 static 필드 2개 한도 준수).
+        //   [252차 P-A] rot 대조용 _lastWrittenRot 1개 추가(관측 전용 — 로직 무변경, 총 3개).
         private static Vector3 _lastWrittenPos;    // 마지막 감사 기준 우리 기록 위치(_camSmoothPos 최종 대입값)
-        private static float _lastWriterAuditTime;  // 감사 경고 1초 스로틀 기준 시각(Time.time)
+        private static float _lastWriterAuditTime;  // 감사 경고 0.5초 스로틀 기준 시각(Time.time) — [252차 P-A] 1초→0.5초
+        private static Vector3 _lastWrittenRot;    // [252차 P-A] 마지막 감사 기준 우리 기록 회전(Euler) — rot 동결 판별용(관측 전용)
+        private static bool _camPhaseProbeAttached;  // [252차 P-A] 위상 포렌식 프로브 부착 1회 가드(관측 전용 — 부착만, 로직 무변경)
 
         private void ApplyFollowCamera()
         {
@@ -1957,7 +2035,10 @@ namespace ProjectName.Systems
             catch (System.Exception) { }
 
             // [248차] T0-3 외부 기록자 감사 — 위치 쓰기 직전 진입 시점 캡처(로직 무변경, 관측 전용).
+            // [252차 P-A] 회전 진입값 동시 캡처 — 외부 기록자가 pos+rot을 생성 포즈로 되돌림 252차 실측에 따른
+            //   rot 동결 판별용(판독 전용). posBefore는 [FollowProbe] enter= 병기(메서드 말미 actual 로그)에도 재사용.
             Vector3 posBefore = _cameraTransform.position;
+            Vector3 rotBefore = _cameraTransform.eulerAngles;   // [252차 P-A] 진입 시점 회전(Euler)
 
             _cameraTransform.position = camPos;
             // 2026-09-09(3): 카메라 위치/시선 평활 — 직접 대입 스냅 제거(부드러운 추적)
@@ -1971,20 +2052,31 @@ namespace ProjectName.Systems
             int writerFrameGap = Time.frameCount - _lastFollowWriteFrame;
             _lastFollowWriteFrame = Time.frameCount;
 
-            // [248차] T0-3 외부 기록자 감사 — 직전 기록 대비 진입 시점 카메라가 0.5m 이상 이동했으면
-            //   외부 기록자(타 스크립트/이중 인스턴스) 의심. 프레임 간격>2(연속 기록 프레임 간 간극)만 평가,
-            //   1초 스로틀. 판정 후 기록을 갱신한다(출력 여부와 무관 — 다음 프레임 비교 기준 확보).
+            // [252차 P-A] 감사 조건 완화 — writerFrameGap>2 게이트 제거(간격 무관 평가). 252차 실측: 대입은
+            //   매 프레임 실행(간격=1)이라 구 게이트가 영구 무음이었다. 스로틀 1초→0.5초로 단축해
+            //   posBefore≠_lastWrittenPos>0.5m가 스로틀 주기마다 관측된다(리셋 빈도·시점 위상 판별 재료).
+            //   rot 진입값(Euler)·직전 기록 rot·playerPos 병기 — rot 동결 여부를 한 줄에서 판별.
+            //   판정 후 기록을 갱신한다(출력 여부와 무관 — 다음 프레임 비교 기준 확보).
             if (_lastWrittenPos != Vector3.zero
                 && Vector3.Distance(posBefore, _lastWrittenPos) > 0.5f
-                && writerFrameGap > 2
-                && Time.time - _lastWriterAuditTime >= 1f)
+                && Time.time - _lastWriterAuditTime >= 0.5f)
             {
                 _lastWriterAuditTime = Time.time;
-                Debug.LogWarning($"[CameraWriterAudit] 외부 기록자 의심 — {writerFrameGap}프레임 전 기록={_lastWrittenPos:F1} → 진입 시={posBefore:F1} playerPos={playerT.position:F1}");
+                // [252차 P-A] 리셋 감지 순간 — 판독 전용 위상 포렌식 프로브를 카메라 GO에 동적 부착(1회 한정).
+                //   AddComponent만 수행(신규 GO 생성/DontDestroyOnLoad 없음 — 파괴 수명은 카메라 GO를 따라감).
+                //   프로브가 5초간 Update/LateUpdate/렌더 직전(onPreCull + URP beginCameraRendering) 위상별
+                //   pos/localPos/parent를 기록해 리셋 발생 위상을 특정한다(스로틀: 변화 즉시/무변화 0.25s 심박).
+                if (!_camPhaseProbeAttached && _cameraTransform != null)
+                {
+                    _camPhaseProbeAttached = true;
+                    CameraPhaseProbe252.Attach(_cameraTransform);
+                }
+                Debug.LogWarning($"[CameraWriterAudit] 외부 기록자 의심 — {writerFrameGap}프레임 전 기록={_lastWrittenPos:F1} → 진입 시={posBefore:F1} rot진입(Euler)={rotBefore:F0} 직전기록rot={_lastWrittenRot:F0} playerPos={playerT.position:F1} parent={(_cameraTransform.parent != null ? _cameraTransform.parent.name : "<루트>")} localPos={_cameraTransform.localPosition:F1} t2w={(_cameraTransform.parent != null ? _cameraTransform.parent.TransformPoint(_cameraTransform.localPosition) : _cameraTransform.localPosition):F1}");   // [252차 P-A] parent/localPos 병기 — CombatCameraEffects localPosition 산술 대조용(로컬/월드 불일치 판별 재료). t2w=parent 기준 로컬→월드 재구성값(≠진입 pos면 좌표계 이중 기록자)
             }
             _lastWrittenPos = _camSmoothPos;   // [248차] 기록 갱신 — 감사 판정 후
             Vector3 lookTarget = playerT.position + new Vector3(0f, 1.2f, 0f);
             _cameraTransform.rotation = Quaternion.LookRotation(lookTarget - _camSmoothPos);
+            _lastWrittenRot = _cameraTransform.eulerAngles;   // [252차 P-A] 기록 갱신 — rot 감사 대조 기준(관측 전용, 로직 무변경)
 
             // 추적 진단 (처음 10회, 2초 간격): 카메라가 실제로 플레이어를 따라가는지 수치 확인
             _followProbeTimer += Time.deltaTime;
@@ -1993,7 +2085,8 @@ namespace ProjectName.Systems
                 _followProbeTimer = 0f;
                 _followProbeCount++;
                 Debug.Log($"[FollowProbe#{_followProbeCount}] camPos={camPos:F1} playerPos={playerT.position:F1} dist={Vector3.Distance(camPos, playerT.position):F1}m" +
-                    $" actual={_cameraTransform.position:F1} suppressed={CameraFollowSuppressed}");   // [248차] T0-2 — camPos는 계산치이므로 실제 transform.position 병기(원점 매몰 감별)
+                    $" actual={_cameraTransform.position:F1} suppressed={CameraFollowSuppressed}" +
+                    $" enter={posBefore:F1}");   // [248차] T0-2 — camPos는 계산치이므로 실제 transform.position 병기(원점 매몰 감별) / [252차 P-A] enter=진입 시점 pos 병기 — actual(LateUpdate 종료) vs 다음 프레임 진입 posBefore 대조로 같은 LateUpdate 내 후순위 기록자 판별
             }
         }
 

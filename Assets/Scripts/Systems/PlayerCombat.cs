@@ -370,8 +370,15 @@ namespace ProjectName.Systems
                         $"모두 가드 기각(활성·활성화·거리≤{PlayerMovement.AimCameraPlausibleDistance}m). 발사를 취소합니다(이후 재발 미출력)." +
                         // [248차] T0-4 — 발사 취소 시점(이 경고가 유일 관측점)에 렌더 카메라 바인딩 스냅샷(T0-1 게터)을
                         //   문자열 뒤에 덧붙인다. 기존 경고 문구는 그대로 유지(추가만), 다른 경로(정상 발사)는 무변경.
-                        " | " + PlayerMovement.DescribeRenderCameraBinding());
-                }
+                        " | " + PlayerMovement.DescribeRenderCameraBinding()
+                        // [252차 T-A] 4참조 동시 대조 보강 — 취소 경로도 정상 발사 경로(:1908 부근)와 동일 형식으로
+                        //   TrackedAimCamera·Camera.main id+pos 병기(실측 34건 상수·11건 원점 해석 판별 재료).
+                        //   판독 전용 게터만 호출 — 로직/값/분기 무변경.
+                        + $" TrackedAim={(PlayerMovement.TrackedAimCamera == null ? "<무효>" : $"id={PlayerMovement.TrackedAimCamera.GetInstanceID()} pos={PlayerMovement.TrackedAimCamera.transform.position}")}"
+                        + $" Main={(Camera.main == null ? "<부재>" : $"id={Camera.main.GetInstanceID()} pos={Camera.main.transform.position}")} scene={UnityEngine.SceneManagement.SceneManager.GetActiveScene().name}"
+                        // [252차 T-D] 인스턴스 전수 덤프 토큰 — T-D 신설 판독 전용 게터만 호출(기존 토큰 무손상).
+                        + $" all={PlayerMovement.DescribeAllAimBinding()}");
+                        }
 
                 // [239차] 3티어 자가 수렴 — 2티어 불합격 시 씬 전체 카메라를 전수 순회해 최초 합격 후보를
                 // 조준 진실원으로 입양한다(정적 바인딩과 실렌더 카메라가 어긋난 잔여 경로의 런타임 봉합).
@@ -547,12 +554,11 @@ namespace ProjectName.Systems
                     BombArmController.Instance.BeginAim();
                     return;
                 }
-                // [무번호 86-P3] 승마 중 — 좌클릭은 말 발길질(HorseMountSystem)이 소비, 무기 공격(근접/활/큐) 억제
-                if (HorseMountSystem.IsMounted)
-                {
-                    Debug.Log("[CombatInput] click consumed by mount kick gate");
-                    return;
-                }
+                // [252차 P-C] 승마 중 좌클릭 = 무기 공격 통과(근접/활/큐 공용) — 기존 발길질 소비 게이트([무번호 86-P3]) 해제.
+                //   사용자 지정: 발길질은 공격이 아니라 "달리다 멈출 때" 발동하는 동작이므로 HorseMountSystem이
+                //   정지 엣지(TickRunStopKick)로 자체 발화하고, 좌클릭은 기존 좌클릭 공격 경로(활 드로→릴리즈/폭탄
+                //   press→release/TryAttack)를 그대로 탄다. 상단 폭탄(BombThrowIssuedThisFrame·IsArmed)·UI 포인터
+                //   게이트는 무변경(우선순위 유지).
                 // [TEST27-68차] 독립 클릭 프로브 — GSM이 죽어도(공유 GO 파괴) 클릭 입력 자체의 증거를 남긴다.
                 // [RTS] 좌클릭 감지 로그와 대조해 드래그 무반응의 위치(GSM vs 입력)를 판별한다.
                 if (Time.unscaledTime >= _nextClickProbe)
@@ -1907,7 +1913,17 @@ namespace ProjectName.Systems
             transform.rotation = Quaternion.LookRotation(launchForward.normalized, Vector3.up);
             Debug.LogWarning($"[BowAim] fired projectile={projectile.name} muzzle={origin} aim={aimPoint} "
                 + $"dir={dir} velocity={projectile.GetComponent<Rigidbody>().linearVelocity} camId={aimCamera.GetInstanceID()}"
-                + $" camPos={aimCamera.transform.position}");   // [207차 P1] 카메라 원점 좌표 — 재발 시 즉시 판별용
+                + $" camPos={aimCamera.transform.position}"   // [207차 P1] 카메라 원점 좌표 — 재발 시 즉시 판별용
+                // [252차 T-A] 발사 시점 카메라 4참조 동시 대조 suffix — 실이동 대상(_cameraTransform)·FollowCamera·
+                //   TrackedAimCamera·Camera.main을 한 줄에 병기(Editor.log 실측: 발사 65건 중 34건 camPos=(0.30,11.50,-6.00)
+                //   상수·11건 원점(0,0,0) 해석 — 실렌더 추적 카메라([FollowProbe] actual=)와의 대조 확정용).
+                //   판독 전용 게터만 호출 — 로직/값/분기 무변경.
+                + $" render={PlayerMovement.DescribeRenderCameraBinding()}"
+                + $" TrackedAim={(PlayerMovement.TrackedAimCamera == null ? "<무효>" : $"id={PlayerMovement.TrackedAimCamera.GetInstanceID()} pos={PlayerMovement.TrackedAimCamera.transform.position}")}"
+                + $" Main={(Camera.main == null ? "<부재>" : $"id={Camera.main.GetInstanceID()} pos={Camera.main.transform.position}")} scene={UnityEngine.SceneManagement.SceneManager.GetActiveScene().name}"
+                // [252차 T-D] 인스턴스 전수 덤프 토큰 — T-D 신설 판독 전용 게터만 호출(기존 토큰 무손상).
+                + $" all={PlayerMovement.DescribeAllAimBinding()}");
+            // [70차 후속19/C1·C6] 발사 성공 — 소형 카메라 킥(활 전용) + 파워 기억(명중 시 크리틱 연출용)
             // [70차 후속19/C1·C6] 발사 성공 — 소형 카메라 킥(활 전용) + 파워 기억(명중 시 크리틱 연출용)
             CombatCameraEffects.PlayFireKick();
             LastBowPower = power;
@@ -2334,6 +2350,10 @@ namespace ProjectName.Systems
         /// </summary>
         private System.Collections.IEnumerator AttackLungeCoroutine()
         {
+            // [252차 P-C] 탑승 중 런지 스킵 — transform.position 직접 이동이 안장 좌석 스냅(Mount()
+            //   localPosition 계약, [시트 스냅])을 깨는 것 방지. 레거시 폴백(:1760)/콤보 임팩트(:1831)/
+            //   활 발사(:1945) 3개 호출부 공용 게이트 — 미탑승 경로 무변경.
+            if (HorseMountSystem.IsMounted) yield break;
             // 임팩트 동기화: 스윙 애니의 타격 프레임과 겹치도록 이동 시작을 3프레임(≈0.05s @60fps) 지연(anticipation).
             yield return null;
             yield return null;
@@ -2402,6 +2422,10 @@ namespace ProjectName.Systems
         /// </summary>
         private void StartFaceTarget(IDamageable target)
         {
+            // [252차 P-C] 탑승 중 페이스 타깃 스킵 — transform.rotation 직접 회전이 탑승 좌석 계약
+            //   (Mount() localRotation identity — 말 루트 부착 자세, MountCursorAim 무손상 계약)을 깨는 것 방지.
+            //   조향은 MountLocomotion 커서 조향 무조건 경로가 말 루트 기준으로 이미 담당하므로 기능 손실 없음.
+            if (HorseMountSystem.IsMounted) return;
             MonoBehaviour targetBehaviour = target as MonoBehaviour;
             if (targetBehaviour == null) return;
             StartCoroutine(FaceTargetRoutine(targetBehaviour.transform.position));
@@ -2428,6 +2452,10 @@ namespace ProjectName.Systems
         /// </summary>
         private System.Collections.IEnumerator RecoilCoroutine(Vector3 dir, float dist)
         {
+            // [252차 P-C] 탑승 중 리코일 스킵 — transform.position 직접 이동이 안장 좌석 스냅(Mount()
+            //   localPosition 계약)을 깨는 것 방지. _recoilActive는 호출부(AttackTarget)에서 ON 후 진입하므로
+            //   여기서 먼저 해제해 런지 대기(while (_recoilActive)) 영구 블로킹을 방지한다(#48차 후속 FIX 계약 유지).
+            if (HorseMountSystem.IsMounted) { _recoilActive = false; yield break; }
             const float duration = 0.05f; // 리코일 지속 — 히트 임팩트에 맞춘 0.05초 반동
             dir.y = 0f; // 수평 반동만
             // #48차 후속 FIX(2026-09-14): 조기 종료 경로에서도 플래그 해제 — 미해제 시 런지 대기 무한 블로킹 방지.

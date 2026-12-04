@@ -36,8 +36,9 @@ namespace ProjectName.UI.Toolkit
     ///   (UTKCloseButton 32×32 r16 fill #161B22@0.8 — 288:7 진실치) @(144,212) 신설.
     ///  등배수 디자인공간: 창 박스=320×320×k(k=min(rootW/1920,rootH/1080)), 내부 raw px +
     ///   FigmaCanvasLayout.ApplyDesignSpace 단일 경로(scale=k + transformOrigin(0,0)) — X/Y 독립 스케일 절대 금지.
-    ///   배치 = 병사 근접 앵커(구 PlaceNearGuard 산식 승계 [P16-1])/폴백 중앙, GeometryChanged + Show 즉시
-    ///   16/120/400ms 재적용(EscMenuUTK.ApplyEscapeFit/QuestChoiceUTK.ApplyWindowFit 선례) — 계약 유지(창 상수만 320×320).
+    ///   배치 = 병사 옆 앵커(머리 투영점 우측 — 디스크 반경 160+40 오프셋 [252차]), 투영 불가(카메라 뒤/화면 밖
+    ///   ±200px) 시 창 임시 숨김·복귀 시 재표시, GeometryChanged + Show 즉시 16/120/400ms 재적용
+    ///   (EscMenuUTK.ApplyEscapeFit/QuestChoiceUTK.ApplyWindowFit 선례) — 계약 유지(창 상수만 320×320).
     ///
     /// [메뉴] [P30-B] 2분기(RebuildMenuForGuard) — 육각 링 6슬롯(아군): 상태보기 / 대화하기 /
     ///        물약주기 / 음식주기 / 장비주기 / 정보보기.
@@ -102,6 +103,11 @@ namespace ProjectName.UI.Toolkit
         private const float WinH = 320f;
         private const float MaxInteractDistance = 4.5f;   // IMGUI 시절 _interactRange(3m)×1.5 — 동일 임계 유지
         private const long PollMs = 200L;                 // 유효성/거리/상태메시지 폴링 주기
+
+        // ── [252차] 병사 옆 앵커 상수 — 피그마 px(등배수 k 스케일로 화면 px 환산) ──
+        private const float AnchorRadiusPx = 160f;   // 315:138 원형 디스크 반경(320×320의 절반)
+        private const float AnchorGapPx = 40f;       // 투영점 → 창 중심 추가 오프셋(디스크 밖 여백)
+        private const float AnchorMarginPx = 200f;   // 화면 밖 ±200px 마진 — 이 밖이면 투영 불가(창 숨김)
 
         // ── [315:139] CenterChip 96×96 r48 @(112,112) — 중앙 대상 정보칩 ──
         private const float CenterChipX = 112f;
@@ -225,6 +231,8 @@ namespace ProjectName.UI.Toolkit
         private GuardPlaceholder _guard;
         private GameObject _playerCache;
         private IVisualElementScheduledItem _pollTask;
+        private Vector3 _anchorWorldPos;   // [252차] 개방 시 저장한 병사 앵커 월드좌표(투영 원점 폴백)
+        private bool _anchorSuppressed;    // [252차] 투영 불가로 창 임시 숨김 중(닫힘 아님 — 복귀 시 재표시)
 
         // ===== UI 참조 =====
         private Label _headerLabel;     // [315:146] 칩 이름행 — GuardName 실데이터 바인딩(기존 병사행 승계)
@@ -482,13 +490,16 @@ namespace ProjectName.UI.Toolkit
         {
             if (guard == null) return;
             _guard = guard;
+            _anchorWorldPos = guard.transform.position;   // [252차] ①개방 시 병사 앵커 위치 저장(투영 원점)
+            _anchorSuppressed = false;                     // [252차] 재개방 — 임시 숨김 상태 초기화
             RebuildMenuForGuard();   // [P30-B] 대상 확정 후 메뉴 2분기 (적=뇌물 / 아군=기존)
             if (IsOpen)
             {
                 // 다른 병사로 대상 교체 — UI 즉시 갱신 (base.Show는 IsOpen 시 no-op)
                 RefreshHeader();
                 RefreshStatus();
-                ApplyWindowFit();   // 대상 교체 즉시 재배치 — 구 PlaceNearGuard 폴링 승계(200ms 대기 제거)
+                ShowMenu();   // [252차] 재개방 — 기본 상태(6메뉴 전체) 복귀(아이템 모드는 창 내 버튼 경로)
+                ApplyWindowFit();   // 대상 교체 즉시 재배치(200ms 대기 제거)
             }
             Show();
         }
@@ -509,7 +520,7 @@ namespace ProjectName.UI.Toolkit
             ShowMenu();
             StartPoll();
             // [315:138] 등배수 피트 — 개방 즉시 + 지연 재적용(16/120/400ms — EscMenuUTK/QuestChoiceUTK 선례,
-            //  부착 초 레이아웃 미확정 대비). 배치는 병사 근접 앵커 우선(구 PlaceNearGuard 승계).
+            //  부착 초 레이아웃 미확정 대비). 배치는 [252차] 병사 옆 앵커 단일 경로.
             ApplyWindowFit();
             schedule.Execute(ApplyWindowFit).StartingIn(16);
             schedule.Execute(ApplyWindowFit).StartingIn(120);
@@ -773,7 +784,9 @@ namespace ProjectName.UI.Toolkit
         /// <summary>
         /// 창 박스 = 320×320 × k(k=min(rootW/1920, rootH/1080)), designSpace는 raw 유지 + scale=k.
         /// 적용은 FigmaCanvasLayout.ApplyDesignSpace 단일 경로 — X/Y 독립 스케일 절대 금지.
-        /// 배치는 병사 근접 앵커(구 PlaceNearGuard 산식 승계 [P16-1]) 우선, 앵커 불가 시 중앙 폴백.
+        /// [252차] 배치 = 병사 옆 앵커 단일 경로 — 매 틱(PollTick 200ms/GeometryChanged/개방 지연 재적용)마다
+        /// 병사 머리 위치를 화면좌표로 투영해 창 중심을 투영점 우측 옆(디스크 반경 160+40 오프셋)×k에 둔다.
+        /// 투영 불가(카메라 뒤/투영점 화면 밖 ±200px) 시 창을 임시 숨김하고 재적용을 건너뛴다 — 복귀 시 재표시.
         /// </summary>
         private void ApplyWindowFit()
         {
@@ -785,21 +798,36 @@ namespace ProjectName.UI.Toolkit
             float k = FigmaCanvasLayout.DesignScale(new Vector2(rootW, rootH));
             if (k <= 0f) return;
 
-            float leftPx, topPx;
-            if (!TryGuardAnchorPx(root, k, out leftPx, out topPx))
+            if (!TryGuardAnchorPx(root, k, out float leftPx, out float topPx))
             {
-                // 폴백 — 중앙 배치(오프셋은 화면 px — 캔버스 좌표 환산은 아래 /k에서 일괄).
-                leftPx = (rootW - WinW * k) * 0.5f;
-                topPx = (rootH - WinH * k) * 0.5f;
+                SetAnchorSuppressed(true);   // [252차] 투영 불가 — 창 임시 숨김(복귀 시 재표시)
+                return;
             }
+            SetAnchorSuppressed(false);
             // 화면 px → 캔버스 좌표 환산(x×k = 화면 px) — 창 박스=rect×k 균일 계약 유지.
             var placed = new Rect(leftPx / k, topPx / k, WinW, WinH);
             FigmaCanvasLayout.ApplyDesignSpace(this, _designSpace, placed, root);
         }
 
-        /// <summary>[P16-1] 병사 바로 옆(오른쪽) 앵커 — 구 PlaceNearGuard 원본 수식 그대로(월드→스크린→루트 px,
-        ///  UTKDragDrop.GetPanelPointerPos 동일 수식: 마우스 실측×스케일 + y플립). 창 폭/높이는 등배수 적용치(×k).
-        ///  앵커 불가(카메라 뒤/대상 부재) 시 false → 중앙 폴백. 화면 밖 보정 포함.</summary>
+        /// <summary>[252차] 투영 불가 시 창 임시 숨김 — IsOpen 유지(ESC 스택/자동닫기 폴링 계속 동작),
+        ///  투영 복귀 시 재표시. base.Hide()는 닫힘 정리(ESC 해제/폴링 중단/대상 해제)를 수행하므로 쓰지 않고
+        ///  display만 제어한다(멱등 — 재표시는 동일 플래그 재호출에도 Flex 보장).</summary>
+        private void SetAnchorSuppressed(bool suppress)
+        {
+            if (!IsOpen)
+            {
+                _anchorSuppressed = suppress;   // 닫힘 상태 — display는 Hide가 이미 None, 플래그만 동기화
+                return;
+            }
+            if (suppress && _anchorSuppressed) return;   // 이미 숨김 — 중복 기입 없음
+            _anchorSuppressed = suppress;
+            style.display = suppress ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        /// <summary>[252차] 병사 옆 앵커 — 병사 머리 위치를 화면좌표로 투영(실렌더 카메라 기준 — Camera.main 판독,
+        ///  카메라 불일치 수리는 252차 별도 진행이라 여기선 Camera.main 단일 경로)하고 창 중심을 투영점 우측 옆
+        ///  (디스크 반경 160 + 40 오프셋)×k에 둔다 — 등배수 k 반영(피그마 px 오프셋 → 화면 px), 화면 경계 클램프.
+        ///  투영 불가(카메라 뒤/투영점이 화면 밖 ±200px) 시 false — 호출부가 창을 임시 숨김한다.</summary>
         private bool TryGuardAnchorPx(VisualElement root, float k, out float left, out float top)
         {
             left = 0f;
@@ -807,23 +835,31 @@ namespace ProjectName.UI.Toolkit
             var cam = Camera.main;
             if (cam == null || _guard == null) return false;
 
-            Vector3 sp = cam.WorldToScreenPoint(_guard.transform.position + Vector3.up * 1.2f);
-            if (sp.z < 0f) return false;   // 카메라 뒤 — 중앙 폴백
+            // [252차] 개방 시 저장한 앵커 위치를 원점 폴백으로 두고, 살아있는 대상은 실시간 위치로 투영(이동 추적).
+            Vector3 anchorWorld = _guard.transform.position;
+            if (anchorWorld == Vector3.zero) anchorWorld = _anchorWorldPos;
+
+            Vector3 sp = cam.WorldToScreenPoint(anchorWorld + Vector3.up * 1.2f);   // 머리 높이 투영
+            if (sp.z < 0f) return false;   // 카메라 뒤 — 창 숨김
 
             float scale = root.worldBound.width / (float)Screen.width;
             if (scale <= 0f) scale = 1f;
             float px = sp.x * scale;
             float py = root.worldBound.height - sp.y * scale;
 
+            // [252차] 화면 밖 ±200px 마진 밖 = 투영 불가 — 창 숨김(복귀 시 재표시).
+            if (px < -AnchorMarginPx || px > root.worldBound.width + AnchorMarginPx ||
+                py < -AnchorMarginPx || py > root.worldBound.height + AnchorMarginPx)
+                return false;
+
             float winW = resolvedStyle.width > 0f ? resolvedStyle.width : WinW * k;
             float winH = resolvedStyle.height > 0f ? resolvedStyle.height : WinH * k;
 
-            // 병사 오른쪽 20px 오프셋 — 화면 밖이면 왼쪽/클램프
-            float l = px + 20f;
-            if (l + winW > root.worldBound.width - 8f)
-                l = px - winW - 20f;
-            left = Mathf.Clamp(l, 8f, Mathf.Max(8f, root.worldBound.width - winW - 8f));
-            top = Mathf.Clamp(py - winH * 0.5f, 8f, Mathf.Max(8f, root.worldBound.height - winH - 8f));
+            // 창 중심 = 투영점 우측 옆(디스크 반경 160 + 40 오프셋)×k — 화면 경계 클램프(8px 여백).
+            float cx = px + (AnchorRadiusPx + AnchorGapPx) * k;
+            float cy = py;
+            left = Mathf.Clamp(cx - winW * 0.5f, 8f, Mathf.Max(8f, root.worldBound.width - winW - 8f));
+            top = Mathf.Clamp(cy - winH * 0.5f, 8f, Mathf.Max(8f, root.worldBound.height - winH - 8f));
             return true;
         }
     }

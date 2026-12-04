@@ -532,6 +532,16 @@ namespace ProjectName.UI.Toolkit
         private bool _isApplyingInventoryBodyLayout;
         private bool _isHandlingRootGeometry;
 
+        // ── [252차 T-C] 프로브 전용 — 첫 개방 12프레임 레이아웃 트레이스 상태(로직/값/분기 무변경) ──
+        private UnityEngine.UIElements.IVisualElementScheduledItem _invFirstLayoutTraceTask;   // [252차 T-G] Every(1) 반복 틱 — 무 Every 단발은 1틱 후 소멸(구판 결함 원인)
+        private int _invFirstLayoutTraceFrame;                                                // 1..12 프레임 카운터
+        private double _invFirstLayoutLastTickMs;                                             // [252차 T-G] 직전 틱 시각(ms) — tick=실측틱간격 산출용(-1=미측정)
+        private string _invFirstLayoutF1Body;       // f=1 스냅샷 — 정착(settled) 비교용
+        private string _invFirstLayoutF1Viewport;
+        private string _invFirstLayoutF1Scroll;
+        private string _invFirstLayoutF1Cell0;
+        private string _invFirstLayoutF1Margins;
+
         /// <summary>현재 선택된 인벤 아이템 (QuickSlot 등록용 노출).</summary>
         private PlayerInventory.ItemData _selectedItemData;
 
@@ -737,6 +747,7 @@ namespace ProjectName.UI.Toolkit
             StartRefreshLoop();
             RefreshGrid(force: true);   // [Figma 15:4 탭 필터] 열림 시 활성 탭 필터 강제 적용(포인터가 UI 위여도 무시)
             RefreshEquipPanel();   // [U8 확장] 장비 임베드 갱신
+            StartInvFirstLayoutTraceProbe();   // [252차 T-C] 프로브 — 개방 후 12프레임 레이아웃 트레이스(진단 전용, 로직 무변경)
             Debug.Log("[InventoryUTK] 인벤토리 창 열림");
         }
 
@@ -1101,11 +1112,134 @@ namespace ProjectName.UI.Toolkit
                       $"{cells}equipPanel={(equipPanel != null ? equipPanel.worldBound.ToString() : "미발견")}");
         }
 
+        // =====================================================================
+        //  [252차 T-C] 프로브 전용 — 인벤 첫 개방 12프레임 레이아웃 트레이스
+        //  로직/값/분기 무변경 — 진단 로그 추가만(부모 QA 게이트 대상).
+        //  스케줄 API는 본 파일 선례(schedule.Execute — [134차 F] 250ms 로그·StartRefreshLoop)와
+        //  동일한 런타임 안전 IVisualElementScheduledItem만 사용. [252차 T-G] 수리: 무 Every 단발
+        //  스케줄은 1틱 후 소멸해 f=2..12/settled가 기록되지 않았다 — Every(1) 반복+수동 카운터로
+        //  프레임당 1틱을 보장하고 tick=실측틱간격ms 필드로 실제 cadence를 검증한다. 창 닫힘 시
+        //  OnWindowClosed에서 정지+세션 초기화(탈부착 시 UIToolkit 자동 pause와 이중 안전).
+        //  f=1 vs f=12 스냅샷 비교로 정착(settled) 여부 요약.
+        // =====================================================================
+
+        /// <summary>[252차] Show() 개방 시 트레이스 시작 — [252차 T-G] 수리: 진행 중(f=1..11)이면 카운터/스냅샷을
+        /// 보존하고 재등록만(Show 재호출이 카운터를 리셋해 f=1만 반복되던 결함), 완주(f≥12)/미시작(0)일 때만 새 세션.</summary>
+        private void StartInvFirstLayoutTraceProbe()
+        {
+            StopInvFirstLayoutTraceProbe();
+            if (_invFirstLayoutTraceFrame == 0 || _invFirstLayoutTraceFrame >= 12)
+                ResetInvFirstLayoutTraceState();   // 새 세션 — f=1부터 기록
+            _invFirstLayoutTraceTask = schedule.Execute(InvFirstLayoutTraceTick).Every(1);   // [252차 T-G] StartRefreshLoop .Every(RefreshMs)와 동일 반복 어휘 — 프레임당 1틱 보장
+        }
+
+        /// <summary>[252차 T-G] 트레이스 세션 상태 초기화 — 카운터/f=1 스냅샷/tick 기준점(프로브 전용 상태).</summary>
+        private void ResetInvFirstLayoutTraceState()
+        {
+            _invFirstLayoutTraceFrame = 0;
+            _invFirstLayoutF1Body = _invFirstLayoutF1Viewport = _invFirstLayoutF1Scroll = _invFirstLayoutF1Cell0 = _invFirstLayoutF1Margins = null;
+            _invFirstLayoutLastTickMs = -1.0;
+        }
+
+        /// <summary>[252차] 틱 1회 = 프레임 1회 — f=1..12 실측 덤프, 마지막 프레임에 settled 요약 후 자동 정지.</summary>
+        private void InvFirstLayoutTraceTick()
+        {
+            if (!IsOpen || panel == null)
+            {
+                StopInvFirstLayoutTraceProbe();   // 닫힘/탈부착 — 무음 정리
+                ResetInvFirstLayoutTraceState();   // [252차 T-G] 세션 무효화 — 재개방 시 f=1부터(중간 카운터 이월 방지)
+                return;
+            }
+            _invFirstLayoutTraceFrame++;
+            int frame = _invFirstLayoutTraceFrame;
+            // [252차 T-G] 실측 틱 간격(ms) — Every(1)가 실제 프레임 cadence로 발화했는지 후 판별용(첫 틱=기준점 0).
+            double nowMs = UnityEngine.Time.realtimeSinceStartupAsDouble * 1000.0;
+            double tickGapMs = _invFirstLayoutLastTickMs < 0.0 ? 0.0 : nowMs - _invFirstLayoutLastTickMs;
+            _invFirstLayoutLastTickMs = nowMs;
+            string body = worldBound.ToString();
+            string viewport = _grid != null
+                ? _grid.worldBound.ToString() + " w=" + _grid.resolvedStyle.width.ToString("F1") + " h=" + _grid.resolvedStyle.height.ToString("F1")
+                : "미발견";
+            string scroll = DescribeInvScrollerProbe();
+            string cell0 = DescribeInvFirstCellProbeRect();
+            string margins = DescribeInvFirstCellProbeMargins();
+            Debug.Log("[252차] [InvFirstLayout] f=" + frame + " tick=" + tickGapMs.ToString("F1") + " body=" + body + " viewport=" + viewport
+                + " scroll=" + scroll + " cell0=" + cell0 + " margins=" + margins
+                + " scene=" + UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+            if (frame == 1)
+            {
+                _invFirstLayoutF1Body = body;
+                _invFirstLayoutF1Viewport = viewport;
+                _invFirstLayoutF1Scroll = scroll;
+                _invFirstLayoutF1Cell0 = cell0;
+                _invFirstLayoutF1Margins = margins;
+            }
+            if (frame >= 12)
+            {
+                bool sameBody = body == _invFirstLayoutF1Body;
+                bool sameViewport = viewport == _invFirstLayoutF1Viewport;
+                bool sameScroll = scroll == _invFirstLayoutF1Scroll;
+                bool sameCell0 = cell0 == _invFirstLayoutF1Cell0;
+                bool sameMargins = margins == _invFirstLayoutF1Margins;
+                bool settled = sameBody && sameViewport && sameScroll && sameCell0 && sameMargins;
+                Debug.Log("[252차] [InvFirstLayout] settled=" + settled
+                    + " (f1 vs f12 — body변화=" + !sameBody
+                    + " viewport변화=" + !sameViewport
+                    + " scroll변화=" + !sameScroll
+                    + " cell0변화=" + !sameCell0
+                    + " margins변화=" + !sameMargins + ")");
+                StopInvFirstLayoutTraceProbe();
+            }
+        }
+
+        /// <summary>[252차] 트레이스 스케줄 정지(멱등) — 선례(StopRefreshLoop)와 동일 Pause 정리.</summary>
+        private void StopInvFirstLayoutTraceProbe()
+        {
+            if (_invFirstLayoutTraceTask == null) return;
+            _invFirstLayoutTraceTask.Pause();
+            _invFirstLayoutTraceTask = null;
+        }
+
+        /// <summary>[252차] 수직 스크롤러 표시 여부 실측 — 설정값+resolved display/폭(진단 전용).</summary>
+        private string DescribeInvScrollerProbe()
+        {
+            if (_bagViewport == null) return "미발견";
+            var scroller = _bagViewport.verticalScroller;
+            string measured = scroller != null
+                ? scroller.resolvedStyle.display.ToString() + "/w=" + scroller.resolvedStyle.width.ToString("F1")
+                : "null";
+            return _bagViewport.verticalScrollerVisibility + "/" + measured;
+        }
+
+        /// <summary>[252차] 첫 가방 셀 실측 — _grid 직접 자식[0](name+worldBound; 250ms 폴링 리빌드 식별용 name 포함).</summary>
+        private string DescribeInvFirstCellProbeRect()
+        {
+            var cell = _grid != null && _grid.childCount > 0 ? _grid[0] : null;
+            return cell != null ? cell.name + "=" + cell.worldBound.ToString() : "미발견";
+        }
+
+        /// <summary>[252차] 첫 가방 셀 마진 실측 — 인라인 style+resolved marginRight/Bottom(마진 이중부여 정량화).</summary>
+        private string DescribeInvFirstCellProbeMargins()
+        {
+            var cell = _grid != null && _grid.childCount > 0 ? _grid[0] : null;
+            if (cell == null) return "미발견";
+            return "style(r=" + FormatProbeLength(cell.style.marginRight) + ",b=" + FormatProbeLength(cell.style.marginBottom) + ")"
+                + " resolved(r=" + cell.resolvedStyle.marginRight.ToString("F1") + ",b=" + cell.resolvedStyle.marginBottom.ToString("F1") + ")";
+        }
+
+        /// <summary>[252차] StyleLength 안전 서식 — keyword:value(키워드 무관 예외 없음, 진단 전용).</summary>
+        private static string FormatProbeLength(StyleLength value)
+        {
+            return value.keyword + ":" + value.value.value.ToString("F1");
+        }
+
         /// <summary>창 닫힘 — 창 타겟 해제(재열림 시 재등록).</summary>
         protected override void OnWindowClosed()
         {
             UTKDragDrop.UnregisterDropTarget(this);
             UnsubscribeEquip();
+            StopInvFirstLayoutTraceProbe();   // [252차 T-C] 프로브 정리 — 닫힘 시 트레이스 스케줄 해제(로직 무변경)
+            ResetInvFirstLayoutTraceState();   // [252차 T-G] 닫힘 = 세션 종료 — 재개방 시 f=1부터 새로 기록
         }
 
         // =====================================================================

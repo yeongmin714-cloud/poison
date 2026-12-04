@@ -108,7 +108,8 @@ namespace ProjectName.Systems
         static HorseMountSystem _instance;
         public static HorseMountSystem Instance => _instance;
 
-        /// <summary>[무번호 86-P3] 승마 중 여부 — AttackSystem/PlayerCombat 좌클릭 억제 게이트가 소비.</summary>
+        /// <summary>[무번호 86-P3 → 252차 P-C] 승마 중 여부. 구 좌클릭 억제 게이트 소비는 해제됐고
+        /// 현재는 PlayerMovement 이동/점프 게이트·PlayerCombat 탑승 가드(페이스타깃/런지/리코일 스킵)가 소비.</summary>
         public static bool IsMounted { get; private set; }
 
         /// <summary>[탑승 카메라 추종] 탑승 말 루트 Transform 접근자 — 싱글턴 인스턴스의 현재 탑승 개체에서
@@ -396,7 +397,7 @@ namespace ProjectName.Systems
             {
                 MountLocomotion.Tick(_mounted.root.transform, _mounted.anim, WalkSpeed, GallopSpeed);
                 if (Input.GetKeyDown(KeyCode.E)) Dismount();
-                else if (Input.GetMouseButtonDown(0)) TriggerKick(); // [무번호 86-P3] 승마 중 좌클릭 = 발길질
+                else TickRunStopKick(_mounted);   // [252차 P-C] 발길질 = 달리다 멈춤 연동 — 좌클릭 소비 제거(무기 공격으로 환원)
                 return;
             }
 
@@ -531,6 +532,7 @@ namespace ProjectName.Systems
             }
             // [무번호 86-P2] 승마 자세 — 기존 Sit 파이프라인(SitDown→SitHold→SitUp) 진입 + 발길질 게이트 플래그
             IsMounted = true;
+            _kickRunArmed = false;   // [252차 P-C] 정지 엣지 무장 플래그 리셋 — 재탑승 직후 잔존 무장 발화 방지
             var mountDriver = _playerT.GetComponentInChildren<HumanoidClipDriver>();
             if (mountDriver != null) mountDriver.SetMounted(true);
             Debug.Log("[Horse] 탑승 — " + h.breed);
@@ -555,7 +557,25 @@ namespace ProjectName.Systems
             Debug.Log("[Horse] 하차 — " + h.breed);
         }
 
-        // ── [무번호 86-P3] 말 전투 — 승마 중 좌클릭 발길질(앞발 들고 서기 + 전방 타격) ──
+        // ── [252차 P-C] 발길질 트리거 전환 — "달리다 멈춤" 연동(사용자 지정: 발길질은 공격이 아니라
+        //   달리다 멈출 때 발동하는 동작, 별도 키 불필요). 기존 [무번호 86-P3] 좌클릭 소비는 제거되어
+        //   좌클릭은 PlayerCombat 무기 공격 경로로 환원됐다.
+        //   동작: 이동 중(Speed > KickWalkThreshold) 프레임을 1회 이상 관측(_kickRunArmed 무장)한 뒤
+        //   정지(Speed ≤ 임계) 엣지에서 1회 발화. Speed는 MountLocomotion.Tick이 매 프레임 기록하므로
+        //   Tick 직후 GetFloat 값이 당 프레임 결정값. 발화 빈도 상한은 TriggerKick 내부 쿨다운
+        //   (_nextKickTime, KickCooldown=1.0s)이 그대로 담당 — 연속 정지 반복 시 쿨다운 내 재발화 없음.
+        bool _kickRunArmed;
+        void TickRunStopKick(HorseEntity h)
+        {
+            float speed = h.anim != null ? h.anim.GetFloat("Speed") : 0f;
+            if (speed > KickWalkThreshold) { _kickRunArmed = true; return; }   // 이동 중 — 정지 엣지 무장
+            if (!_kickRunArmed) return;                                        // 정지 유지/탑승 직후 — 발화 없음
+            _kickRunArmed = false;                                             // 이동→정지 엣지 소비
+            TriggerKick();
+        }
+
+        // ── [무번호 86-P3 → 252차 P-C] 말 전투 — 발길질(앞발 들고 서기 + 전방 타격).
+        //   트리거는 좌클릭에서 달리기 정지 엣지로 전환(사용자 지정) — 판정/피해/복귀 로직 무손상. ──
         void TriggerKick()
         {
             var h = _mounted;

@@ -24,7 +24,9 @@ namespace ProjectName.Tests.EditMode
             string src = System.IO.File.ReadAllText(CombatPath);
             Assert.That(src, Does.Contain("BombArmController.Instance.BeginAim();"),
                 "무장 상태 좌클릭 press = 조준 시작 — ThrowTowardCursor 즉발 대신 BeginAim 호출.");
-            string pressBranch = Slice(src, "[폭탄][189차] 무장 상태 좌클릭 press", "[무번호 86-P3] 승마 중");
+            // [252차] 종료 마커 갱신 — "[무번호 86-P3] 승마 중" 주석은 억제 게이트 제거로 소멸.
+            //   press 분기(:551) 이후 최초 근접 마커 "[TEST27-68차]"(:562)로 교체.
+            string pressBranch = Slice(src, "[폭탄][189차] 무장 상태 좌클릭 press", "[TEST27-68차]");
             Assert.That(pressBranch, Is.Not.Empty, "무장 press 분기 존재([189차] 주석 마커).");
             Assert.That(pressBranch, Does.Not.Contain("ThrowTowardCursor()"),
                 "press 분기 즉발 투척 금지 — 투척은 릴리즈 프레임으로 이관.");
@@ -47,9 +49,11 @@ namespace ProjectName.Tests.EditMode
         public void AttackSystem_ArmedBranch_DelegatesThrowToPlayerCombat()
         {
             string src = System.IO.File.ReadAllText(AttackPath);
+            // [252차] 종료 마커 갱신 — "HorseMountSystem.IsMounted" 검격 억제 게이트는 제거됐고,
+            //   무장 분기(:74) 이후 최초 근접 마커 "// 공격 키 확인"(:83)로 교체.
             string armedBranch = Slice(src,
                 "if (BombArmController.Instance != null && BombArmController.Instance.IsArmed)",
-                "HorseMountSystem.IsMounted");
+                "// 공격 키 확인");
             Assert.That(armedBranch, Is.Not.Empty, "AttackSystem 무장 분기 존재.");
             Assert.That(armedBranch, Does.Not.Contain("BombArmController.Instance.ThrowTowardCursor();"),
                 "무장 분기 GetKeyDown 즉발 투척 제거 — 이중 투척 방지(PlayerCombat 릴리즈 경로 단일 소유).");

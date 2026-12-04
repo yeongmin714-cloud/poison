@@ -76,9 +76,9 @@ namespace ProjectName.Systems
                 return;
             }
 
-            // [무번호 86-P3] 승마 중 — 좌클릭은 말 발길질(HorseMountSystem)이 소비, 검격 억제
-            if (HorseMountSystem.IsMounted)
-                return;
+            // [252차 P-C] 승마 중 검격 억제 게이트([무번호 86-P3]) 해제 — 탑승 중에도 일반 공격 경로 통과.
+            //   좌클릭 발길질 소비는 제거됐고 발길질은 HorseMountSystem 정지 엣지(TickRunStopKick)로 자체 발화.
+            //   상단 폭탄/우선순위 게이트는 무변경. (본 시스템은 PlayerCombat 부재 시 폴백 소유자 — 게이트 계약 동기화)
 
             // 공격 키 확인 (설정 가능)
             if (!Input.GetKeyDown(_attackKey))
