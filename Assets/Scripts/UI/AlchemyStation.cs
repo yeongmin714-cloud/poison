@@ -98,7 +98,7 @@ namespace ProjectName.UI
             // [P18-C3] UTK 연금술 대 우선 — UIRoot 미준비 시 구 IMGUI 폴백
             if (ProjectName.UI.Toolkit.UIToolkitBootstrap.UIRoot != null)
             {
-                ProjectName.UI.Toolkit.AlchemyBenchUTK.Open();
+                ProjectName.UI.Toolkit.AlchemyCraftingPanelUTK.Open();   // [259차 §4] Figma 64:337 물약 crafting-panel 승계 배선 — 구 AlchemyBenchUTK 폐기
                 return;
             }
             if (UIManager.Instance != null)

@@ -39,6 +39,8 @@ namespace ProjectName.UI.Toolkit
     /// </summary>
     public class ConstructionWindowUTK : UTKWindowBase
     {
+        // [255차 P1-CONST] truth §3(239:683) ①~④ 대조 완료 — 전 요소 기존 배선 정합(수정 0).
+        //   계약테스트 Assets/Scripts/Tests/EditMode/ConstructionFigma239Wire255Tests.cs가 배선 고정.
         // ═══════════════ [90차 B1] Figma 239:683 진실치 ═══════════════
 
         private const float WinW = 1600f;        // 창 1600×1040
@@ -251,9 +253,9 @@ namespace ProjectName.UI.Toolkit
             switch (effectId)
             {
                 case "cooking_facility": CookingWindowUTK.Open(); break;
-                case "forge": CraftingWindowUTK.Open(); break;
+                case "forge": WeaponCraftingPanelUTK.Open(); break;   // [259차 §4] Figma 63:5 장비 crafting-panel 승계 배선 — 구 CraftingWindowUTK 폐기
                 case "barracks": AttackFormationUTK.Open(); break;
-                case "alchemy_facility": AlchemyBenchUTK.Open(); break;
+                case "alchemy_facility": AlchemyCraftingPanelUTK.Open(); break;   // [259차 §4] Figma 64:337 물약 crafting-panel 승계 배선 — 구 AlchemyBenchUTK 폐기
                 case "training_hall": TrainingHallWindowUTK.Open(); break;   // [125차] 훈련소 — 훈련 UI 개방
                 default:
                     Debug.Log($"[ConstructionUTK] 미매핑 시설 effectId: {effectId}");
@@ -931,8 +933,8 @@ namespace ProjectName.UI.Toolkit
         {
             _selectedBlueprintId = blueprintId;
             Refresh();                                        // 기존 선택 하이라이트 갱신 — 유지
-            OnPlaceBlueprint(_selectedBlueprintId);           // [후속] 카드 클릭 = 즉시 배치 진입 — '건설하기'와 동일
-                                                              // 경로 재사용(mgr null 토스트 가드 포함 — 중복 가드 유지)
+            // [259차] 카드 클릭 = 선택만 — 홀로그램 진입은 '건설하기'/'배치'/Enter 전용
+            // (구 [후속] 카드 클릭 즉시 배치 진입 호출 제거 — 사용자 요구).
         }
 
         /// <summary>'건설하기'/Enter — 선택 설계도 배치 실행(기존 OnPlaceBlueprint 흐름 유지).</summary>

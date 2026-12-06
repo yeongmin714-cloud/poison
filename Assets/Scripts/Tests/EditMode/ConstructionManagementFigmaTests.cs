@@ -290,12 +290,12 @@ namespace ProjectName.Tests.EditMode
                 "FacilityOpenRequested 구독 — Systems→UI 순환참조 회피 정적 이벤트.");
             Assert.That(src, Does.Contain("case \"cooking_facility\": CookingWindowUTK.Open();"),
                 "매핑 — cooking_facility → CookingWindowUTK.Open().");
-            Assert.That(src, Does.Contain("case \"forge\": CraftingWindowUTK.Open();"),
-                "매핑 — forge → CraftingWindowUTK.Open().");
+            Assert.That(src, Does.Contain("case \"forge\": WeaponCraftingPanelUTK.Open();"),
+                "매핑 — forge → WeaponCraftingPanelUTK.Open(). ([259차 §4] Figma 63:5 장비 crafting-panel 승계 — 핀 갱신만)");
             Assert.That(src, Does.Contain("case \"barracks\": AttackFormationUTK.Open();"),
                 "매핑 — barracks → AttackFormationUTK.Open().");
-            Assert.That(src, Does.Contain("case \"alchemy_facility\": AlchemyBenchUTK.Open();"),
-                "매핑 — alchemy_facility → AlchemyBenchUTK.Open().");
+            Assert.That(src, Does.Contain("case \"alchemy_facility\": AlchemyCraftingPanelUTK.Open();"),
+                "매핑 — alchemy_facility → AlchemyCraftingPanelUTK.Open(). ([259차 §4] Figma 64:337 물약 crafting-panel 승계 — 핀 갱신만)");
         }
 
         // ═══════════════ 7. 배치 흐름/단축키/Updater 계약 유지 ═══════════════

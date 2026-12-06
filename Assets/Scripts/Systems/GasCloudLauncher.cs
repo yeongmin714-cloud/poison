@@ -143,6 +143,22 @@ namespace ProjectName.Systems
                             PlayerStatusEffectSystem.AddEffect(StatusEffectId.Poisoning, 12f);
                             PlayerStatusEffectSystem.AddEffect(StatusEffectId.Daze, 8f);
                         }
+                        // [257차 P-A] 부여 확장(사용자 ①확정) — 병사/몬스터에도 상태이상 부여(위 플레이어 분기 무손상).
+                        //   판별부: 병사=GuardPlaceholder(GetComponentInParent — 위 실측) / 몬스터=AnimalAI
+                        //   (MonsterSpawner.CreateMonster :518 AnimalAI 부착 실측). 수치 = 가스 기존 계약
+                        //   (플레이어 분기와 동일 — Poisoning 12s + Daze 8s, 계약 헬퍼 단일 소스).
+                        //   면역 계약 유지: 아군 일괄 방독면(protectedByMask)·병사 개별 방독면(IsGasMaskEquipped) 시 부여 없음.
+                        else if (guard != null)
+                        {
+                            if (!guard.IsGasMaskEquipped)
+                                CombatantStatusEffectSystem.Ensure(guard.gameObject).AddPoisonGasContract();
+                        }
+                        else
+                        {
+                            var combatantAi = hit.GetComponentInParent<AnimalAI>();
+                            if (combatantAi != null)
+                                CombatantStatusEffectSystem.Ensure(combatantAi.gameObject).AddPoisonGasContract();
+                        }
                         break;
 
                     case PotionType.Mental:

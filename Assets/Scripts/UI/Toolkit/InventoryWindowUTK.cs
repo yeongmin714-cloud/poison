@@ -27,6 +27,9 @@ namespace ProjectName.UI.Toolkit
     /// </summary>
     public class InventoryWindowUTK : UTKWindowBase, IUTKDropTarget
     {
+        // [254차] 아이템 상세창과 상시 짝(1553/1598/1663행에서 상세창 Clear를 직접 관리) — 동시 표시 그룹.
+        protected internal override string CoGroup => "inventory";
+
         // ===== 싱글턴 / 팩토리 =====
         private static InventoryWindowUTK _instance;
         public static InventoryWindowUTK Instance => _instance;
@@ -52,10 +55,10 @@ namespace ProjectName.UI.Toolkit
         //    [244차 계약 진화] 2026-12-02 사용자 승인("인벤뿐 아니라 모두 Figma 기준 정합")으로
         //    185차 꽉 채움(4px 인셋)·가독성 조정(fs15.6·bottom 3.2·h20)을 철회한다 —
         //    단, Figma 표준 자체가 가독성을 보유(fs13.2)이므로 렌더 가독성 손실은 없다.
-        /// <summary>가방 셀 점유 아이콘 박스 한 변 — 38.4².</summary>
-        public const float InvIconSize = 38.4f;
-        /// <summary>가방 셀 아이콘 균등 인셋 — 21.6+38.4+21.6=81.6(셀)로 정확히 중앙.</summary>
-        public const float InvIconInset = 21.6f;
+        /// <summary>가방 셀 점유 아이콘 박스 한 변 — [255차 P4-ICON 후속] 81.6²(가방 셀 크기 = InventoryClusterPanelRegions.CellSize 81.6 실측) — 셀 꽉 참 완성(구 38.4 대체, 인셋 0 합동).</summary>
+        public const float InvIconSize = 81.6f;
+        /// <summary>[255차 P4-ICON] 가방 셀 아이콘 균등 인셋 0 — 셀 꽉 참(사용자 지시 255차; 구 21.6 중앙 계약 대체).</summary>
+        public const float InvIconInset = 0f;
         /// <summary>카운트 박스 우측 인셋 — 7.6(Figma 64:36 우측정렬 진실원).</summary>
         public const float InvCountRightInset = 7.6f;
         /// <summary>카운트 박스 하단 인셋 — 4.6(81.6셀 top 등가 60 = 81.6−17−4.6).</summary>

@@ -27,6 +27,13 @@ namespace ProjectName.UI.Toolkit
         private const float BarTop = 96f;    // 시계 하단(top 12 + height GlyphHeight46+30 = 88) + 8px 간격
         private const float IconSize = 44f;  // HP/스태미너 게이지(137.6)보다 작은 동일 계열 원형
         private const float IconGap = 6f;    // [63-B] 아이콘 간 여백 고정(사용자 계약 — 일정하게)
+        // [260차 Phase C] HudGaugeRing 텍스처 실측 진실원 — 128px 캔버스에 4px 인셋(실측) → 텍스처가 그리는
+        //   실제 원 지름은 캔버스 대비 (128−2×4)/128. StatusRing 텍스처를 IconSize(44)로 StretchToFill하면
+        //   실제 원 지름 = IconSize − 2×(IconSize×4/128) ≈ 41.25 — host(44) 원과 지름 차 2.75px 어긋남 원인.
+        internal const float RingTexInsetRatio = 4f / 128f;
+        // [260차 Phase C] 파생값 — 아이콘 픽셀 인셋(44 × 4/128 ≈ 1.375)·진실원 지름(44 − 2×1.375 ≈ 41.25).
+        internal static float RingInsetPx => IconSize * RingTexInsetRatio;
+        internal static float RingDiameter => IconSize - 2f * RingInsetPx;
         private const long PollMs = 250;     // HUD 폴링 선례(RestaurantWindowUTK PollRefresh) — IVisualElementScheduler는 long(ms)
 
         private static StatusEffectBarUTK _instance;
@@ -180,29 +187,10 @@ namespace ProjectName.UI.Toolkit
             }
         }
 
-        /// <summary>상태별 아크/스트로크 색 — [315:50] 4종(출혈·중독·둔화·탈진)은 Figma 진실치 스트로크색,
-        /// 나머지 10종은 기존 시맨틱 규약(계획서 §3 매핑) 유지(근거 우선).</summary>
-        internal static Color EffectColor(StatusEffectId id)
-        {
-            switch (id)
-            {
-                case StatusEffectId.Bleeding: return Hex(0xF85149);   // [315:53] 출혈
-                case StatusEffectId.Poisoning: return Hex(0x3FB950);  // [315:54] 중독
-                case StatusEffectId.Slowness: return Hex(0x58A6FF);   // [315:55] 둔화
-                case StatusEffectId.Exhaustion: return Hex(0xD29922); // [315:56] 탈진
-                case StatusEffectId.Fracture: return new Color(0.725f, 0.361f, 0.314f); // #B95C50
-                case StatusEffectId.Daze: return new Color(0.557f, 0.604f, 0.651f); // #8E9AA6
-                case StatusEffectId.Hunger: return new Color(0.902f, 0.494f, 0.133f); // #E67E22
-                case StatusEffectId.Burn: return new Color(0.906f, 0.298f, 0.235f); // #E74C3C
-                case StatusEffectId.Hypothermia: return new Color(0.365f, 0.678f, 0.886f); // #5DADE2
-                case StatusEffectId.Terror: return new Color(0.608f, 0.349f, 0.714f); // #9B59B6
-                case StatusEffectId.Infection: return new Color(0.420f, 0.557f, 0.137f); // #6B8E23
-                case StatusEffectId.Weaken: return new Color(0.831f, 0.675f, 0.051f); // #D4AC0D
-                case StatusEffectId.Drunkenness: return new Color(0.945f, 0.769f, 0.059f); // #F1C40F
-                case StatusEffectId.BrittleDefense: return new Color(0.584f, 0.647f, 0.647f); // #95A5A6
-                default: return Color.white;
-            }
-        }
+        /// <summary>상태별 아크/스트로크 색 — [257차 P-A] StatusEffectVocabulary 단일 소스 위임(시그니처 유지).
+        /// 근거: [63-B] 원장 14종 hex(:185~205) → 257차 Systems 이관(병사/몬스터 미니 인디케이터와 어휘 공유).
+        /// 본 메서드 1점 외 변경 없음 — 아이콘 배치/토큰/글리프/폴링은 기존 그대로.</summary>
+        internal static Color EffectColor(StatusEffectId id) => StatusEffectVocabulary.EffectColor(id);
 
         // [315:50] 토큰 리터럴 — EscMenuUTK.Hex 선례(8bit 정밀 매칭).
         static Color Hex(int rgb) => new Color32((byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF), 0xFF);
@@ -251,7 +239,7 @@ namespace ProjectName.UI.Toolkit
             _row.style.display = active.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
-        /// <summary>아이콘 1개 구성 — 호스트(호버용) + 배경 링 + 아크(남은 시간) + 중앙 글리프.</summary>
+        /// <summary>아이콘 1개 구성 — 호스트(호버/투명 히트 전용) + 원 외곽(StatusCircle) + 배경 링 + 아크(남은 시간) + 중앙 글리프.</summary>
         private VisualElement BuildIcon(StatusEffectId id)
         {
             var host = new VisualElement();
@@ -261,15 +249,28 @@ namespace ProjectName.UI.Toolkit
             host.style.marginRight = IconGap;   // 여백 고정 — 개수 무관 일정 간격
             host.pickingMode = PickingMode.Position;   // 호버 전용 — 클릭 흡수는 피하되 이벤트 수신(P23 컨테이너는 Ignore 유지)
 
-            // [315:50] 이펙트 원형 — fill #1C232C · 상태별 의미색 스트로크 1.8 · r22(원형 근사 44×0.5).
+            // [260차 Phase C] host는 투명 히트 영역 전용(bg/border/radius 제거 — pickingMode Position 유지).
+            //   원 외곽/의미색 스트로크는 StatusCircle 자식으로 이관 — 링 텍스처 진실원(≈41.25)과 동심 정렬.
             var c = EffectColor(id);
-            host.style.backgroundColor = new StyleColor(Hex(0x1C232C));
-            host.style.borderTopWidth = host.style.borderBottomWidth = 1.8f;
-            host.style.borderLeftWidth = host.style.borderRightWidth = 1.8f;
-            host.style.borderTopColor = host.style.borderBottomColor = new StyleColor(c);
-            host.style.borderLeftColor = host.style.borderRightColor = new StyleColor(c);
-            host.style.borderTopLeftRadius = host.style.borderTopRightRadius = 22f;
-            host.style.borderBottomLeftRadius = host.style.borderBottomRightRadius = 22f;
+
+            // [260차 Phase C] 원 외곽(StatusCircle) — 링 텍스처 진실원 파생 지름(≈41.25)으로 원1(host 44)과
+            //   원2/아크(41.25)의 지름 차 2.75px 중첩 어긋남 해소. 링 텍스처 부재 폴백(아크만)에서도
+            //   이 요소가 원 외곽 계약을 제공(정렬 계약 유지). pickingMode Ignore — 호버는 host 전담.
+            float circleRadius = RingDiameter * 0.5f;   // ≈20.625 — 원형(진실원 지름의 절반)
+            var circle = new VisualElement();
+            circle.name = "StatusCircle";
+            circle.style.position = Position.Absolute;
+            circle.style.left = RingInsetPx; circle.style.top = RingInsetPx;
+            circle.style.width = RingDiameter; circle.style.height = RingDiameter;
+            circle.style.backgroundColor = new StyleColor(Hex(0x1C232C));
+            circle.style.borderTopWidth = circle.style.borderBottomWidth = 1.8f;
+            circle.style.borderLeftWidth = circle.style.borderRightWidth = 1.8f;
+            circle.style.borderTopColor = circle.style.borderBottomColor = new StyleColor(c);
+            circle.style.borderLeftColor = circle.style.borderRightColor = new StyleColor(c);
+            circle.style.borderTopLeftRadius = circle.style.borderTopRightRadius = circleRadius;
+            circle.style.borderBottomLeftRadius = circle.style.borderBottomRightRadius = circleRadius;
+            circle.pickingMode = PickingMode.Ignore;
+            host.Add(circle);
 
             // 배경 링 — HUD와 동일 텍스처(UI/HudGaugeRing). 부재 시 생략(아크만으로 식별 가능).
             var ringTex = Resources.Load<Texture2D>("UI/HudGaugeRing");
@@ -384,9 +385,35 @@ namespace ProjectName.UI.Toolkit
             return ve;
         }
 
-        private static VisualElement BuildGlyph(StatusEffectId id)
+        internal static VisualElement BuildGlyph(StatusEffectId id)
         {
             var c = EffectColor(id);
+            switch (id)
+            {
+                case StatusEffectId.Bleeding: return BuildBleedingGlyph(c);
+                case StatusEffectId.Poisoning: return BuildPoisoningGlyph(c);
+                case StatusEffectId.Slowness: return BuildSlownessGlyph(c);
+                case StatusEffectId.Exhaustion: return BuildExhaustionGlyph(c);
+                case StatusEffectId.Fracture: return BuildFractureGlyph(c);
+                case StatusEffectId.Daze: return BuildDazeGlyph(c);
+                case StatusEffectId.Hunger: return BuildHungerGlyph(c);
+                case StatusEffectId.Burn: return BuildBurnGlyph(c);
+                case StatusEffectId.Hypothermia: return BuildHypothermiaGlyph(c);
+                case StatusEffectId.Terror: return BuildTerrorGlyph(c);
+                case StatusEffectId.Infection: return BuildInfectionGlyph(c);
+                case StatusEffectId.Weaken: return BuildWeakenGlyph(c);
+                case StatusEffectId.Drunkenness: return BuildDrunkennessGlyph(c);
+                case StatusEffectId.BrittleDefense: return BuildBrittleDefenseGlyph(c);
+                default: return GlyphHost();
+            }
+        }
+
+        /// <summary>[258차] 색 주입 글리프 위임 — 데일리 룰렛 칸 심볼(흰색 렌더)용 경로(docs/258_ROUND_SPEC.md Phase B).
+        /// 신규 도형 창작 금지 계약에 따라 기존 BuildXxxGlyph(c) 절차 글리프를 그대로 재호출한다 —
+        /// 도형 본체(로직)는 각 BuildXxxGlyph 단일 소스, 본 메서드는 디스패치만 담당(복제 없음).
+        /// 심볼 내 짙은 점(안구/동공/균열 = #141A1F)은 BuildXxxGlyph 내부 고정색 — 주입색과 무관하게 유지(계약).</summary>
+        internal static VisualElement BuildGlyphWithColor(StatusEffectId id, Color c)
+        {
             switch (id)
             {
                 case StatusEffectId.Bleeding: return BuildBleedingGlyph(c);

@@ -177,6 +177,8 @@ namespace ProjectName.UI.Toolkit
             AddSpecButton("Btn-Options", "🎛 옵션", OnOptionsClicked, ChipBg, TextMain, 2);         // 314:9 — OptionsUTK 개방
             AddSpecButton("Btn-Settings", "⚙ 설정", OnSettingsClicked, ChipBg, TextMain, 3);       // 314:10 — SettingsMenuUTK 전환
             AddSpecButton("Btn-MainMenu", "🏠 메인으로", OnMainMenuClicked, Danger, DarkText, 4);   // 314:11
+            // [255차 P2-SAVE] 세이브(Btn-Save) — 314 5버튼(y=104~392) 인덱스 보존 아래 index 5(y=464, 하단 528<푸터 560) 추가.
+            AddSpecButton("Btn-Save", "💾 세이브", OnSaveClicked, ChipBg, TextMain, 5);             // ESC 직접 세이브 — SleepPanelUTK 개방
         }
 
         /// <summary>314:4 버튼 1개 — UTKButton 팩토리 + 명세 진실치 우선 오버라이드(근거 우선 규약).</summary>
@@ -255,6 +257,16 @@ namespace ProjectName.UI.Toolkit
             Debug.Log("[EscUTK] 불러오기 개방 → LoadGameUTK.Open()");
             Resume();
             LoadGameUTK.Open();
+        }
+
+        private void OnSaveClicked()
+        {
+            // [255차 P2-SAVE] 세이브(Btn-Save) → SleepPanelUTK 개방 — 키보드(E 잠자기/세이브)단절 잔존 시 ESC 직접 개방 경로.
+            //  bed=null 개방: 수동 슬롯 저장(SaveManager.Save)은 bed 무관, 수면 실행은 침대 의존 → RefreshData 가드로 비활성.
+            //  개방 전 재개(timeScale=1): OnLoadClicked 선례 동일(수면 TimeManager 진행 프리즈 방지).
+            Debug.Log("[EscUTK] 세이브 개방 → SleepPanelUTK.Open(null)");
+            Resume();
+            SleepPanelUTK.Open(null);
         }
 
         private void OnOptionsClicked()

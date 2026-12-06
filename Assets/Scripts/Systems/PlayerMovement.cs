@@ -77,6 +77,26 @@ namespace ProjectName.Systems
             get { return _trackedCameraTransform != null ? _trackedCameraTransform.GetComponent<Camera>() : null; }
         }
 
+        // [253차 P-A2] 발사 시점 추적 카메라 상태 스냅샷 게터 — 조준 소비처(ArrowManager.TrySolveAim)가
+        //   Update 위상의 오염 가능 live 트랜스폼(252차 실측: 외부 기록자가 position만 스폰 포즈/원점으로
+        //   되돌림 — 근원 수리 [253차 P-A1] 참조) 대신, ApplyFollowCamera가 LateUpdate에 실제 대입한
+        //   마지막 추적값(_lastWrittenPos = _camSmoothPos 최종 대입값)을 판독 전용으로 소비하게 한다.
+        //   스냅샷 성립 조건: ①추적 카메라 유효 ②_lastWrittenPos 기록 존재(0 = 미기록 센티널 — 감사부
+        //   [CameraWriterAudit] 선례와 동일 값 사용) ③대입 최근성(마지막 기록 프레임이 2프레임 이내 —
+        //   씬 전환 직후 stale 스냅샷 소비 차단). 상태 갱신 일절 없음(판독 전용 계약 — EditMode 검증 가능).
+        public static bool TryGetTrackedAimCameraSnapshot(out Camera camera, out Vector3 trackedPosition)
+        {
+            camera = TrackedAimCamera;
+            if (camera == null || _lastWrittenPos == Vector3.zero
+                || Time.frameCount - _lastFollowWriteFrame > 2)
+            {
+                trackedPosition = default;
+                return false;
+            }
+            trackedPosition = _lastWrittenPos;
+            return true;
+        }
+
         // [207차 P1] 자가 치유 바인딩 코어 — 매 프레임 실제 이동시키는 카메라(실렌더 카메라)를 참조 삼인조
         //   (_camera/_cameraTransform/FollowCamera 정적 :62)의 단일 진실원으로 동기화하는 순수 판정부.
         //   변경 시에만 할당한다(매 프레임 재할당 금지 — 프레임 예산 보호). 목적: 어떤 경로로 카메라가
@@ -265,7 +285,18 @@ namespace ProjectName.Systems
         private float _cameraShakeTimer = 0f;
         private float _cameraShakeDuration = 0f;
         private float _cameraShakeIntensity = 0f;
-        private Vector3 _cameraOriginalLocalPosition; // 카메라 흔들림 원위치 복원용
+        // [253차 P-A1] 구 스폰 포즈 복원 필드(바인드 시점 캡처 → 매 프레임 localPosition 복원) 폐기.
+        //   근거(252차 실측 3점 일치 — 본 필드 소비부 HandleCameraShake가 유일한 모순 없는 기록자):
+        //   ①[BowAim] 67발 전수 camPos 동결(스폰 포즈/원점) — HandleCameraShake가 Update 위상에서 매 프레임
+        //     바인드 시점 값으로 position만 되돌려 같은 프레임 조준이 오염값을 소비.
+        //   ②[CameraWriterAudit] PM LateUpdate 대입 직후 다음 프레임 진입 시 position만 (0,0,0) 리셋,
+        //     rotation 생존 — localPosition 대입은 rotation을 건드리지 않고, LateUpdate가 덮어쓴 추적값을
+        //     다음 프레임 Update에서 스폰 포즈로 되돌리므로 진입 값이 리셋돼 보인다.
+        //   ③렌더는 정상 추적 — 실제 렌더 직전 LateUpdate에서 ApplyFollowCamera가 재기록하므로 화면은 정상.
+        //   카메라는 루트(SetParent(null) 후 localPosition==position)라 좌표계 불일치 이슈도 없다.
+        //   셰이크는 아래 additive 월드 오프셋(_cameraShakeLastOffset)으로 대체 — CombatCameraEffects
+        //   80-P5 additive 선례(팔로우 출력 위 strip+얹기)와 동일 패턴.
+        private Vector3 _cameraShakeLastOffset;   // [253차 P-A1] 직전 프레임 셰이크 오프셋(strip용 — 월드 additive)
 
         // Rig animation
         private RigAnimationController _rigAnim;
@@ -685,17 +716,23 @@ namespace ProjectName.Systems
                 Collider[] hits = Physics.OverlapSphere(transform.position, _interactionRadius, _interactableLayers);
                 GuardPlaceholder nearest = null;
                 float nearestDist = float.MaxValue;
+                int guardHits = 0;   // [253차 P-C] 근처병사 판정 수 — 진단 로그용
                 foreach (var hit in hits)
                 {
                     var guard = hit.GetComponentInParent<GuardPlaceholder>();
                     if (guard != null && guard.IsAlive)
                     {
+                        guardHits++;   // [253차 P-C]
                         float d = Vector3.Distance(transform.position, guard.transform.position);
                         if (d < nearestDist) { nearestDist = d; nearest = guard; }
                     }
                 }
+                // [253차 P-C] F키 진입 선심 — 무응답 보고(로그 0건) 국소화: 진입·스캔 규모 고정.
+                Debug.Log("[253차][F키] pressed — 근처병사=" + guardHits + " hits=" + hits.Length);
                 if (nearest != null)
                 {
+                    // [253차 P-C] 병사 발견 선심 — 발견 경로 로그 부재(스펙 §C) 보완.
+                    Debug.Log("[253차][F키] 병사 발견 — " + nearest.name + " dist=" + nearestDist.ToString("F2"));
                     // [252차] F키(병사 근처) = 피그마 315:138 원형 상호작용창(SoldierInteractUTK) 직접 개방 —
                     //   사용자 지시: 병사 옆에 원형 상호작용창이 직접 부착해야 한다. RaiseInteract 브리지 →
                     //   SoldierInteractUTK.Open(guard) — 기본 상태(6메뉴 전체)로 개방(아이템 모드는 창 내 버튼 경로).
@@ -798,6 +835,11 @@ namespace ProjectName.Systems
                             SoldierInteractBridge.RaiseTargetInteraction(
                                 HoverTargetClassifier.TargetKind.NPC, nearestVillager);
                             BridgePendingConfirm(nearestVillager);   // [96차 F2] 패널 소유 확인 — 소유 시 안전망 해제(패널 위임).
+                        }
+                        else
+                        {
+                            // [253차 P-C] 폴백 종단 선심 — 병사/영주/아레나/마을NPC/주민 전부 미발견 시 1행(무응답 국소화).
+                            Debug.Log("[253차][F키] 대상 미발견 — 폴백 종료(병사/영주/아레나/마을NPC/주민 0건) hits=" + hits.Length);
                         }
                     }
                     } // [69차 P2] 영주 판정 else — NPC 블록은 영주 미발견 시에만 실행
@@ -1816,7 +1858,7 @@ namespace ProjectName.Systems
                 _camera = Camera.main;
                 FollowCamera = _camera;   // [P206-P5] 렌더 카메라 정적 노출
                 _defaultFOV = _camera.fieldOfView;
-                _cameraOriginalLocalPosition = _cameraTransform.localPosition;
+                // [253차 P-A1] 구 원위치 복원 필드 캡처 폐기 — 스폰 포즈 복원 기록자 제거(필드 주석 근거).
                 return;
             }
 
@@ -1829,7 +1871,7 @@ namespace ProjectName.Systems
                 _camera = anyCamera;
                 FollowCamera = _camera;   // [P206-P5] 렌더 카메라 정적 노출
                 _defaultFOV = _camera.fieldOfView;
-                _cameraOriginalLocalPosition = _cameraTransform.localPosition;
+                // [253차 P-A1] 구 원위치 복원 필드 캡처 폐기 — 스폰 포즈 복원 기록자 제거(필드 주석 근거).
                 anyCamera.tag = "MainCamera"; // Tag it for future use
                 Debug.LogWarning("[PlayerMovement] No MainCamera tagged camera found, using first available camera and tagging it.");
                 return;
@@ -1890,7 +1932,8 @@ namespace ProjectName.Systems
         }
 
         /// <summary>[214차 P2] 등록 카메라 바인딩 — 취득 체인의 Camera.main/anyCamera 바인딩과 동일 세팅
-        /// (_camera/_cameraTransform/FollowCamera/_defaultFOV/_cameraOriginalLocalPosition). 중복 구현 방지용
+        /// (_camera/_cameraTransform/FollowCamera/_defaultFOV — [253차 P-A1] 구 원위치 복원 필드 폐기).
+        /// 중복 구현 방지용
         /// 단일 진입점(RegisterFollowCamera 즉시 바인딩 + 적립분 소비 양쪽에서 소비).</summary>
         private void BindRegisteredFollowCamera(Camera cam)
         {
@@ -1899,7 +1942,7 @@ namespace ProjectName.Systems
             _trackedCameraTransform = _cameraTransform;   // [240차] TrackedAimCamera 정적 미러 동기화
             FollowCamera = cam;   // [P206-P5] 렌더 카메라 정적 노출
             _defaultFOV = cam.fieldOfView;
-            _cameraOriginalLocalPosition = cam.transform.localPosition;
+            // [253차 P-A1] 구 원위치 복원 필드 캡처 폐기 — 스폰 포즈 복원 기록자 제거(필드 주석 근거).
         }
 
         // [248차] T0-3 외부 기록자 감사 상태 — static 유지(이중 PlayerMovement 인스턴스가 같은 카메라를
@@ -2366,16 +2409,23 @@ namespace ProjectName.Systems
         }
 
         /// <summary>
-        /// 카메라 흔들림 효과 처리 — 누적 버그 수정: 원래 위치로 복원
+        /// 카메라 흔들림 효과 처리 — [253차 P-A1] 월드 additive 오프셋(스폰 포즈 복원 폐기).
+        /// 구 구현은 흔들림 활성 여부와 무관하게 매 프레임 구 원위치 복원 필드(바인드 시점
+        /// 캡처 = 스폰 포즈)으로 localPosition을 되돌려 LateUpdate 팔로우 기록(ApplyFollowCamera)과
+        /// 충돌했다 — 카메라는 루트(localPosition==position)라 Update 위상 라이브 트랜스폼이 스폰 포즈로
+        /// 동결됐고, 같은 프레임 Update 위상의 조준([BowAim])이 그 오염값을 소비했다(252차 실측 근원 —
+        /// 필드 선두 주석의 3점 실측 참조). 수리: 마지막 적용분을 strip 후 신규 오프셋을 얹는 additive
+        /// 방식(CombatCameraEffects 80-P5 선례 동일 패턴). 팔로우 활성 시 본 쓰기는 같은 프레임
+        /// LateUpdate가 덮어쓰므로 렌더 무영향(현행과 동일), 억제(대화/관전) 중에는 프레이밍 위에
+        /// 정상 additive 셰이크로 동작한다. 불변 계약: 비활성+오프셋 0 상태에서는 카메라 위치를
+        /// 일절 기록하지 않는다(외부 기록자 재발 방지).
         /// </summary>
         private void HandleCameraShake()
         {
-            if (_cameraShakeTimer > 0f && _cameraTransform != null)
+            if (_cameraTransform == null) return;   // [253차 P-A1] 무바인딩 프레임 — 위치 일절 무기록
+            if (_cameraShakeTimer > 0f)
             {
                 _cameraShakeTimer -= Time.deltaTime;
-
-                // 카메라를 원래 위치로 복원한 후 흔들림 오프셋 적용 (누적 방지)
-                _cameraTransform.localPosition = _cameraOriginalLocalPosition;
 
                 float progress = 1f - (_cameraShakeTimer / Mathf.Max(_cameraShakeDuration, 0.001f));
                 float decay = 1f - Mathf.Clamp01(progress);
@@ -2387,12 +2437,17 @@ namespace ProjectName.Systems
                     Random.Range(-1f, 1f) * shakeAmount
                 );
 
-                _cameraTransform.localPosition += shakeOffset;
+                // [253차 P-A1] additive — 현재 월드 위치에서 직전 적용분을 strip 후 신규 오프셋을 얹는다.
+                //   스폰 포즈로 되돌리지 않는다 — 원위치 복원은 ApplyFollowCamera의 LateUpdate 기록이 담당.
+                Vector3 basePos = _cameraTransform.position - _cameraShakeLastOffset;
+                _cameraTransform.position = basePos + shakeOffset;
+                _cameraShakeLastOffset = shakeOffset;
             }
-            else if (_cameraTransform != null && _cameraTransform.localPosition != _cameraOriginalLocalPosition)
+            else if (_cameraShakeLastOffset != Vector3.zero)
             {
-                // 흔들림 종료 후 원래 위치로 복원
-                _cameraTransform.localPosition = _cameraOriginalLocalPosition;
+                // [253차 P-A1] 흔들림 종료 — 직전 오프셋만 제거(팔로우 기록이 원위치를 소유 — 임의 복원 금지).
+                _cameraTransform.position -= _cameraShakeLastOffset;
+                _cameraShakeLastOffset = Vector3.zero;
             }
         }
 

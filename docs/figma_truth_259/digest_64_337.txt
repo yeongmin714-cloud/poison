@@ -1,0 +1,301 @@
+crafting-panel [FRAME] (0,0) 1920.0x1080.0 · fill=#FFFFFF,#0B0E14@0.750
+  CraftingPanel [FRAME] (144,84) 504.0x912.0 · fill=#161B22@0.702 · stroke=#30363D@0.502/w1.2 · r14.4
+    DecalTL [FRAME] (144,84) 14.4x14.4
+      Line [LINE] (144,84) 12.0x0.0 · stroke=#58A6FF/w1.8
+      Line [LINE] (144,84) 0.0x12.0 · stroke=#58A6FF/w1.8
+    DecalTR [FRAME] (634,84) 14.4x14.4
+      Line [LINE] (634,84) 12.0x0.0 · stroke=#58A6FF/w1.8
+      Line [LINE] (634,84) 0.0x12.0 · stroke=#58A6FF/w1.8
+    DecalBL [FRAME] (144,982) 14.4x14.4
+      Line [LINE] (144,982) 12.0x0.0 · stroke=#58A6FF/w1.8
+      Line [LINE] (144,982) 0.0x12.0 · stroke=#58A6FF/w1.8
+    DecalBR [FRAME] (634,982) 14.4x14.4
+      Line [LINE] (634,982) 12.0x0.0 · stroke=#58A6FF/w1.8
+      Line [LINE] (634,982) 0.0x12.0 · stroke=#58A6FF/w1.8
+    PanelHeader [FRAME] (168,108) 456.0x52.8 · stroke=#30363D@0.502/w1.2
+      TitleGroup [FRAME] (168,113) 178.0x28.0
+        Title [TEXT] (168,113) 95.0x28.0 · fill=#F0F6FC · txt='물약 제작' fs24.0/700 color=#F0F6FC
+        Subtitle [TEXT] (275,122) 71.0x17.0 · fill=#8B949E · txt='BREWING' fs14.4/500 color=#8B949E
+      CloseBtn [FRAME] (593,112) 31.2x31.2 · fill=#FFFFFF@0.059 · stroke=#30363D@0.502/w1.2 · r7.2
+        x-circle [FRAME] (600,119) 16.8x16.8
+    TabContainer [FRAME] (168,180) 456.0x36.2
+      TabActive [FRAME] (168,180) 70.0x36.2 · fill=#58A6FF · r7.2
+        TabLabel [TEXT] (190,190) 27.0x17.0 · fill=#0B0E14 · txt='전체' fs14.4/700 color=#0B0E14
+      Tab [FRAME] (243,180) 72.4x36.2 · fill=#000000@0.000 · stroke=#30363D@0.502/w1.2 · r7.2
+        TabLabel [TEXT] (259,190) 40.0x17.0 · fill=#8B949E · txt='공격성' fs14.4/700 color=#8B949E
+      Tab [FRAME] (320,180) 72.4x36.2 · fill=#000000@0.000 · stroke=#30363D@0.502/w1.2 · r7.2
+        TabLabel [TEXT] (336,190) 40.0x17.0 · fill=#8B949E · txt='회복성' fs14.4/700 color=#8B949E
+      Tab [FRAME] (397,180) 72.4x36.2 · fill=#000000@0.000 · stroke=#30363D@0.502/w1.2 · r7.2
+        TabLabel [TEXT] (413,190) 40.0x17.0 · fill=#8B949E · txt='마약성' fs14.4/700 color=#8B949E
+      Tab [FRAME] (474,180) 72.4x36.2 · fill=#000000@0.000 · stroke=#30363D@0.502/w1.2 · r7.2
+        TabLabel [TEXT] (491,190) 40.0x17.0 · fill=#8B949E · txt='정신성' fs14.4/700 color=#8B949E
+      Tab [FRAME] (552,180) 72.4x36.2 · fill=#000000@0.000 · stroke=#30363D@0.502/w1.2 · r7.2
+        TabLabel [TEXT] (568,190) 40.0x17.0 · fill=#8B949E · txt='물리성' fs14.4/700 color=#8B949E
+    CraftingCombinationSection [FRAME] (168,235) 456.0x194.4 · fill=#FFFFFF@0.012 · stroke=#30363D@0.502/w1.2 · r9.6
+      SectionLabel [TEXT] (187,255) 100.0x17.0 · fill=#58A6FF · txt='연금 레시피 슬롯' fs14.4/700 color=#58A6FF
+      CombinationFlow [FRAME] (187,286) 417.6x91.2
+        IngredientsGroup [FRAME] (187,293) 244.8x76.8
+          ItemSlot [FRAME] (187,293) 76.8x76.8 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+            TierStrip [RECTANGLE] (187,293) 76.8x3.6 · fill=#1F6FEB
+            item-icon-wrapper [FRAME] (209,315) 33.6x33.6
+              flask-conical [FRAME] (211,317) 28.8x28.8
+            Count [TEXT] (217,348) 40.0x17.0 · fill=#8B949E · txt='12/12' fs13.2/600 color=#8B949E
+          ItemSlot [FRAME] (271,293) 76.8x76.8 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+            TierStrip [RECTANGLE] (271,293) 76.8x3.6 · fill=#BC8CFF
+            item-icon-wrapper [FRAME] (293,315) 33.6x33.6
+              diamond [FRAME] (295,317) 28.8x28.8
+            Count [TEXT] (317,348) 24.0x17.0 · fill=#8B949E · txt='2/2' fs13.2/600 color=#8B949E
+          ItemSlot [FRAME] (355,293) 76.8x76.8 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+            TierStrip [RECTANGLE] (355,293) 76.8x3.6 · fill=#D29922
+            item-icon-wrapper [FRAME] (377,315) 33.6x33.6
+              biohazard [FRAME] (379,317) 28.8x28.8
+            Count [TEXT] (401,348) 24.0x17.0 · fill=#8B949E · txt='1/1' fs13.2/600 color=#8B949E
+        FlowArrow [FRAME] (446,321) 28.8x21.6
+          arrow-right [FRAME] (450,321) 21.6x21.6
+        ResultGroup [FRAME] (490,286) 91.2x91.2
+          ItemSlot [FRAME] (490,286) 91.2x91.2 · fill=#30363D@0.800 · stroke=#58A6FF/w1.8 · r9.6
+            TierStrip [RECTANGLE] (490,286) 91.2x3.6 · fill=#BC8CFF
+            item-icon-wrapper [FRAME] (514,310) 43.2x43.2
+              flask-conical [FRAME] (517,313) 37.2x37.2
+      EstimatedRate [FRAME] (187,392) 417.6x19.0
+        제조 성공 확률 [TEXT] (187,392) 88.0x17.0 · fill=#8B949E · txt='제조 성공 확률' fs14.4/400 color=#8B949E
+        100% [TEXT] (570,392) 35.0x19.0 · fill=#56D364 · txt='100%' fs14.4/700 color=#56D364
+    Divider [RECTANGLE] (168,449) 456.0x1.2 · fill=#30363D@0.502
+    RecipeListSection [FRAME] (168,469) 456.0x420.2
+      SectionLabel [TEXT] (168,469) 130.0x17.0 · fill=#8B949E · txt='제조 가능한 물약 목록' fs14.4/700 color=#8B949E
+      RecipesScroll [FRAME] (168,496) 456.0x393.6
+        RecipeRowActive [FRAME] (168,496) 456.0x72.0 · fill=#FFFFFF@0.039 · stroke=#58A6FF/w1.2 · r7.2
+          RecipeLeft [FRAME] (178,506) 212.8x52.8
+            ItemSlot [FRAME] (178,506) 52.8x52.8 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+              TierStrip [RECTANGLE] (178,506) 52.8x3.6 · fill=#BC8CFF
+              item-icon-wrapper [FRAME] (192,520) 24.0x24.0
+                axe [FRAME] (194,522) 20.4x20.4
+            RecipeText [FRAME] (242,513) 148.0x37.4
+              플라즈마 레이저 도끼 [TEXT] (242,513) 148.0x20.0 · fill=#F0F6FC · txt='플라즈마 레이저 도끼' fs16.8/700 color=#F0F6FC
+              필요 연금술 레벨 35 [TEXT] (242,536) 110.0x15.0 · fill=#8B949E · txt='필요 연금술 레벨 35' fs13.2/400 color=#8B949E
+          SELECTED [TEXT] (550,524) 64.0x17.0 · fill=#58A6FF · txt='SELECTED' fs13.2/600 color=#58A6FF
+        RecipeRow [FRAME] (168,575) 456.0x72.0 · stroke=#30363D@0.502/w1.2 · r7.2
+          RecipeLeft [FRAME] (178,585) 181.8x52.8
+            ItemSlot [FRAME] (178,585) 52.8x52.8 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+              TierStrip [RECTANGLE] (178,585) 52.8x3.6 · fill=#1F6FEB
+              item-icon-wrapper [FRAME] (192,599) 24.0x24.0
+                hammer [FRAME] (194,601) 20.4x20.4
+            RecipeText [FRAME] (242,593) 117.0x37.4
+              중형 티타늄 해머 [TEXT] (242,593) 117.0x20.0 · fill=#F0F6FC · txt='중형 티타늄 해머' fs16.8/700 color=#F0F6FC
+              필요 연금술 레벨 30 [TEXT] (242,615) 110.0x15.0 · fill=#8B949E · txt='필요 연금술 레벨 30' fs13.2/400 color=#8B949E
+          LV. 30 [TEXT] (566,603) 48.0x17.0 · fill=#8B949E · txt='LV. 30' fs13.2/600 color=#8B949E
+        RecipeRow [FRAME] (168,654) 456.0x72.0 · stroke=#30363D@0.502/w1.2 · r7.2
+          RecipeLeft [FRAME] (178,664) 197.8x52.8
+            ItemSlot [FRAME] (178,664) 52.8x52.8 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+              TierStrip [RECTANGLE] (178,664) 52.8x3.6 · fill=#D29922
+              item-icon-wrapper [FRAME] (192,678) 24.0x24.0
+                zap-off [FRAME] (194,680) 20.4x20.4
+            RecipeText [FRAME] (242,672) 133.0x37.4
+              크라이오 펄스 소총 [TEXT] (242,672) 133.0x20.0 · fill=#F0F6FC · txt='크라이오 펄스 소총' fs16.8/700 color=#F0F6FC
+              필요 연금술 레벨 45 [TEXT] (242,694) 110.0x15.0 · fill=#8B949E · txt='필요 연금술 레벨 45' fs13.2/400 color=#8B949E
+          LV. 45 [TEXT] (566,682) 48.0x17.0 · fill=#D29922 · txt='LV. 45' fs13.2/600 color=#D29922
+    CraftFooter [FRAME] (168,909) 456.0x63.2 · stroke=#30363D@0.502/w1.2
+      CraftButton [FRAME] (168,923) 456.0x48.8 · fill=#58A6FF · r7.2
+        물약 제조하기 (BREW) [TEXT] (316,938) 159.0x20.0 · fill=#0B0E14 · txt='물약 제조하기 (BREW)' fs16.8/700 color=#0B0E14
+  DetailPanel [FRAME] (672,84) 576.0x912.0 · fill=#161B22@0.702 · stroke=#30363D@0.502/w1.2 · r14.4
+    DecalTL [FRAME] (672,84) 14.4x14.4
+      Line [LINE] (672,84) 12.0x0.0 · stroke=#58A6FF/w1.8
+      Line [LINE] (672,84) 0.0x12.0 · stroke=#58A6FF/w1.8
+    DecalTR [FRAME] (1234,84) 14.4x14.4
+      Line [LINE] (1234,84) 12.0x0.0 · stroke=#58A6FF/w1.8
+      Line [LINE] (1234,84) 0.0x12.0 · stroke=#58A6FF/w1.8
+    DecalBL [FRAME] (672,982) 14.4x14.4
+      Line [LINE] (672,982) 12.0x0.0 · stroke=#58A6FF/w1.8
+      Line [LINE] (672,982) 0.0x12.0 · stroke=#58A6FF/w1.8
+    DecalBR [FRAME] (1234,982) 14.4x14.4
+      Line [LINE] (1234,982) 12.0x0.0 · stroke=#58A6FF/w1.8
+      Line [LINE] (1234,982) 0.0x12.0 · stroke=#58A6FF/w1.8
+    PanelHeader [FRAME] (696,108) 528.0x52.8 · stroke=#30363D@0.502/w1.2
+      TitleGroup [FRAME] (696,113) 175.0x28.0
+        Title [TEXT] (696,113) 95.0x28.0 · fill=#F0F6FC · txt='물약 정보' fs24.0/700 color=#F0F6FC
+        Subtitle [TEXT] (803,122) 68.0x17.0 · fill=#8B949E · txt='POTIONS' fs14.4/500 color=#8B949E
+      CloseBtn [FRAME] (1193,112) 31.2x31.2 · fill=#FFFFFF@0.059 · stroke=#30363D@0.502/w1.2 · r7.2
+        x-circle [FRAME] (1200,119) 16.8x16.8
+    ItemNameSection [FRAME] (696,180) 528.0x75.6 · fill=#FFFFFF@0.020 · stroke=#30363D@0.502/w1.2 · r9.6
+      ItemNameGroup [FRAME] (710,194) 243.0x46.8
+        강화 회복 물약 [TEXT] (710,194) 130.0x25.0 · fill=#F0F6FC · txt='강화 회복 물약' fs21.6/700 color=#F0F6FC
+        ENHANCED RESTORATION POTION [TEXT] (710,224) 243.0x17.0 · fill=#8B949E · txt='ENHANCED RESTORATION POT' fs14.4/400 color=#8B949E
+      TierBadge [FRAME] (1161,206) 48.2x24.6 · fill=#BC8CFF@0.122 · stroke=#BC8CFF/w1.2 · r4.8
+        EPIC [TEXT] (1171,210) 29.0x15.0 · fill=#BC8CFF · txt='EPIC' fs13.2/700 color=#BC8CFF
+    ItemImageSection [FRAME] (696,275) 528.0x384.0 · fill=#FFFFFF@0.012 · stroke=#30363D@0.502/w1.2 · r9.6
+      BlueprintVisual [FRAME] (696,275) 528.0x384.0
+        MeshGrid [FRAME] (696,275) 528.0x384.0
+          Line [LINE] (696,275) 528.0x0.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (696,330) 528.0x0.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (696,385) 528.0x0.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (696,439) 528.0x0.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (696,494) 528.0x0.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (696,549) 528.0x0.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (696,604) 528.0x0.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (696,659) 528.0x0.0 · stroke=#FFFFFF@0.020/w1.2
+        MeshGridV [FRAME] (696,275) 528.0x384.0
+          Line [LINE] (718,275) 0.0x120.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (762,275) 0.0x120.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (806,275) 0.0x120.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (850,275) 0.0x120.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (894,275) 0.0x120.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (938,275) 0.0x120.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (982,275) 0.0x120.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (1026,275) 0.0x120.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (1070,275) 0.0x120.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (1114,275) 0.0x120.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (1158,275) 0.0x120.0 · stroke=#FFFFFF@0.020/w1.2
+          Line [LINE] (1202,275) 0.0x120.0 · stroke=#FFFFFF@0.020/w1.2
+        Ellipse [ELLIPSE] (852,359) 216.0x216.0 · stroke=#58A6FF@0.102/w1.2
+        Ellipse [ELLIPSE] (912,419) 96.0x96.0 · stroke=#58A6FF@0.122/w1.2
+        RenderGraphic [RECTANGLE] (840,347) 240.0x240.0 · fill=#FFFFFF
+    DescriptionSection [FRAME] (696,678) 528.0x294.0 · fill=#FFFFFF@0.020 · stroke=#30363D@0.502/w1.2 · r9.6
+      Heading [TEXT] (715,697) 145.0x18.0 · fill=#58A6FF · txt='물약 성분 및 제조 정보' fs15.6/700 color=#58A6FF
+      StatsGrid [FRAME] (715,730) 489.6x78.2
+        StatRow [FRAME] (715,730) 489.6x20.0
+          회복량 [TEXT] (715,730) 44.0x19.0 · fill=#8B949E · txt='회복량' fs15.6/400 color=#8B949E
+          +420 HP [TEXT] (1139,730) 66.0x20.0 · fill=#56D364 · txt='+420 HP' fs15.6/700 color=#56D364
+        StatRow [FRAME] (715,759) 489.6x20.0
+          지속 시간 [TEXT] (715,759) 62.0x19.0 · fill=#8B949E · txt='지속 시간' fs15.6/400 color=#8B949E
+          45초 [TEXT] (1171,759) 34.0x20.0 · fill=#58A6FF · txt='45초' fs15.6/700 color=#58A6FF
+        StatRow [FRAME] (715,789) 489.6x19.0
+          부가 효과 [TEXT] (715,789) 62.0x19.0 · fill=#8B949E · txt='부가 효과' fs15.6/400 color=#8B949E
+          중독 저항 +12% [TEXT] (1101,789) 104.0x18.0 · fill=#BC8CFF · txt='중독 저항 +12%' fs15.6/700 color=#BC8CFF
+      Divider [RECTANGLE] (715,822) 489.6x1.2 · fill=#30363D@0.502
+      BioText [TEXT] (715,838) 489.6x69.0 · fill=#8B949E · txt='전투 중 빠른 회복과 지속력을 제공하는 고급' fs15.6/400 color=#8B949E
+  StoragePanel [FRAME] (1272,84) 504.0x912.0 · fill=#161B22@0.702 · stroke=#30363D@0.502/w1.2 · r14.4
+    DecalTL [FRAME] (1272,84) 14.4x14.4
+      Line [LINE] (1272,84) 12.0x0.0 · stroke=#58A6FF/w1.8
+      Line [LINE] (1272,84) 0.0x12.0 · stroke=#58A6FF/w1.8
+    DecalTR [FRAME] (1762,84) 14.4x14.4
+      Line [LINE] (1762,84) 12.0x0.0 · stroke=#58A6FF/w1.8
+      Line [LINE] (1762,84) 0.0x12.0 · stroke=#58A6FF/w1.8
+    DecalBL [FRAME] (1272,982) 14.4x14.4
+      Line [LINE] (1272,982) 12.0x0.0 · stroke=#58A6FF/w1.8
+      Line [LINE] (1272,982) 0.0x12.0 · stroke=#58A6FF/w1.8
+    DecalBR [FRAME] (1762,982) 14.4x14.4
+      Line [LINE] (1762,982) 12.0x0.0 · stroke=#58A6FF/w1.8
+      Line [LINE] (1762,982) 0.0x12.0 · stroke=#58A6FF/w1.8
+    PanelHeader [FRAME] (1296,108) 456.0x52.8 · stroke=#30363D@0.502/w1.2
+      TitleGroup [FRAME] (1296,113) 210.0x28.0
+        Title [TEXT] (1296,113) 117.0x28.0 · fill=#F0F6FC · txt='연금술 재료' fs24.0/700 color=#F0F6FC
+        Subtitle [TEXT] (1425,122) 81.0x17.0 · fill=#8B949E · txt='REAGENTS' fs14.4/500 color=#8B949E
+      CloseBtn [FRAME] (1721,112) 31.2x31.2 · fill=#FFFFFF@0.059 · stroke=#30363D@0.502/w1.2 · r7.2
+        x-circle [FRAME] (1728,119) 16.8x16.8
+    StorageStats [FRAME] (1296,180) 456.0x24.6
+      BadgeItem [FRAME] (1296,180) 111.2x24.6 · fill=#FFFFFF@0.039 · r4.8
+        BadgeText [TEXT] (1306,185) 92.0x15.0 · fill=#F0F6FC · txt='보유 연금술 재료' fs13.2/700 color=#F0F6FC
+      SlotCapacity [TEXT] (1612,183) 140.0x19.0 · fill=#8B949E · txt='사용 슬롯: 12 / 25' fs14.4/400 color=#8B949E
+    StorageGrid [FRAME] (1296,224) 456.0x537.6
+      GridRow1 [FRAME] (1296,224) 456.0x81.6
+        ItemSlot [FRAME] (1296,224) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          TierStrip [RECTANGLE] (1296,224) 81.6x3.6 · fill=#1F6FEB
+          item-icon-wrapper [FRAME] (1318,245) 38.4x38.4
+            battery [FRAME] (1321,248) 32.4x32.4
+          Count [TEXT] (1354,284) 16.0x17.0 · fill=#8B949E · txt='12' fs13.2/600 color=#8B949E
+        ItemSlot [FRAME] (1387,224) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          TierStrip [RECTANGLE] (1387,224) 81.6x3.6 · fill=#BC8CFF
+          item-icon-wrapper [FRAME] (1409,245) 38.4x38.4
+            microchip [FRAME] (1412,248) 32.4x32.4
+          Count [TEXT] (1453,284) 8.0x17.0 · fill=#8B949E · txt='2' fs13.2/600 color=#8B949E
+        ItemSlot [FRAME] (1478,224) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          TierStrip [RECTANGLE] (1478,224) 81.6x3.6 · fill=#D29922
+          item-icon-wrapper [FRAME] (1500,245) 38.4x38.4
+            atom [FRAME] (1503,248) 32.4x32.4
+          Count [TEXT] (1544,284) 8.0x17.0 · fill=#8B949E · txt='1' fs13.2/600 color=#8B949E
+        ItemSlot [FRAME] (1570,224) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          TierStrip [RECTANGLE] (1570,224) 81.6x3.6 · fill=#8B949E
+          item-icon-wrapper [FRAME] (1591,245) 38.4x38.4
+            brick-wall [FRAME] (1594,248) 32.4x32.4
+          Count [TEXT] (1627,284) 16.0x17.0 · fill=#8B949E · txt='45' fs13.2/600 color=#8B949E
+        ItemSlot [FRAME] (1661,224) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          TierStrip [RECTANGLE] (1661,224) 81.6x3.6 · fill=#8B949E
+          item-icon-wrapper [FRAME] (1682,245) 38.4x38.4
+            cable [FRAME] (1685,248) 32.4x32.4
+          Count [TEXT] (1718,284) 16.0x17.0 · fill=#8B949E · txt='89' fs13.2/600 color=#8B949E
+      GridRow2 [FRAME] (1296,315) 456.0x81.6
+        ItemSlot [FRAME] (1296,315) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          TierStrip [RECTANGLE] (1296,315) 81.6x3.6 · fill=#BC8CFF
+          item-icon-wrapper [FRAME] (1318,337) 38.4x38.4
+            diamond [FRAME] (1321,340) 32.4x32.4
+          Count [TEXT] (1362,375) 8.0x17.0 · fill=#8B949E · txt='4' fs13.2/600 color=#8B949E
+        ItemSlot [FRAME] (1387,315) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          TierStrip [RECTANGLE] (1387,315) 81.6x3.6 · fill=#1F6FEB
+          item-icon-wrapper [FRAME] (1409,337) 38.4x38.4
+            flask-conical [FRAME] (1412,340) 32.4x32.4
+          Count [TEXT] (1453,375) 8.0x17.0 · fill=#8B949E · txt='6' fs13.2/600 color=#8B949E
+        ItemSlot [FRAME] (1478,315) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          TierStrip [RECTANGLE] (1478,315) 81.6x3.6 · fill=#8B949E
+          item-icon-wrapper [FRAME] (1500,337) 38.4x38.4
+            cog [FRAME] (1503,340) 32.4x32.4
+          Count [TEXT] (1536,375) 16.0x17.0 · fill=#8B949E · txt='18' fs13.2/600 color=#8B949E
+        ItemSlot [FRAME] (1570,315) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          TierStrip [RECTANGLE] (1570,315) 81.6x3.6 · fill=#8B949E
+          item-icon-wrapper [FRAME] (1591,337) 38.4x38.4
+            roller-coaster [FRAME] (1594,340) 32.4x32.4
+          Count [TEXT] (1627,375) 16.0x17.0 · fill=#8B949E · txt='24' fs13.2/600 color=#8B949E
+        ItemSlot [FRAME] (1661,315) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          TierStrip [RECTANGLE] (1661,315) 81.6x3.6 · fill=#1F6FEB
+          item-icon-wrapper [FRAME] (1682,337) 38.4x38.4
+            lens-convex [FRAME] (1685,340) 32.4x32.4
+          Count [TEXT] (1727,375) 8.0x17.0 · fill=#8B949E · txt='3' fs13.2/600 color=#8B949E
+      GridRow3 [FRAME] (1296,406) 456.0x81.6
+        ItemSlot [FRAME] (1296,406) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          TierStrip [RECTANGLE] (1296,406) 81.6x3.6 · fill=#8B949E
+          item-icon-wrapper [FRAME] (1318,428) 38.4x38.4
+            biohazard [FRAME] (1321,431) 32.4x32.4
+          Count [TEXT] (1362,466) 8.0x17.0 · fill=#8B949E · txt='8' fs13.2/600 color=#8B949E
+        ItemSlot [FRAME] (1387,406) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          TierStrip [RECTANGLE] (1387,406) 81.6x3.6 · fill=#D29922
+          item-icon-wrapper [FRAME] (1409,428) 38.4x38.4
+            circle-x [FRAME] (1412,431) 32.4x32.4
+          Count [TEXT] (1453,466) 8.0x17.0 · fill=#8B949E · txt='1' fs13.2/600 color=#8B949E
+        ItemSlotEmpty [FRAME] (1478,406) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          dashed-placeholder [FRAME] (1500,428) 38.4x38.4
+            circle-dashed [FRAME] (1505,433) 28.8x28.8
+        ItemSlotEmpty [FRAME] (1570,406) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          dashed-placeholder [FRAME] (1591,428) 38.4x38.4
+            circle-dashed [FRAME] (1596,433) 28.8x28.8
+        ItemSlotEmpty [FRAME] (1661,406) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          dashed-placeholder [FRAME] (1682,428) 38.4x38.4
+            circle-dashed [FRAME] (1687,433) 28.8x28.8
+      GridRow4 [FRAME] (1296,497) 456.0x81.6
+        ItemSlotEmpty [FRAME] (1296,497) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          dashed-placeholder [FRAME] (1318,519) 38.4x38.4
+            circle-dashed [FRAME] (1322,524) 28.8x28.8
+        ItemSlotEmpty [FRAME] (1387,497) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          dashed-placeholder [FRAME] (1409,519) 38.4x38.4
+            circle-dashed [FRAME] (1414,524) 28.8x28.8
+        ItemSlotEmpty [FRAME] (1478,497) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          dashed-placeholder [FRAME] (1500,519) 38.4x38.4
+            circle-dashed [FRAME] (1505,524) 28.8x28.8
+        ItemSlotEmpty [FRAME] (1570,497) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          dashed-placeholder [FRAME] (1591,519) 38.4x38.4
+            circle-dashed [FRAME] (1596,524) 28.8x28.8
+        ItemSlotEmpty [FRAME] (1661,497) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          dashed-placeholder [FRAME] (1682,519) 38.4x38.4
+            circle-dashed [FRAME] (1687,524) 28.8x28.8
+      GridRow5 [FRAME] (1296,589) 456.0x81.6
+        ItemSlotEmpty [FRAME] (1296,589) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          dashed-placeholder [FRAME] (1318,610) 38.4x38.4
+            circle-dashed [FRAME] (1322,615) 28.8x28.8
+        ItemSlotEmpty [FRAME] (1387,589) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          dashed-placeholder [FRAME] (1409,610) 38.4x38.4
+            circle-dashed [FRAME] (1414,615) 28.8x28.8
+        ItemSlotEmpty [FRAME] (1478,589) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          dashed-placeholder [FRAME] (1500,610) 38.4x38.4
+            circle-dashed [FRAME] (1505,615) 28.8x28.8
+        ItemSlotEmpty [FRAME] (1570,589) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          dashed-placeholder [FRAME] (1591,610) 38.4x38.4
+            circle-dashed [FRAME] (1596,615) 28.8x28.8
+        ItemSlotEmpty [FRAME] (1661,589) 81.6x81.6 · fill=#21262D@0.600 · stroke=#30363D@0.502/w1.2 · r9.6
+          dashed-placeholder [FRAME] (1682,610) 38.4x38.4
+            circle-dashed [FRAME] (1687,615) 28.8x28.8
+    StorageFooter [FRAME] (1296,781) 456.0x56.0 · stroke=#30363D@0.502/w1.2
+      WeightRow [FRAME] (1296,795) 456.0x20.0
+        WeightTitle [FRAME] (1296,796) 118.0x18.0
+          dumbbell [FRAME] (1296,797) 16.8x16.8
+          WeightLabel [TEXT] (1320,796) 94.0x18.0 · fill=#8B949E · txt='재료 적재 중량' fs15.6/400 color=#8B949E
+        WeightValue [TEXT] (1611,795) 141.0x20.0 · fill=#58A6FF · txt='18.2 / 120.0 kg' fs15.6/700 color=#58A6FF
+      ProgressBar [FRAME] (1296,829) 456.0x7.2 · fill=#FFFFFF@0.078 · r3.6
+        ProgressFill [RECTANGLE] (1296,829) 69.6x7.2 · fill=#58A6FF · r3.6

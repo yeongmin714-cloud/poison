@@ -97,11 +97,12 @@ namespace ProjectName.Systems
         /// <summary>[164차 H2] 상면 트림 — 안장 상면에서 이 값만큼 내려 앉힘(0→0.08 — 안장에 파묻히듯 하강 접합 강화, Play 튜닝 대기).
         /// 말 루트 로컬 단위(말 스케일 ×~2.38 증폭 → 월드 체감 ~0.19m 하강).</summary>
         public const float SeatYInset = 0.08f;
-        // [164차 H2] 좌석 전방 오프셋 — 좌석 z를 말 로컬 +Z(전방 — MountLocomotion LookRotation 조향 계약의 정면)로
-        //   안장 중심(말 중심)에서 앞쪽에 앉힘. x/z 말 중심 고정이 안장 등 뒤쪽 체감의 원인(164차 진단) —
-        //   체장 2.6m 기준 0.15~0.25m 제안 대역 초안 0.2. 말 루트 로컬 단위(스케일 ×~2.38 증폭 → 월드 체감 ~0.48m)
-        //   주의 — Play 튜닝 대기(부모 보고 명시).
-        public const float SeatZOffset = 0.2f;
+        // [260차 Phase A] 좌석 전방 트림 — 안장 시각물(SaddleVisual) bounds 중심 기준 파생 좌석에 대한
+        //   전방 미세 트림 상수. 기본 0(트림 없음) — 부호/값은 Play 체감 후 튜닝(마운트 시 [260차][Seat] 진단 로그로 실측).
+        //   임의 트림 금지 — [260차] 산식(z = 안장중심로컬.z + SeatZOffset)에만 개입.
+        public const float SeatZOffset = 0f;
+        // [260차 Phase A] 안장 부재 폴백 좌석 z — 기존(164차) 좌석 전방 오프셋 값 0.2 그대로 승계(폴백 z 변경 금지 계약).
+        const float SeatFallbackZ = 0.2f;
         // [시트 스냅] 안장 부재 폴백 좌석 높이 — 기존 고정 높이 배치 승계(계약 유지, Play 튜닝 대상)
         const float SeatFallbackY = 1.05f;
 
@@ -483,21 +484,25 @@ namespace ProjectName.Systems
             Debug.Log($"[Horse][206차] 안장 시각 부착 — {h.breed} 등 높이 {backY:F2}m, 안장 폭 {SaddleWidthRatio * HorseTargetLength:F2}m (Play 튜닝 대상)");
         }
 
-        // ── [시트 스냅] 탑승 좌석 높이 산출 — SaddleVisual 렌더러 bounds 상단을 말 로컬 Y로 환산 ──
-        //   [164차 H2] z는 좌석 전방 오프셋(SeatZOffset) 적용, x는 말 중심(0) 유지 — 안장도 등 중앙 배치(부착 경로와 동일 기준)라 축 정렬 일치.
-        //   안장 시각물 부재(세이브 복원분 등) 시 기존 고정 높이 배치 폴백(계약 유지).
-        static float ResolveSeatY(HorseEntity h)
+        // ── [시트 스냅] 탑승 좌석 산출 — SaddleVisual 렌더러 bounds를 말 로컬 좌표로 환산(Vector3) ──
+        //   [260차 Phase A] 좌석 x/z를 안장 bounds 중심의 말 로컬 좌표에서 파생(기존: x=0 고정·z=상수 →
+        //   안장 시각물이 등 중앙이 아닌 위치에 있을 때 좌석 어긋남). 안장 시각물 부재(세이브 복원분 등) 시
+        //   기존 고정 배치 폴백((0, SeatFallbackY, SeatFallbackZ) — 폴백 z 변경 금지 계약).
+        static Vector3 ResolveSeatLocal(HorseEntity h, out Vector3 saddleLocal)
         {
-            if (h?.root == null) return SeatFallbackY;
+            if (h?.root == null) { saddleLocal = Vector3.zero; return new Vector3(0f, SeatFallbackY, SeatFallbackZ); }
             var saddle = h.root.transform.Find("SaddleVisual");
-            if (saddle == null) return SeatFallbackY;   // 폴백 — 기존 고정 높이 배치(계약 유지)
+            if (saddle == null) { saddleLocal = Vector3.zero; return new Vector3(0f, SeatFallbackY, SeatFallbackZ); }   // 폴백 — 기존 고정 배치(계약 유지)
             var sRenderers = saddle.GetComponentsInChildren<Renderer>();
-            if (sRenderers.Length == 0) return SeatFallbackY;
+            if (sRenderers.Length == 0) { saddleLocal = Vector3.zero; return new Vector3(0f, SeatFallbackY, SeatFallbackZ); }
             var sb = sRenderers[0].bounds;
             for (int i = 1; i < sRenderers.Length; i++) sb.Encapsulate(sRenderers[i].bounds);
-            // 안장 상면(월드 bounds 최상단) → 말 루트 로컬 Y(회전/스케일 반영 역변환) — 상면 트림만큼 내려 앉힘
+            // 안장 bounds 중심(월드) → 말 루트 로컬(회전/스케일 반영 역변환 — InverseTransformPoint 선례)
+            var centerLocal = h.root.transform.InverseTransformPoint(sb.center);
+            // 안장 상면(월드 bounds 최상단) → 말 루트 로컬 Y — 상면 트림만큼 내려 앉힘
             var topLocal = h.root.transform.InverseTransformPoint(sb.center.x, sb.max.y, sb.center.z);
-            return topLocal.y - SeatYInset;
+            saddleLocal = new Vector3(centerLocal.x, topLocal.y, centerLocal.z);
+            return new Vector3(centerLocal.x, topLocal.y - SeatYInset, centerLocal.z + SeatZOffset);
         }
 
         // ── [85-P5] 탑승/하차 ──
@@ -513,12 +518,16 @@ namespace ProjectName.Systems
             _preMountPlayerScale = _playerT.localScale;
             float horseScale = h.root.transform.localScale.x;   // 스폰 시 말은 씬 루트(부모 없음) — localScale≡월드 스케일. 206차 소스핀 부분문자열 충돌 회피([216차 P-R1])
             _playerT.localScale = horseScale > 0.001f ? new Vector3(1f / horseScale, 1f / horseScale, 1f / horseScale) : Vector3.one;
-            // [시트 스냅][164차 H2] 좌석 높이 — 안장 상면 bounds 최상단을 말 로컬 Y로 환산해 스냅.
-            //   z는 좌석 전방 오프셋(SeatZOffset — 안장 중심보다 앞쪽 착석), x는 말 중심 유지(좌우 대칭).
-            //   안장 부재(세이브 복원분 등) 시 기존 고정 높이 배치 폴백(ResolveSeatY).
-            //   상면 트림은 SeatYInset(0.08 — 안장 파묻힘 접합, Play 튜닝 대기).
-            _playerT.localPosition = new Vector3(0f, ResolveSeatY(h), SeatZOffset);
+            // [시트 스냅][260차 Phase A] 좌석 — 안장 bounds 중심의 말 로컬 좌표에서 x/z 파생 + 상면 스냅 y.
+            //   y는 안장 상면 − SeatYInset(상면 트림), z는 안장중심로컬.z + SeatZOffset(전방 트림 — 기본 0).
+            //   안장 부재(세이브 복원분 등) 시 기존 고정 배치 폴백((0, SeatFallbackY, SeatFallbackZ) — z 변경 금지).
+            var seatLocal = ResolveSeatLocal(h, out var saddleLocal);
+            _playerT.localPosition = seatLocal;
             _playerT.localRotation = Quaternion.identity;
+            // [260차][Seat] 좌석 실측 진단(Mount 진입 1회성, 상시 유지) — 안장 로컬 중심/좌석 로컬/말 스케일
+            //   Play 체감 후 SeatZOffset 부호·값 튜닝 근거. 컴파일 런(배치)에는 발화 없음 — Play 런에서 실측.
+            float s = h.root != null ? h.root.transform.localScale.x : 1f;
+            Debug.Log($"[260차][Seat] saddleLocal=({saddleLocal.x:F3},{saddleLocal.z:F3}) seatLocal=({seatLocal.x:F3},{seatLocal.y:F3},{seatLocal.z:F3}) horseScale={s:F3}");
             // [215차 P-M1] PlayerMovement 전체 disable 제거 — 카메라 팔로우(ApplyFollowCamera, PlayerMovement
             //   LateUpdate 소속)까지 동결시키던 근원. 컴포넌트는 상시 enabled 유지, WASD 이동 봉합은
             //   PlayerMovement 내 이동/중력 경로의 IsMounted 게이트([215차 P-M1])가 대신한다.

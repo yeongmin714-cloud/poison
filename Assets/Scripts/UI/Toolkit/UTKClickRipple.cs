@@ -11,7 +11,7 @@ namespace ProjectName.UI.Toolkit
     ///  - 원형은 border-radius 스타일링 — 벡터메시 금지(84차 계약) 준수(Mesh 생성 0).
     ///  - 물결 요소는 클릭 시 생성/수명 종료 시 제거 — 상시 렌더 무변화(기존 창/UI 렌더 계약 유지).
     ///  - 동시 물결 예산(MaxRipples) 초과 시 가장 오래된 물결 즉시 정리(과다 연타 방어).
-    ///  - PointerDown 훅은 UIRoot TrickleDown — 모든 UI 요소 클릭만 포착(빈 화면 월드 클릭은 가드로 무물결).
+    ///  - PointerDown 훅은 UIRoot TrickleDown — 단, [255차 P3-FX] 그리드 슬롯(UTKSlot 계열) 클릭에만 발화.
     /// </summary>
     public class UTKClickRipple : VisualElement
     {
@@ -92,6 +92,10 @@ namespace ProjectName.UI.Toolkit
             // UI 전용 가드 — 빈 화면(월드) 클릭 무물결(사용자 계약: "모든 UI에서 클릭이 필요할 때" = UI 클릭만).
             //  피킹 결과가 루트 자신이거나 없으면(null) UI 클릭이 아니므로 물결 없이 통과.
             if (evt.target == null || evt.target == _hookRoot) return;
+            // [255차 P3-FX] 그리드 슬롯 한정 게이트 — 물결은 그리드 슬롯(UTKSlot 및 파생) 클릭에서만 발화.
+            //  창/버튼/패널 등 슬롯 외 요소는 조용히 스킵(로그 없음) — 사용자 요구 "클릭 효과는 그리드(슬롯)에만".
+            //  `as UTKSlot` 판정은 파생 클래스까지 자동 수용(동일 어셈블리 ProjectName.UI.Toolkit 직접 참조).
+            if (evt.target as UTKSlot == null) return;
             // evt.position = 패널(월드) 좌표 → 오버레이 로컬 좌표 변환 1회(RecommendedTaxWindowUTK _slider.WorldToLocal 선례 — 확장 메서드라 수신자 명시)
             SpawnRipple(this.WorldToLocal(evt.position));
         }

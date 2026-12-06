@@ -84,7 +84,28 @@ namespace ProjectName.Systems
                 || !camera.pixelRect.Contains(aimScreenPoint))
                 return false;
 
+            // [253차 P-A2] 조준 레이 = PlayerMovement 추적 카메라 상태 소비 — 발사/조준(Update 위상) 시점의
+            //   live 트랜스폼은 외부 기록자 오염(252차 실측: 스폰 포즈/원점 동결 — 근원은 [253차 P-A1]
+            //   PlayerMovement.HandleCameraShake 제거)에 노출될 수 있다. PM이 LateUpdate에 실제 대입한
+            //   추적 스냅샷(_camSmoothPos 최종 대입값)을 레이 산출 직전에만 트랜스폰에 반영하고 즉시 원복한다
+            //   (동일 호출 내 복원 — 팔로우/렌더 소유권 위상 누출 없음). 게이트: ①팔로우 억제 중(대화/관전
+            //   프레이밍 소유자 존중) 미적용 ②소비 카메라 = PM 추적 카메라(별개 인스턴스 조준 경로는 기존
+            //   live 판독 유지) ③스냅샷과 live 값이 유의 차이일 때만. 소비 시 ray.origin == 추적 스냅샷 →
+            //   아래 [BowAim] 로그의 rayO·snap 토큰으로 소비 검증 가능(camPos가 tracked값과 일치 판정).
+            bool usedTrackedSnapshot = false;
+            Vector3 savedLivePos = camera.transform.position;
+            Vector3 trackedPos = default;   // [253차 CS0165] 단락 && 체인 스킵 시 145행 토큰 미할당 방지 — 소비 성립 시 스냅샷값, 미소비 시 default
+            if (!PlayerMovement.CameraFollowSuppressed
+                && PlayerMovement.TryGetTrackedAimCameraSnapshot(out Camera trackedCam, out trackedPos)
+                && ReferenceEquals(camera, trackedCam)
+                && (trackedPos - savedLivePos).sqrMagnitude > 0.0001f)
+            {
+                camera.transform.position = trackedPos;
+                usedTrackedSnapshot = true;
+            }
             Ray ray = camera.ScreenPointToRay(aimScreenPoint);
+            if (usedTrackedSnapshot)
+                camera.transform.position = savedLivePos;   // [253차 P-A2] 원복 — 조준 경로의 카메라 소유권 무침범 계약
             RaycastHit[] hits = Physics.RaycastAll(ray, 1000f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
             bool foundWorldPoint = false;
@@ -119,7 +140,10 @@ namespace ProjectName.Systems
                 //   불일치 확정용). 판독 전용 게터만 호출 — 로직/값/분기 무변경.
                 + $" render={PlayerMovement.DescribeRenderCameraBinding()}"
                 + $" TrackedAim={(PlayerMovement.TrackedAimCamera == null ? "<무효>" : $"id={PlayerMovement.TrackedAimCamera.GetInstanceID()} pos={PlayerMovement.TrackedAimCamera.transform.position}")}"
-                + $" Main={(Camera.main == null ? "<부재>" : $"id={Camera.main.GetInstanceID()} pos={Camera.main.transform.position}")} scene={UnityEngine.SceneManagement.SceneManager.GetActiveScene().name}");
+                + $" Main={(Camera.main == null ? "<부재>" : $"id={Camera.main.GetInstanceID()} pos={Camera.main.transform.position}")} scene={UnityEngine.SceneManagement.SceneManager.GetActiveScene().name}"
+                // [253차 P-A2] 추적 스냅샷 소비 토큰 — snap=소비한 추적값. 소비 시 rayO == snap이 성립하고
+                //   camPos(원복된 live 값)와 대조해 조준의 추적 상태 소비를 한 줄에서 검증한다.
+                + $" snap={(usedTrackedSnapshot ? trackedPos.ToString("F2") : "<미적용>")}");
             return true;
         }
 

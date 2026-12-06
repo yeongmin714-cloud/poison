@@ -466,5 +466,60 @@ namespace ProjectName.Tests
             Assert.That(System.IO.Directory.Exists("Assets/Holograms/Materials/Examples/Basic"), Is.True,
                 "원본 데모 폴더 그대로 존재.");
         }
+
+        // ═══════════════ [259차] 홀로그램 GLB 원장 ═══════════════
+
+        [Test]
+        public void P259_Hologram_Glb_Map_Covers_All_14_Blueprints()
+        {
+            var src = Read(HologramPath);
+            string[] bpIds =
+            {
+                "bp_wall", "bp_gate", "bp_tower", "bp_watchtower", "bp_warehouse_ext", "bp_stable",
+                "bp_smithy", "bp_garden", "bp_traininghall", "bp_forge", "bp_alchemy",
+                "bp_cooking", "bp_restaurant", "bp_barracks",
+            };
+            Assert.That(bpIds.Length, Is.EqualTo(14), "BlueprintData 설계도 전종 14개 — 신규 설계도 추가 시 본 카운트 갱신.");
+            foreach (var id in bpIds)
+                Assert.That(src, Does.Contain("{ \"" + id + "\""), $"매핑 원장에 설계도 id 존재: {id}");
+        }
+
+        [Test]
+        public void P259_Hologram_Glb_Files_Exist()
+        {
+            string[] glbIds =
+            {
+                "palisade-wall-621e29", "camp-gate-2de13f", "signal-beacon-tower-9c0d1a",
+                "splay-leg-lookout-tower-6fae7e", "oak-barrel-b65311", "open-stable-dbf2d5",
+                "blacksmith-forge-09fa85", "pastel-flowering-plant-d16a03", "straw-training-dummy-64eeb4",
+                "upgradeable-assembly-workbench-a18ff3", "bubbling-tripod-cauldron-124e15",
+                "campfire-cooking-grate-884d56", "market-stall-94937d", "soldiers-tent-4bd5b9",
+            };
+            Assert.That(glbIds.Length, Is.EqualTo(14), "매핑 원장 14종 1:1 — 카운트 계약.");
+            foreach (var id in glbIds)
+                Assert.That(System.IO.File.Exists($"Assets/Resources/Models/Polyfork/{id}.glb"), Is.True,
+                    $"홀로그램 GLB 존재: {id}");
+        }
+
+        [Test]
+        public void P259_Glb_Path_Precedes_ShapeParity_Fallback()
+        {
+            var src = Read(HologramPath);
+            int glbCall = src.IndexOf("TryBuildHologramGlbShape(def);");
+            int restaurant = src.IndexOf("RestaurantPropBuilder.BuildHologramVisual");
+            int placeholder = src.IndexOf("Hologram_Pillar");
+            Assert.That(glbCall, Is.GreaterThan(0), "GLB 원장 경로 호출 존재.");
+            Assert.That(restaurant, Is.GreaterThan(glbCall), "GLB 우선 — 실물 빌더 패리티는 폴백(뒤).");
+            Assert.That(placeholder, Is.GreaterThan(restaurant), "프리미티브 자리표시자는 최후 폴백.");
+        }
+
+        [Test]
+        public void P259_Glb_Scale_Normalization_ThreeAxisMax()
+        {
+            var src = Read(HologramPath);
+            Assert.That(src, Does.Contain("Mathf.Max(size.x, Mathf.Max(size.y, size.z))"),
+                "3축 max 정규화 핀 — 수평축 단독 정규화의 높이 폭증 함정 회피.");
+            Assert.That(src, Does.Contain("Models/Polyfork/"), "Polyfork 원장 경로 로드.");
+        }
     }
 }

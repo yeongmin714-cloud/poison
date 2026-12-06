@@ -21,6 +21,10 @@ namespace ProjectName.UI.Toolkit
     /// </summary>
     public class FishingUTK : UTKWindowBase
     {
+        // [254차] persistent(낚시 액션 오버레이 HUD) — 낚시 시스템 상태 연동 자동 개폐(FishingUTK.cs 613~616행
+        //         shouldOpen 폴링), 사용자 토글 창이 아님 → 다른 창 개방 시 닫히면 액션 HUD가 파손됨.
+        protected internal override string CoGroup => "persistent";
+
         private static FishingUTK _instance;
         private static Updater _updater;
 

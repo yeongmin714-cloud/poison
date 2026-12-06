@@ -35,6 +35,9 @@ namespace ProjectName.UI.Toolkit
     /// </summary>
     public class RestaurantInitialPriceModalUTK : UTKWindowBase
     {
+        // [254차] 레스토랑 창 위 모달 — RestaurantWindowUTK와 동시 표시 그룹(호출부 실측 짝).
+        protected internal override string CoGroup => "restaurant";
+
         // ═══════════════ [154차 P4] 진실치 — RestaurantWindowUTK Figma 톤 재사용 ═══════════════
 
         private const float WinW = 360f;          // 소형 모달 360×190

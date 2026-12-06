@@ -151,8 +151,8 @@ namespace ProjectName.Tests.EditMode
                 "[기능핀] RefreshMs 250L 폴링 상수 생존.");
             Assert.That(CodeLines(src, l => l.Contains("UTKButton.Create(\"⚒ 제작하기\"")).Count(), Is.EqualTo(1),
                 "[기능핀] 제작 버튼 문구 생존.");
-            Assert.That(CodeLines(src, l => l.Contains("UTKButton.Create(\"📜 전체 레시피\"")).Count(), Is.EqualTo(1),
-                "[기능핀] 전체 레시피 버튼 문구 생존.");
+            Assert.That(CodeLines(src, l => l.Contains("MkTabChip(\"📜 전체 레시피\"")).Count(), Is.EqualTo(1),
+                "[기능핀] 전체 레시피 버튼 문구 생존(255차 MkTabChip 경유 — 문구 유지).");
             Assert.That(CodeLines(src, l => l.Contains("left.style.width = 420f;")).Count(), Is.EqualTo(1),
                 "[기능핀] 좌측 레시피 북 폭 420f 생존.");
             Assert.That(CodeLines(src, l => l.Contains("baseBg = GitHubDark.Accent; hoverBg = Hex(0x79C0FF);")).Count(), Is.EqualTo(1),

@@ -33,6 +33,9 @@ namespace ProjectName.UI.Toolkit
     /// </summary>
     public class RestaurantWindowUTK : UTKWindowBase
     {
+        // [254차] 레스토랑 창 + 초기가격 모달 동시 표시 그룹(호출부 실측 짝 — RestaurantInitialPriceModalUTK).
+        protected internal override string CoGroup => "restaurant";
+
         // ═══════════════ [88차 B2] Figma 237:792 진실치 (2026-10-16T01:01:11Z 개정본 실측) ═══════════════
 
         private const float WinW = 1600f;        // 창 1600×1040

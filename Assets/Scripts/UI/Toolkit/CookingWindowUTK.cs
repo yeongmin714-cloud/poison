@@ -61,26 +61,26 @@ namespace ProjectName.UI.Toolkit
         public static readonly Rect StoragePanelBounds = new Rect(1272f, 84f, 504f, 912f);
         private const float SlotSize = 76.8f;
         // ── [243차] 셀 내부 진실원 상수화(Figma 64:36/64:38/64:41/64:58) — 테스트 단정용 ──
-        private const float InputSlotIconSize = 33.6f;     // 64:38 입력셀 아이콘 박스 33.6²
-        private const float InputSlotIconInset = 21.6f;    // 입력셀 아이콘 균등 인셋(21.6+33.6+21.6=76.8 중앙)
+        private const float InputSlotIconSize = 76.8f;     // [255차 P4-ICON 후속] 입력셀(SlotSize 76.8) 아이콘 = 셀 크기 — 꽉 참 완성(구 33.6 대체, 인셋 0 합동)
+        private const float InputSlotIconInset = 0f;       // [255차 P4-ICON] 입력셀 아이콘 인셋 0 — 셀 꽉 참(구 21.6 중앙 대체)
         private const float CountTopInset = 55.2f;         // 64:41 Count top 55.2
-        private const float ResultSlotIconSize = 43.2f;    // 64:58 결과셀 아이콘 박스 43.2²
-        private const float ResultSlotIconInset = 24f;     // 결과셀 아이콘 균등 인셋(24+43.2+24=91.2 중앙)
+        private const float ResultSlotIconSize = 91.2f;    // [255차 P4-ICON 후속] 결과셀(91.2 — _resultCell.style.width 실측) 아이콘 = 셀 크기 — 꽉 참 완성(구 43.2 대체, 인셋 0 합동)
+        private const float ResultSlotIconInset = 0f;      // [255차 P4-ICON] 결과셀 아이콘 인셋 0 — 셀 꽉 참(구 24 중앙 대체)
 
         // ── [수리] 슬롯 셀 스킨 3종 진실원(Figma 64:36 입력·64:58 결과·64:199 스토리지) — 테스트 단정용 ──
         //    셀 프레임 r9.6 · fill #21262D@0.6(결과셀 #30363D@0.8) · stroke #30363D@0.502 1.2(144차 공용 어휘).
         //    .utk-slot USS 기본(#0D1015@0.902·2px)을 셀 생성부 인라인으로 교체 — 244차 레시피 행 64:72 선례 복제.
         private static readonly Color SlotCellFill = new Color(0x21 / 255f, 0x26 / 255f, 0x2D / 255f, 0.6f);      // 64:36/64:199 셀 fill
         private static readonly Color ResultCellFill = new Color(0x30 / 255f, 0x36 / 255f, 0x3D / 255f, 0.8f);   // 64:58 결과셀 fill
-        private const float StorageCellIconSize = 38.4f;    // 64:201 스토리지 셀 아이콘 박스 38.4²
-        private const float StorageCellIconInset = 21.6f;   // 스토리지 셀 아이콘 균등 인셋(21.6+38.4+21.6=81.6 중앙)
+        private const float StorageCellIconSize = 81.6f;    // [255차 P4-ICON 후속] 스토리지 셀(81.6 — MakeStorageGrid 셀 실측) 아이콘 = 셀 크기 — 꽉 참 완성(구 38.4 대체, 인셋 0 합동)
+        private const float StorageCellIconInset = 0f;      // [255차 P4-ICON] 스토리지 셀 아이콘 인셋 0 — 셀 꽉 참(구 21.6 중앙 대체)
         private const float CountRightInset = 7f;           // 64:41/47/53 Count 우측 인셋 6.8~7.2 → ≈7(대조표 수리방향)
 
         // ── [244차] 요리 레시피 행 슬롯(64:72) 내부 진실원 — 테스트 단정용 상수화 ──
-        //    셀 프레임 r9.6 · fill #21262D@0.6 · stroke #30363D@0.5 1.2(144차 공용 어휘) + 아이콘 24² 균등 인셋 14.4.
+        //    셀 프레임 r9.6 · fill #21262D@0.6 · stroke #30363D@0.5 1.2(144차 공용 어휘) + 아이콘 = 셀 크기 52.8 꽉 참([255차 P4-ICON 후속], 인셋 0 — 구 24²@14.4 대체).
         private static readonly Color RecipeRowCellFill = new Color(0x21 / 255f, 0x26 / 255f, 0x2D / 255f, 0.6f);   // #21262D@0.6 — 64:72 셀 프레임 fill
-        private const float RecipeRowCellIconSize = 24f;    // 64:72 아이콘 박스 24²
-        private const float RecipeRowCellIconInset = 14.4f; // 64:72 아이콘 균등 인셋(14.4+24+14.4=52.8 중앙)
+        private const float RecipeRowCellIconSize = 52.8f;  // [255차 P4-ICON 후속] 64:72 레시피 행 셀(52.8) 아이콘 = 셀 크기 — 꽉 참 완성(구 24 대체, 인셋 0 합동)
+        private const float RecipeRowCellIconInset = 0f;    // [255차 P4-ICON] 64:72 아이콘 인셋 0 — 셀 꽉 참(구 14.4 중앙 대체)
         public const int StoragePlaceholderCount = 25;
         private const int StorageGridColumns = 5;
         private const long RefreshMs = 300L;
@@ -327,7 +327,9 @@ namespace ProjectName.UI.Toolkit
                     var slot = all[i];
                     if (slot == null || slot.item == null || slot.count <= 0) continue;
                     occupiedSlots++;
-                    if (IsCookingIngredient(slot.item)) items.Add(slot);
+                    // [262차 Phase D] 재료 전용 필터 제거 — 전 아이템 표시(요리 결과 포함).
+                    // 재료가방(저장고 그리드)=PlayerInventory 뷰 — CraftCook 인벤 AddItem 결과가 그대로 뜬다.
+                    items.Add(slot);
                 }
             }
             // PlayerInventory 기본 슬롯 용량 40 — 인스턴스 부재(EditMode) 시에도 진실 표기. 무게 데이터는 존재하지 않으므로 위조 금지.
@@ -370,7 +372,7 @@ namespace ProjectName.UI.Toolkit
                 entry.SetIcon(ItemIconDatabase.GetOrCreateIcon(items[i].item));
                 entry.SetCount(items[i].count);
                 entry.SetRank(UTKRarity.ClassForIndex((int)items[i].item.rarity));
-                // [수리] 셀 내부 지오메트리 — 아이콘 38.4² 중앙(균등 인셋 21.6, Figma 64:201). 구 100%×100% 채움 폐기.
+                // [255차 P4-ICON 후속] 셀 내부 지오메트리 — 아이콘 = 셀 크기 81.6 꽉 참(인셋 0, Figma 64:201 셀). 구 38.4² 중앙(21.6)·100% 채움 폐기.
                 entry.ApplyFigmaSlotGeometry(StorageCellIconSize, StorageCellIconInset);
                 // [수리] 보유셀 상단 스트립 h3.6(64:200) — 재료 등급 실데이터(TierColorFor, 위조 금지).
                 entry.SetTierStrip(true, TierColorFor((int)items[i].item.rarity));
@@ -629,7 +631,7 @@ namespace ProjectName.UI.Toolkit
                 cell.style.backgroundColor = new StyleColor(SlotCellFill);
                 UTKTheme.ApplyElementBorder(cell);
                 UTKTheme.ApplyRadius(cell, 9.6f);
-                // [243차] 입력셀 내부 지오메트리 — 아이콘 33.6² 중앙(균등 인셋 21.6, Figma 64:38). 현 100% 호스트 불일치 수리.
+                // [255차 P4-ICON 후속] 입력셀 내부 지오메트리 — 아이콘 = 셀 크기 76.8 꽉 참(인셋 0, Figma 64:38 셀). 구 33.6² 중앙(21.6) 대체.
                 cell.ApplyFigmaSlotGeometry(InputSlotIconSize, InputSlotIconInset);
                 holder.Add(cell);
                 _slotCells[i] = cell;
@@ -686,7 +688,7 @@ namespace ProjectName.UI.Toolkit
             // [수리] 64:58 결과셀 fill #30363D@0.8(.utk-slot USS 기본 #0D1015@0.902 교체 — 보더 Accent 1.8·r9.6은 기존 일치).
             _resultCell.style.backgroundColor = new StyleColor(ResultCellFill);
             UTKTheme.ApplyElementBorder(_resultCell, UTKTheme.Accent, 1.8f);   // [144차 P2-COOK C13] 64:58 #58A6FF 1.8(UTKSlot 기본 2px #2E343D 교체)
-            // [243차] 결과셀 내부 지오메트리 — 아이콘 43.2² 중앙(균등 인셋 24, Figma 64:58).
+            // [255차 P4-ICON 후속] 결과셀 내부 지오메트리 — 아이콘 = 셀 크기 91.2 꽉 참(인셋 0, Figma 64:58 셀). 구 43.2² 중앙(24) 대체.
             // 결과셀 카운트는 Figma 64:58에 노드가 없으므로 표시하지 않음(SetCount 미호출 — Figma 정합 우선).
             _resultCell.ApplyFigmaSlotGeometry(ResultSlotIconSize, ResultSlotIconInset);
             resultHolder.Add(_resultCell);
@@ -1284,7 +1286,7 @@ namespace ProjectName.UI.Toolkit
         /// 기존 UTKButton h26 텍스트 전용 행 폐기. 클릭 선택 동작 유지.
         /// 레벨 데이터 판정(2026-10-31): RecipeDef/DishDatabase에 요리 레벨 필드 부재 → 우측 "LV. —" 슬롯(위조 금지 D7),
         /// 부제는 실데이터(재료 카테고리명)로 표기. 티어 스트립은 DishDatabase 등급 실데이터 사용.
-        /// [244차] 아이콘 슬롯 내부 정합 — 프레임(r9.6·#21262D@0.6·크롬 스트로크 1.2) + dish 실데이터 아이콘 24²@(14.4,14.4)
+        /// [244차] 아이콘 슬롯 내부 정합 — 프레임(r9.6·#21262D@0.6·크롬 스트로크 1.2) + dish 실데이터 아이콘 = 셀 크기 52.8 꽉 참([255차 P4-ICON 후속], 인셋 0 — 구 24²@(14.4,14.4) 대체)
         /// (구 "GLB 베이크 비용 미장착" 판정 철회 — 2026-12-02 사용자 승인 전 창 Figma 정합, ItemIconDatabase 1줄 연결).</summary>
         private VisualElement BuildRecipeRow(RecipeCatalog.RecipeDef def, bool selected)
         {
@@ -1326,7 +1328,7 @@ namespace ProjectName.UI.Toolkit
             // [244차] 행 아이콘 — Figma 64:72는 아이콘 보유(axe 목업 → 실데이터=dish 아이콘).
             //   획득 경로는 본 창 기존 선례(_resultCell 등)와 동일 — ItemIconDatabase.GetOrCreateIcon(BuildDishItem(def)).
             rowCell.SetIcon(ItemIconDatabase.GetOrCreateIcon(dish));
-            // [244차] 아이콘 24²@(14.4,14.4) 지오메트리 — 카운트 노드는 64:72에 없으므로 명시 숨김(빈 텍스트+display None).
+            // [255차 P4-ICON 후속] 아이콘 = 셀 크기 52.8 꽉 참(인셋 0) 지오메트리 — 카운트 노드는 64:72에 없으므로 명시 숨김(빈 텍스트+display None).
             rowCell.ApplyFigmaSlotGeometry(RecipeRowCellIconSize, RecipeRowCellIconInset);
             rowCell.SetCount(0);
             rowLeft.Add(rowCell);

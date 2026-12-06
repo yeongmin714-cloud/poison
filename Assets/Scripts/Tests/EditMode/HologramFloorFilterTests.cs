@@ -6,7 +6,7 @@ namespace ProjectName.Tests
     /// [후속 수리] 실내 홀로그램 3점 수리 소스 계약 — EditMode 안전(소스 문자열 매칭 위주,
     /// ConstructionHologramTests 동일 패턴: QA 서브에이전트 실행 판정).
     /// ①홀로그램 지면 레이캐스트가 실내 바닥명을 지면류로 인정(커서 추적 복구)
-    /// ②설계도 카드 클릭 = 선택 갱신 후 즉시 배치 진입('건설하기'와 동일 경로 재사용)
+    /// ②설계도 카드 클릭 = 선택만 갱신(배치 진입은 버튼 전용)
     /// ③고스트 초기 스폰 = 카메라 전방 선배치(원점 고정 체감 완화).
     /// </summary>
     public sealed class HologramFloorFilterTests
@@ -37,7 +37,7 @@ namespace ProjectName.Tests
         }
 
         [Test]
-        public void Window_Source_CardClick_ImmediatePlacementPin()
+        public void Window_Source_CardClick_SelectionOnlyPin()
         {
             string src = Read(WindowPath);
 
@@ -49,17 +49,33 @@ namespace ProjectName.Tests
 
             string block = src.Substring(itemStart, buildStart - itemStart);
 
-            // ② 카드 클릭 = 즉시 배치 진입 — 선택 세팅 → 하이라이트 갱신 → 기존 배치 경로 재사용 순서.
+            // ② 카드 클릭 = 선택만([259차] 계약 역전) — 선택 세팅 → 하이라이트 갱신 순서 유지.
             int select = block.IndexOf("_selectedBlueprintId = blueprintId;", System.StringComparison.Ordinal);
             int refresh = block.IndexOf("Refresh();", System.StringComparison.Ordinal);
-            int place = block.IndexOf("OnPlaceBlueprint(_selectedBlueprintId);", System.StringComparison.Ordinal);
             Assert.That(select, Is.GreaterThan(0), "카드 클릭 — 선택 설계도 세팅(기존 계약).");
             Assert.That(refresh, Is.GreaterThan(select), "카드 클릭 — 선택 하이라이트 갱신이 세팅 뒤 순서.");
-            Assert.That(place, Is.GreaterThan(refresh), "카드 클릭 — 즉시 배치 진입(OnPlaceBlueprint 재사용)이 갱신 뒤 순서.");
 
-            // 기존 '건설하기'/Enter 경로가 여전히 동일 진입을 공유하는지(중복 정의 없음 — 재사용 확인).
+            // [259차] 역어서션 — 카드 클릭 블록에 배치 진입(OnPlaceBlueprint) 호출이 없어야 함(Count == 0).
+            // 홀로그램 배치 모드 진입은 '건설하기'/Enter(OnBuildButtonClicked)·개별 '배치' 버튼 전용.
+            // [259차 수리] 호출 형태 전체를 검사 — 메서드 "언급" 주석(후속 핸들러 doc 등 블록 경계 내 문서)은 오탐 제외.
+            int placeCount = 0;
+            for (int idx = block.IndexOf("OnPlaceBlueprint(_selectedBlueprintId);", System.StringComparison.Ordinal);
+                 idx >= 0;
+                 idx = block.IndexOf("OnPlaceBlueprint(_selectedBlueprintId);", idx + 1, System.StringComparison.Ordinal))
+                placeCount++;
+            Assert.That(placeCount, Is.EqualTo(0),
+                "카드 클릭 = 선택만 — 블록 내 OnPlaceBlueprint 호출 부재(배치 진입은 버튼 전용).");
+
+            // [259차] 진입 경로 보존 — '건설하기'/Enter 블록은 여전히 배치 경로를 호출(버튼 전용 진입 무손상).
+            int placeStart = src.IndexOf("private void OnPlaceBlueprint", System.StringComparison.Ordinal);
+            Assert.That(placeStart, Is.GreaterThan(buildStart), "배치 핸들러 후속 정의 — 블록 추출 경계.");
+            string buildBlock = src.Substring(buildStart, placeStart - buildStart);
+            Assert.That(buildBlock, Does.Contain("OnPlaceBlueprint(_selectedBlueprintId);"),
+                "'건설하기'/Enter — 선택 설계도 배치 실행 경로 유지.");
+
+            // 홀로그램 모드 전환 — OnPlaceBlueprint 본체 계약(배치 버튼 경로) 무손상.
             Assert.That(src, Does.Contain("ConstructionHologram.BeginPlacement(blueprintId);"),
-                "배치 실행 — 홀로그램 모드 전환 호출 유지(기존 경로 무손상).");
+                "배치 실행 — 홀로그램 모드 전환 호출 유지(버튼 경로 무손상).");
         }
     }
 }

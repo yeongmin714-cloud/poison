@@ -116,12 +116,13 @@ namespace ProjectName.Tests.EditMode
 
                 MethodInfo openStation = typeof(TerritoryCraftingStation).GetMethod(
                     "OpenCraftingUI", BindingFlags.Instance | BindingFlags.NonPublic);
-                MethodInfo openForge = typeof(WeaponForgeUTK).GetMethod(
+                // [259차 §4] WeaponForgeUTK → WeaponCraftingPanelUTK 승계(핀 갱신만, 로직 무변경).
+                MethodInfo openForge = typeof(WeaponCraftingPanelUTK).GetMethod(
                     "Open", BindingFlags.Public | BindingFlags.Static, null, System.Type.EmptyTypes, null);
                 Assert.That(openStation, Is.Not.Null);
                 Assert.That(openForge, Is.Not.Null);
                 Assert.That(HasCallTo(openStation, openForge), Is.True,
-                    "The Toolkit-ready Workbench route must open the equipment WeaponForgeUTK.");
+                    "The Toolkit-ready Workbench route must open the equipment WeaponCraftingPanelUTK. [259차 §4] 구 WeaponForgeUTK 승계.");
 
                 MethodInfo readInput = typeof(TerritoryCraftingStation).GetMethod(
                     "WasInteractPressed", BindingFlags.Static | BindingFlags.NonPublic);
@@ -163,7 +164,8 @@ namespace ProjectName.Tests.EditMode
                     "Player castle alchemy table must carry its E-interaction station.");
                 MethodInfo openStation = typeof(AlchemyStation).GetMethod(
                     "OpenAlchemyUI", BindingFlags.Instance | BindingFlags.NonPublic);
-                MethodInfo openBench = typeof(AlchemyBenchUTK).GetMethod(
+                // [259차 §4] AlchemyBenchUTK → AlchemyCraftingPanelUTK 승계(핀 갱신만, 로직 무변경).
+                MethodInfo openBench = typeof(AlchemyCraftingPanelUTK).GetMethod(
                     "Open", BindingFlags.Public | BindingFlags.Static, null, System.Type.EmptyTypes, null);
                 MethodInfo readInput = typeof(AlchemyStation).GetMethod(
                     "WasInteractPressed", BindingFlags.Static | BindingFlags.NonPublic);
@@ -171,7 +173,7 @@ namespace ProjectName.Tests.EditMode
                 Assert.That(openBench, Is.Not.Null);
                 Assert.That(readInput, Is.Not.Null);
                 Assert.That(HasCallTo(openStation, openBench), Is.True,
-                    "Alchemy station must route the Toolkit path to AlchemyBenchUTK.");
+                    "Alchemy station must route the Toolkit path to AlchemyCraftingPanelUTK. [259차 §4] 구 AlchemyBenchUTK 승계.");
                 MethodInfo ensureBootstrap = typeof(UIToolkitBootstrap).GetMethod(
                     "Ensure", BindingFlags.Public | BindingFlags.Static, null, System.Type.EmptyTypes, null);
                 Assert.That(ensureBootstrap, Is.Not.Null);

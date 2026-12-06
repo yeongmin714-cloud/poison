@@ -78,7 +78,7 @@ namespace ProjectName.UI
             // [P18-C3] UTK 무기 제작대 우선 — UIRoot 미준비 시 구 IMGUI 폴백
             if (ProjectName.UI.Toolkit.UIToolkitBootstrap.UIRoot != null)
             {
-                ProjectName.UI.Toolkit.WeaponForgeUTK.Open();
+                ProjectName.UI.Toolkit.WeaponCraftingPanelUTK.Open();   // [259차 §4] Figma 63:5 장비 crafting-panel 승계 배선 — 구 WeaponForgeUTK 폐기
                 return;
             }
             Debug.Log($"[CraftingStation] {_stationName} 열림");

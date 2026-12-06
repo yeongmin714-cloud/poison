@@ -12,6 +12,7 @@ namespace ProjectName.Tests.EditMode
     /// T12 야외 건축물 패스 PolyforkOutdoorStructures 소스계약(161차 P3·162차 P3 호수 선박 확장) / T13 카탈로그 솔리드 게이트 InteriorPropCatalog 소스계약(161차 P3).
     /// [172차] 코인 원본 2종 가산 + [173차] 장신구 원본 4종 가산 — T1 204종·T2 credit 204건(ls 실측 전체 재생성), 아이템 시각용 수용(Skip).
     /// [175차] 물고기 원본 3종(koi-base·reef-grouper-964612·coelacanth-base) 가산 — T1 207종·T2 credit 207건(ls 실측 전체 재생성), 아이템 시각용 수용(Skip).
+    /// [259차] 홀로그램 프리뷰용 원본 3종(campfire-cooking-grate·market-stall·soldiers-tent) 가산 — T1 210종·T2 credit 210건(ls 실측 전체 재생성), Skip.
     /// ⚠ 문자열 계약 자기 오염 주의(149차) — 검증 문자열을 주석에 기재 금지(코드 리터럴만).
     /// </summary>
     public class PolyforkFurnishingContractTests
@@ -56,6 +57,7 @@ namespace ProjectName.Tests.EditMode
                 "camp-canoe-c65d2a",
                 "camp-gate-2de13f",
                 "campaign-map-scroll-d4a382",
+                "campfire-cooking-grate-884d56",
                 "campfire-parent-b1c0d5",
                 "candle-spike-cluster-d7c566",
                 "cemetery-lantern-post-fed352",
@@ -130,6 +132,7 @@ namespace ProjectName.Tests.EditMode
                 "loot-sack-4762f5",
                 "looted-gilded-throne-008fc3",
                 "machiya-townhouse-8ef64e",
+                "market-stall-94937d",
                 "milk-churn-895735",
                 "milk-churn-stand-130fe2",
                 "mimic-chest-57e440",
@@ -182,6 +185,7 @@ namespace ProjectName.Tests.EditMode
                 "simple-band-ring-929543",
                 "small-fishing-boat-4ac0e3",
                 "smelting-furnace-3209f1",
+                "soldiers-tent-4bd5b9",
                 "spear-e9824e",
                 "spellbook-1e8dfe",
                 "spilled-coin-pile-caccf6",
@@ -230,6 +234,7 @@ namespace ProjectName.Tests.EditMode
                 "wooden-bench-02e2c8",
                 "wool-rug-ab2bd1",
                 "woven-storage-basket-983d80",
+
         };
 
         /// <summary>[159차 P2] 던전 전용 수용분 — 실내 패스 배선 미지정. [160차 P3] 던전 배선은 CaveInteriorBuilder T11이 담당.
@@ -418,6 +423,10 @@ namespace ProjectName.Tests.EditMode
             "koi-base", // [175차] 아이템 시각용 수용 — 게임 경로 UserProvided 복제본 사용(fish_common)
             "reef-grouper-964612", // [175차] 아이템 시각용 수용 — 게임 경로 UserProvided 복제본 사용(fish_rare)
             "coelacanth-base", // [175차] 아이템 시각용 수용 — 게임 경로 UserProvided 복제본 사용(fish_legendary)
+            // [259차] 홀로그램 프리뷰용 수용 3종 — 실내 배선 비대상(ConstructionHologram Resources 직결).
+            "campfire-cooking-grate-884d56",
+            "market-stall-94937d",
+            "soldiers-tent-4bd5b9",
         };
 
         private static string ReadSource(string relativePath)
@@ -480,7 +489,8 @@ namespace ProjectName.Tests.EditMode
             // [172차] 198건 → 200건 — 코인 원본 2종 가산(ls 실측).
             // [173차] 200건 → 204건 — 장신구 원본 4종 가산(ls 실측, GLB 204종과 1:1).
             // [175차] 204건 → 207건 — 물고기 원본 3종 가산(ls 실측, GLB 207종과 1:1, 매니페스트 헤더 207 동기).
-            Assert.That(creditLines, Is.EqualTo(207), "credit 라인 207건 — Polyfork GLB 207종과 1:1 대응.");
+            // [259차] 207건 → 210건 — 홀로그램 프리뷰용 원본 3종 가산(ls 실측, GLB 210종과 1:1, 매니페스트 헤더 210 동기).
+            Assert.That(creditLines, Is.EqualTo(210), "credit 라인 210건 — Polyfork GLB 210종과 1:1 대응.");
         }
 
         // ── T3. 배선 호출 하한 — [무번호 88] 설계도 정밀 재배치 후 실측 갱신 ──

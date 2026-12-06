@@ -128,7 +128,7 @@ namespace ProjectName.UI
             // Keep the legacy CraftingUI path for scenes that have not migrated to Toolkit.
             if (ProjectName.UI.Toolkit.UIToolkitBootstrap.UIRoot != null)
             {
-                ProjectName.UI.Toolkit.WeaponForgeUTK.Open();
+                ProjectName.UI.Toolkit.WeaponCraftingPanelUTK.Open();   // [259차 §4] Figma 63:5 장비 crafting-panel 승계 배선 — 구 WeaponForgeUTK 폐기
                 return;
             }
 

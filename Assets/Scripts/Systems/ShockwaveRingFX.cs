@@ -387,14 +387,95 @@ namespace ProjectName.Systems
             }
         }
 
+        // ── [262차 Phase A] Easy Shockwaves VFX 팩 프리팹 스폰 계층 ─────────────
+        // 원장: Assets/Vefects/Easy Shockwaves VFX URP/VFX/Shockwaves/Particles/Color Variation/
+        //   (색상 9종 Red/Orange/Yellow/Green/Teal/Purple/Lavender/Pink/Black × Big/기본/Small × 수직/수평 = 108종).
+        // 선택: 전리품=VFX_Shockwave_04_Yellow_1s(골드/옐로 계약색), 병사 걸음=VFX_Shockwave_06_Teal_1s
+        //   (흰/청/무채 계약 — 팩에 흰·파랑 계열 부재 → 유일한 냉색 계열 Teal, 무채 Black은 지면 시인성 저하 배제).
+        // 로드: 팩 프리팹은 Resources 밖 → Addressables/인스펙터 주입 불가(코드 스폰) → 원본 프리팹을
+        //   Assets/Resources/FX/Shockwaves/로 guid 유지 이동(.meta 동반 — 복사본 생성 금지 계약).
+        internal const string LootGoldShockwavePrefabPath = "FX/Shockwaves/VFX_Shockwave_04_Yellow_1s";
+        internal const string FootstepShockwavePrefabPath = "FX/Shockwaves/VFX_Shockwave_06_Teal_1s";
+        static GameObject _lootGoldShockwavePrefab;
+        static GameObject _footstepShockwavePrefab;
+        static bool _lootGoldShockwaveWarned;
+        static bool _footstepShockwaveWarned;
+
+        /// <summary>[262차] 팩 프리팹 지연 로드+캐시 — 로드 실패 시 경고 1회(폴백 계약) 후 null 반환.</summary>
+        static GameObject LoadShockwavePrefab(string resourcePath, ref GameObject cache, ref bool warned, string sourceHint)
+        {
+            if (cache != null) return cache;
+            cache = Resources.Load<GameObject>(resourcePath);
+            if (cache == null && !warned)
+            {
+                warned = true;
+                Debug.LogWarning($"[ShockwaveRingFX] Resources/{resourcePath} 없음 — 기존 절차 링 폴백. '{sourceHint}' guid 유지 이동 시 복구.");
+            }
+            return cache;
+        }
+
+        /// <summary>[262차] 팩 프리팹 1회 스폰 — LootSpawnFX 선례(전 PS 명시 재생 + loop 강제 해제 + 자가 파괴).
+        ///   스케일/색은 프리팹 고유값 존중(임의 강제 금지) → 머티리얼 인스턴싱 불필요(틴트 변경 없음).</summary>
+        static bool SpawnShockwavePrefab(GameObject prefab, Vector3 position)
+        {
+            if (prefab == null) return false;
+            var go = Object.Instantiate(prefab, position, Quaternion.identity);
+            var systems = go.GetComponentsInChildren<ParticleSystem>(true);
+            foreach (var ps in systems)
+            {
+                if (ps == null) continue;
+                var main = ps.main;        // MainModule은 래퍼 구조체 — 필드 수정이 즉시 PS에 반영(LootSpawnFX 선례)
+                main.loop = false;         // 원샷 강제 — AutoDestroy 누락 방지([80차] 선례, 에셋 파일 무변경)
+                ps.Play(true);
+            }
+            go.AddComponent<ShockwaveVfxAutoDestroy>();
+            MagentaSentinel.RegisterFxSource("Ring", position); // 기존 링과 동일 FX 스폰 레지스트리 항목
+            return true;
+        }
+
+        /// <summary>[262차 Phase A] 전리품 골드 쇼크웨이브 — 팩 프리팹(Yellow) 1회 스폰.
+        ///   반환 false = 로드 실패 → 호출부(LootSpawnFX)가 기존 절차 링 캐스케이드로 폴백.</summary>
+        public static bool TrySpawnLootGoldShockwave(Vector3 position)
+        {
+            var prefab = LoadShockwavePrefab(LootGoldShockwavePrefabPath, ref _lootGoldShockwavePrefab, ref _lootGoldShockwaveWarned,
+                "Assets/Vefects/Easy Shockwaves VFX URP/VFX/Shockwaves/Particles/Color Variation/VFX_Shockwave_04_Yellow_1s.prefab");
+            return SpawnShockwavePrefab(prefab, position);
+        }
+
+        /// <summary>[262차] 팩 VFX 프리팹 자가 파괴 — LootSpawnFX.AutoDestroy 선례(잔여 소진 대기 + 절대 상한).</summary>
+        sealed class ShockwaveVfxAutoDestroy : MonoBehaviour
+        {
+            const float MaxTotalWait = 6f;   // 절대 상한 — IsAlive 대기 반복 무한 방지
+            float _total;
+
+            void Update()
+            {
+                _total += Time.deltaTime;
+                bool anyAlive = false;
+                var systems = GetComponentsInChildren<ParticleSystem>();
+                for (int i = 0; i < systems.Length; i++)
+                {
+                    if (systems[i] != null && systems[i].IsAlive(true)) { anyAlive = true; break; }
+                }
+                if (anyAlive && _total < MaxTotalWait) return;
+                Destroy(gameObject);
+            }
+        }
+
         /// <summary>
         /// [무번호 19-F1] 이동 먼지 트레일 — 병사 발밑에 흙색 먼지 링(0.55m) 스폰.
         /// ShockwaveRingFX.Spawn 선례(머티리얼 인스턴스 + 트윈 + 페이드) 그대로, 호출부는
         /// GuardPlaceholder.StepToward(이동 중) — 도착 시 트레일 미스폰.
         /// [무번호 25-IN1] 시작색에 날씨 틴트 경유 — 구조/수명/개수 무변경(0.6m 게이팅 계약 유지).
+        /// [262차 Phase A] FX 종류만 교체 — 팩 프리팹(Teal) 우선, 폴백 시 기존 절차 링 유지(경고 1회).
         /// </summary>
         public static void SpawnMoveTrailDust(Vector3 groundPos)
         {
+            // [262차 Phase A] 병사 걸음 링 — 팩 프리팹(Teal) 우선, FX 종류만 교체(스폰 주기/위치는
+            //   GuardPlaceholder 기존 게이팅 로직 그대로). 로드 실패 시 기존 절차 링 폴백(경고 1회).
+            var prefab = LoadShockwavePrefab(FootstepShockwavePrefabPath, ref _footstepShockwavePrefab, ref _footstepShockwaveWarned,
+                "Assets/Vefects/Easy Shockwaves VFX URP/VFX/Shockwaves/Particles/Color Variation/VFX_Shockwave_06_Teal_1s.prefab");
+            if (SpawnShockwavePrefab(prefab, groundPos)) return;
             Spawn(groundPos, TrailDustRadius, WeatherTintDust(TrailDustColor), TrailDustDuration);
         }
 

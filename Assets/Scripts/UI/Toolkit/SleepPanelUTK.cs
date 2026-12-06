@@ -749,6 +749,11 @@ namespace ProjectName.UI.Toolkit
                 ? "부활 지점(스폰핀)으로 사용되는 안전한 수면 장소입니다"
                 : "-";
 
+            // [255차 P2-SAVE] bed 없는 개방(ESC 세이브 직접 개방) null 가드 — 수면 실행 침대 의존(스폰핀 저장 SaveAtBed 계약,
+            // 어디서든 수면 부작용) → "저장 후 수면 시작" 비활성이 안전한 쪽. 수동 슬롯 저장(SaveManager.Save)은 bed 무관 유지.
+            var sleepStartBtn = _content.Q<Button>("SleepStartButton");
+            if (sleepStartBtn != null) sleepStartBtn.SetEnabled(!string.IsNullOrEmpty(bedName) && !_busy);
+
             var tm = TimeManager.Instance;
             _nowDateLabel.text = tm != null
                 ? $"{tm.CurrentDay:N0}일차 · {(tm.IsNight ? "밤" : "낮")}"   // "N일차 · 밤" 실측
@@ -1103,6 +1108,8 @@ namespace ProjectName.UI.Toolkit
         /// <summary>수면 시스템 패널 표시 — Bed 참조 필수(UTKWireUp 침대 라우팅 경유).</summary>
         public static void Open(Bed bed)
         {
+            // [255차 P2-SAVE] 개방 경로 진단 선심(고리 4) — bed null 허용(ESC 세이브 직접 개방).
+            Debug.Log($"[255차][세이브E] SleepPanelUTK.Open bed={(bed != null ? bed.BedName : "null")}");
             var root = UIToolkitBootstrap.UIRoot;
             if (root == null)
             {

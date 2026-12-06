@@ -24,6 +24,9 @@ namespace ProjectName.UI.Toolkit
     /// </summary>
     public class ItemDescriptionWindowUTK : UTKWindowBase
     {
+        // [254차] 인벤토리 창과 상시 짝(InventoryWindowUTK.cs 1553/1598/1663행 상세창 Clear 직접 관리) — 동시 표시 그룹.
+        protected internal override string CoGroup => "inventory";
+
         private const float WinW = 480f;
         private const float WinH = 608f;
 

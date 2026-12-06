@@ -1,3 +1,4 @@
+// [259차] 폐기 — Open 호출처 소멸(도달 불가). 파일·기존 테스트 존속(삭제 금지). 승계: WeaponCraftingPanelUTK(Figma 63:5) — docs/259_CRAFT_PANEL_SPEC.md §4.
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;

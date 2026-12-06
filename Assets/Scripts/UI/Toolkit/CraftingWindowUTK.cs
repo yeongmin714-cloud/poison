@@ -1,3 +1,4 @@
+// [259차] 폐기 — Open 호출처 소멸(도달 불가). 파일·기존 테스트 존속(삭제 금지). 승계: WeaponCraftingPanelUTK(Figma 63:5) — docs/259_CRAFT_PANEL_SPEC.md §4.
 // U9-W2 (2026-09-19): 콘솔 경고 소음 정리 — Phase 46 애니메이션 마이그레이션 잔여 경고 억제(실수리는 ROADMAP_NEURAL_ANIMATION). 신규 경고는 억제되지 않는다.
 #pragma warning disable 114
 using System.Collections.Generic;
@@ -84,6 +85,13 @@ namespace ProjectName.UI.Toolkit
             public static readonly Color TextSub  = Hex(0x8B949E);   // 보조 텍스트
             public static readonly Color Stroke   = Hex(0x2E343D);   // 테두리/구분선
             public static readonly Color Danger   = Hex(0xF85149);   // danger 버튼(GitHub-dark danger 토큰)
+            // [255차 P1-CRAFT] Figma 315:236 진실치 토큰 — 분류칩/재료행/프리셋 저장(truth-values.md §1)
+            public static readonly Color ChipSelBg   = Hex(0x254665);   // 선택 칩 fill + 제작하기 fill
+            public static readonly Color ChipSelText = Hex(0xB9DBFF);   // 선택 칩 텍스트 + 제작하기 텍스트
+            public static readonly Color ChipBg      = Hex(0x171D25);   // 비선택 칩 fill
+            public static readonly Color RowBg       = Hex(0x13181F);   // 재료 행/프리셋 저장 버튼 fill
+            public static readonly Color TextBody    = Hex(0xDCE4ED);   // 충족 재료 텍스트/프리셋 저장 텍스트
+            public static readonly Color WarnOrange  = Hex(0xE5AD65);   // 부족 재료 행 강조(주황)
 
             private static Color Hex(uint rgb) =>
                 new Color32((byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF), 0xFF);
@@ -194,12 +202,19 @@ namespace ProjectName.UI.Toolkit
         private RecipeEntry _selected;
         private bool _favoritesOnly;
 
+        // [255차 P1-CRAFT] 분류 탭 칩 참조 — 선택 상태 시각 갱신용(Figma 315:236 전체/즐겨찾기/프리셋)
+        private Button _tabAllBtn;
+        private Button _tabFavBtn;
+        private Button _tabPresetBtn;
+
         // ===== UI 노드 =====
         private ScrollView _recipeList;
         private Label _detailName;
         private Label _detailEffect;
         private Label _ingA;
         private Label _ingB;
+        private VisualElement _ingRowA;   // [255차 P1-CRAFT] 재료 행 컨테이너(587.6×42 r8) — Figma 315:236 330:71
+        private VisualElement _ingRowB;
         private Button _craftBtn;
         private Label _footerLabel;
         private VisualElement _presetDropPanel;
@@ -248,26 +263,66 @@ namespace ProjectName.UI.Toolkit
             top.style.alignItems = Align.Center;
             top.style.marginBottom = 6f;
 
-            var allBtn = UTKButton.Create("📜 전체 레시피", () => { _favoritesOnly = false; RefreshRecipeData(); RefreshDisplay(); }, UTKButton.Variant.Primary);
-            allBtn.style.width = 130f;
-            StyleButton(allBtn, UTKButton.Variant.Primary);
-            top.Add(allBtn);
+            // [255차 P1-CRAFT] Figma 315:236 분류 탭 3칩(144×36) — 기존 전체/즐겨찾기 필터·프리셋 드롭다운 경로 유지, 시각/선택상태만 진실치로 수리.
+            _tabAllBtn = MkTabChip("📜 전체 레시피", () =>
+            {
+                _favoritesOnly = false;
+                RefreshRecipeData();
+                RefreshDisplay();
+                RefreshTabChips();
+            });
+            top.Add(_tabAllBtn);
 
-            var favBtn = UTKButton.Create("📌 즐겨찾기", () => { _favoritesOnly = true; RefreshRecipeData(); RefreshDisplay(); }, UTKButton.Variant.Secondary);
-            favBtn.style.width = 130f;
-            StyleButton(favBtn, UTKButton.Variant.Secondary);
-            top.Add(favBtn);
+            _tabFavBtn = MkTabChip("📌 즐겨찾기", () =>
+            {
+                _favoritesOnly = true;
+                RefreshRecipeData();
+                RefreshDisplay();
+                RefreshTabChips();
+            });
+            top.Add(_tabFavBtn);
 
+            // [255차 P1-CRAFT] 구분 "|" #30363D — TextSub → GlassChrome.Edge(UTKTheme.GlassPanelStroke) 경유
             var sep = new Label("  |  ");
-            sep.style.color = new StyleColor(GitHubDark.TextSub);
+            sep.style.color = new StyleColor(GlassChrome.Edge);
             top.Add(sep);
 
-            var presetLoad = UTKButton.Create("📂 프리셋", TogglePresetDropdown, UTKButton.Variant.Secondary);
-            presetLoad.style.width = 120f;
-            StyleButton(presetLoad, UTKButton.Variant.Secondary);
-            top.Add(presetLoad);
+            _tabPresetBtn = MkTabChip("📂 프리셋", () => { TogglePresetDropdown(); RefreshTabChips(); });
+            top.Add(_tabPresetBtn);
 
+            StyleTabChip(_tabAllBtn, true);   // 초기 상태 = 전체 레시피 선택(truth §1)
             _content.Add(top);
+        }
+
+        /// <summary>[255차 P1-CRAFT] 분류 칩 팩토리 — 144×36 r8, 보더 #30363D@0.502, 호버 오버레이 없이 진실치 색만 적용.</summary>
+        private Button MkTabChip(string label, System.Action onClick)
+        {
+            var chip = UTKButton.Create(label, onClick, UTKButton.Variant.Secondary);
+            chip.style.width = 144f;
+            chip.style.height = 36f;
+            chip.style.backgroundImage = new StyleBackground(StyleKeyword.None);
+            chip.style.borderTopWidth = chip.style.borderBottomWidth = chip.style.borderLeftWidth = chip.style.borderRightWidth = 1f;
+            chip.style.borderTopColor = chip.style.borderBottomColor = chip.style.borderLeftColor = chip.style.borderRightColor = new StyleColor(GlassChrome.Edge);
+            chip.style.borderTopLeftRadius = chip.style.borderTopRightRadius = chip.style.borderBottomLeftRadius = chip.style.borderBottomRightRadius = 8f;
+            StyleTabChip(chip, false);
+            return chip;
+        }
+
+        /// <summary>[255차 P1-CRAFT] 칩 선택 상태 — 선택 fill #254665/텍스트 #B9DBFF, 비선택 #171D25/#8B949E (Figma 315:236 330:59).</summary>
+        private static void StyleTabChip(Button chip, bool selected)
+        {
+            if (chip == null) return;
+            chip.style.backgroundColor = selected ? GitHubDark.ChipSelBg : GitHubDark.ChipBg;
+            chip.style.color = selected ? GitHubDark.ChipSelText : GitHubDark.TextSub;
+        }
+
+        /// <summary>[255차 P1-CRAFT] 탭 칩 선택 상태 재계산 — 프리셋 칩은 프리셋 드롭다운 개방 중 활성(기존 프리셋 목록 경로 유지).</summary>
+        private void RefreshTabChips()
+        {
+            bool presetOn = _presetDropPanel != null && _presetDropPanel.style.display == DisplayStyle.Flex;
+            StyleTabChip(_tabAllBtn, !_favoritesOnly && !presetOn);
+            StyleTabChip(_tabFavBtn, _favoritesOnly && !presetOn);
+            StyleTabChip(_tabPresetBtn, presetOn);
         }
 
         private void BuildMainSplit()
@@ -323,23 +378,33 @@ namespace ProjectName.UI.Toolkit
 
             AddSeparator(right);
 
-            var ingTitle = MkLabel("재료 요구 / 보유", 15.6f, GitHubDark.TextMain, TextAnchor.MiddleLeft);
+            var ingTitle = MkLabel("재료 요구 / 보유", 15.6f, GitHubDark.TextBody, TextAnchor.MiddleLeft);   // [255차 P1-CRAFT] 헤더 #DCE4ED (truth §1)
             ingTitle.style.marginTop = 4f;
             right.Add(ingTitle);
 
-            _ingA = MkLabel("—", 16.8f, GitHubDark.TextMain, TextAnchor.MiddleLeft);
-            right.Add(_ingA);
-            _ingB = MkLabel("—", 16.8f, GitHubDark.TextMain, TextAnchor.MiddleLeft);
-            right.Add(_ingB);
+            // [255차 P1-CRAFT] Figma 315:236 재료 행 587.6×42 r8 fill #13181F stroke #30363D@0.5 — 행 컨테이너 신설(텍스트 경로 기존 유지)
+            _ingRowA = MkIngredientRow(right, out _ingA);
+            _ingRowB = MkIngredientRow(right, out _ingB);
 
             _craftBtn = UTKButton.Create("⚒ 제작하기", ExecuteCraftForSelected, UTKButton.Variant.Primary);
-            _craftBtn.style.height = 42f;
+            // [255차 P1-CRAFT] Figma 315:236 제작하기 160×40 r8 fill #254665 stroke #30363D@0.5 텍스트 #B9DBFF — 우측 정렬(inline, 호버 캡처 충돌 회피)
+            _craftBtn.style.width = 160f;
+            _craftBtn.style.height = 40f;
             _craftBtn.style.marginTop = 10f;
-            StyleButton(_craftBtn, UTKButton.Variant.Primary);
+            _craftBtn.style.alignSelf = Align.FlexEnd;
+            _craftBtn.style.backgroundImage = new StyleBackground(StyleKeyword.None);
+            _craftBtn.style.backgroundColor = GitHubDark.ChipSelBg;
+            _craftBtn.style.color = GitHubDark.ChipSelText;
+            _craftBtn.style.borderTopWidth = _craftBtn.style.borderBottomWidth = _craftBtn.style.borderLeftWidth = _craftBtn.style.borderRightWidth = 1f;
+            _craftBtn.style.borderTopColor = _craftBtn.style.borderBottomColor = _craftBtn.style.borderLeftColor = _craftBtn.style.borderRightColor = new StyleColor(GlassChrome.Edge);
+            _craftBtn.style.borderTopLeftRadius = _craftBtn.style.borderTopRightRadius = _craftBtn.style.borderBottomLeftRadius = _craftBtn.style.borderBottomRightRadius = 8f;
             right.Add(_craftBtn);
 
+            // [255차 P1-CRAFT] Figma 315:236 프리셋 저장 행 — 안내 #8B949E 좌측 + 저장 버튼 124×34 r8 fill #13181F stroke #30363D@0.5 텍스트 #DCE4ED 우측
             var presetRow = new VisualElement();
             presetRow.style.flexDirection = FlexDirection.Row;
+            presetRow.style.alignItems = Align.Center;
+            presetRow.style.justifyContent = Justify.SpaceBetween;
             presetRow.style.marginTop = 8f;
             right.Add(presetRow);
 
@@ -347,9 +412,36 @@ namespace ProjectName.UI.Toolkit
             presetRow.Add(presetInfo);
 
             var saveBtn = UTKButton.Create("💾 프리셋 저장", OpenNameModal, UTKButton.Variant.Secondary);
-            saveBtn.style.marginLeft = 8f;
-            StyleButton(saveBtn, UTKButton.Variant.Secondary);
+            saveBtn.style.width = 124f;
+            saveBtn.style.height = 34f;
+            saveBtn.style.backgroundImage = new StyleBackground(StyleKeyword.None);
+            saveBtn.style.backgroundColor = GitHubDark.RowBg;
+            saveBtn.style.color = GitHubDark.TextBody;
+            saveBtn.style.borderTopWidth = saveBtn.style.borderBottomWidth = saveBtn.style.borderLeftWidth = saveBtn.style.borderRightWidth = 1f;
+            saveBtn.style.borderTopColor = saveBtn.style.borderBottomColor = saveBtn.style.borderLeftColor = saveBtn.style.borderRightColor = new StyleColor(GlassChrome.Edge);
+            saveBtn.style.borderTopLeftRadius = saveBtn.style.borderTopRightRadius = saveBtn.style.borderBottomLeftRadius = saveBtn.style.borderBottomRightRadius = 8f;
             presetRow.Add(saveBtn);
+        }
+
+        /// <summary>[255차 P1-CRAFT] 재료 행 컨테이너 — 587.6×42 r8 fill #13181F + 보더 #30363D@0.502(Figma 315:236 330:71). 텍스트 라벨은 out 반환.</summary>
+        private static VisualElement MkIngredientRow(VisualElement parent, out Label text)
+        {
+            var row = new VisualElement();
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.alignItems = Align.Center;
+            row.style.height = 42f;
+            row.style.width = 587.6f;
+            row.style.backgroundColor = GitHubDark.RowBg;
+            row.style.borderTopWidth = row.style.borderBottomWidth = row.style.borderLeftWidth = row.style.borderRightWidth = 1f;
+            row.style.borderTopColor = row.style.borderBottomColor = row.style.borderLeftColor = row.style.borderRightColor = new StyleColor(GlassChrome.Edge);
+            row.style.borderTopLeftRadius = row.style.borderTopRightRadius = row.style.borderBottomLeftRadius = row.style.borderBottomRightRadius = 8f;
+            row.style.paddingLeft = 10f;
+            row.style.marginBottom = 4f;
+            text = MkLabel("—", 16.8f, GitHubDark.TextBody, TextAnchor.MiddleLeft);
+            text.style.flexGrow = 1f;
+            row.Add(text);
+            parent.Add(row);
+            return row;
         }
 
         private void BuildFooter()
@@ -538,6 +630,8 @@ namespace ProjectName.UI.Toolkit
                 _detailEffect.text = "";
                 _ingA.text = "—";
                 _ingB.text = "—";
+                _ingA.style.color = new StyleColor(GitHubDark.TextBody);   // [255차 P1-CRAFT] 미선택 플레이스홀더 — 잔여 부족색 리셋
+                _ingB.style.color = new StyleColor(GitHubDark.TextBody);
                 _craftBtn.SetEnabled(false);
                 _footerLabel.text = $"발견된 조합: {RecipeDiscoverySystem.DiscoveredCount:D2} / {HerbComboDatabase.AllCombos.Count:D2}  |  즐겨찾기: {(CraftPresetManager.Instance?.GetFavorites().Count ?? 0):D2}";
                 return;
@@ -551,6 +645,10 @@ namespace ProjectName.UI.Toolkit
 
             _ingA.text = IngredientLine(_selected.ingNameA, 1, ownedA);
             _ingB.text = IngredientLine(_selected.ingNameB, 1, ownedB);
+
+            // [255차 P1-CRAFT] 부족 강조 — 부족 행 텍스트 #E5AD65(주황), 충족 #DCE4ED (Figma 315:236 truth §1)
+            _ingA.style.color = new StyleColor(ownedA >= 1 ? GitHubDark.TextBody : GitHubDark.WarnOrange);
+            _ingB.style.color = new StyleColor(ownedB >= 1 ? GitHubDark.TextBody : GitHubDark.WarnOrange);
 
             bool canCraft = ownedA >= 1 && ownedB >= 1;
             _craftBtn.SetEnabled(canCraft);
@@ -751,6 +849,7 @@ namespace ProjectName.UI.Toolkit
             bool open = _presetDropPanel.style.display == DisplayStyle.None;
             _presetDropPanel.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
             if (open) RefreshPresetDropdown();
+            RefreshTabChips();   // [255차 P1-CRAFT] 프리셋 칩 활성 상태 동기화(개방 중 활성)
         }
 
         private void RefreshPresetDropdown()
@@ -978,6 +1077,8 @@ namespace ProjectName.UI.Toolkit
             {
                 var mgr = CraftPresetManager.Instance;
                 if (mgr == null) return;
+                // [255차 P1-CRAFT] 즐겨찾기 상태 저장은 기존 CraftPresetManager 세션 정적 Dictionary 경로 유지(무손상 계약) —
+                // 게임 세이브 파일 연동은 후속 차수(범위 밖).
                 mgr.ToggleFavorite(_entry.resultName);
                 bool isFav = mgr.IsFavorite(_entry.resultName);
                 _favBtn.text = isFav ? "★" : "☆";

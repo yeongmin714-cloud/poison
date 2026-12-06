@@ -44,6 +44,13 @@ namespace ProjectName.UI.Toolkit
         /// <summary>True when the standard title bar and window border are suppressed.</summary>
         public bool IsFrameless => Chrome == UTKWindowChrome.Frameless;
 
+        /// <summary>
+        /// [254차] 창 배타 그룹 — null = 단독 배타(기본) / "그룹명" = 동일 그룹 창과만 공존 /
+        /// "persistent" = 항시 표시(HUD류) — 배타 대상/트리거 양쪽 면책.
+        /// UTKWindowManager.Register 배타 판정용으로 매니저(동일 어셈블리)가 읽어야 하므로 protected internal.
+        /// </summary>
+        protected internal virtual string CoGroup => null;
+
         /// <summary>윈도우 생성. size = 목표 유닛 크기 (예: 400x300).</summary>
         public UTKWindowBase(string title, Vector2Int size) : this(title, new Vector2(size.x, size.y))
         {

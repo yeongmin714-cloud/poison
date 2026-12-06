@@ -40,7 +40,11 @@ namespace ProjectName.UI.Toolkit
                 return;
 
             var go = new GameObject("UTKWindowManager");
-            Object.DontDestroyOnLoad(go);
+            // [254차 P-4 후속2] 플레이 모드 가드 — EditMode에서 DontDestroyOnLoad는
+            //   System.InvalidOperationException("cannot be part of an editor script") 발생.
+            //   근거: QA editmode254 실측(UTKWindowExclusivity254Tests 4계약 실패 — Register→Ensure 진입 경로).
+            if (Application.isPlaying)
+                Object.DontDestroyOnLoad(go);
             _updater = go.AddComponent<Updater>();
         }
 
@@ -50,8 +54,47 @@ namespace ProjectName.UI.Toolkit
             Ensure();
             if (window == null || _openStack.Contains(window))
                 return;
+            ApplyCoGroupExclusivity(window);   // [254차] 창 배타 — 스택 추가 전 기존 창 정리
             _openStack.Add(window);
             ProjectName.Core.UITransitionState.AnyWindowOpen = true;
+        }
+
+        /// <summary>
+        /// [254차] 창 배타(WinExcl) — 새 창 개방 시 기존 창 자동 닫기(스펙 docs/254_ROUND_SPEC.md).
+        ///   · 자기 CoGroup == "persistent" → 아무것도 닫지 않음(항시 표시 HUD류, 기존 동작 유지).
+        ///   · 대상 CoGroup == "persistent" → 유지(면책).
+        ///   · 자기 CoGroup == null → persistent 제외 전부 닫음(단독 배타 기본값).
+        ///   · 자기 CoGroup == "xxx" → CoGroup != "xxx"인 대상만 닫음(동일 그룹 공존).
+        ///   닫기는 Close() 재사용(Hide → Unregister/AnyWindowOpen 갱신 경로). 자기 자신은 제외.
+        /// </summary>
+        private static void ApplyCoGroupExclusivity(UTKWindowBase window)
+        {
+            string group = window.CoGroup;
+            if (group == "persistent")
+                return;
+
+            var closed = new List<UTKWindowBase>();
+            var snapshot = new List<UTKWindowBase>(_openStack);   // 복사본 순회 — Close() 내부 Unregister가 스택 변형
+            foreach (var w in snapshot)
+            {
+                if (w == null || w == window)
+                    continue;
+                if (w.CoGroup == "persistent")
+                    continue;                                     // 항시 표시 유지
+                if (group != null && w.CoGroup == group)
+                    continue;                                     // 동일 그룹 공존
+                closed.Add(w);
+            }
+            if (closed.Count == 0)
+                return;
+
+            var names = new List<string>(closed.Count);
+            foreach (var w in closed)
+            {
+                names.Add(w.name);
+                w.Close();
+            }
+            Debug.Log($"[254차][WinExcl] 개방 '{window.name}'(group={(group ?? "null")}) → 닫힘: {string.Join(", ", names)}");
         }
 
         /// <summary>윈도우 해제 — UTKWindowBase.Hide/OnDestroy에서 호출.</summary>

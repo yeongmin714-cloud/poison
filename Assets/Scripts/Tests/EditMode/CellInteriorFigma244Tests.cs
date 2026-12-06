@@ -9,9 +9,9 @@ namespace ProjectName.Tests.EditMode
     /// <summary>
     /// [244차] 셀 내부 Figma 정합 확장 — 인벤 가방 셀 + 요리 레시피 행 슬롯.
     /// 진실원(2026-12-02 재실측, 사용자 승인 "인벤뿐 아니라 모두 Figma 기준 정합"):
-    ///  · 인벤 가방 15:4 — 아이콘 38.4²@균등 인셋 21.6(중앙) + 카운트 우측정렬 right 7.6/bottom 4.6/h 17/fs 13.2 fw500(Normal 매핑) #8B949E.
+    ///  · 인벤 가방 15:4 — 아이콘 81.6²(셀 꽉 참 완성 — [255차 P4-ICON 후속], 구 38.4 대체)@인셋 0([255차 P4-ICON], 구 21.6 대체) + 카운트 우측정렬 right 7.6/bottom 4.6/h 17/fs 13.2 fw500(Normal 매핑) #8B949E.
     ///    185차 꽉 채움(4px 인셋)·가독성 조정(fs15.6·bottom 3.2·h20) 철회 — 단, Figma 표준 자체가 가독성 보유(fs13.2)라 렌더 손실 없음.
-    ///  · 요리 레시피 행 64:72 — 52.8² 셀 프레임(r9.6 · fill #21262D@0.6 · stroke #30363D@0.5 1.2) + dish 실데이터 아이콘 24²@14.4.
+    ///  · 요리 레시피 행 64:72 — 52.8² 셀 프레임(r9.6 · fill #21262D@0.6 · stroke #30363D@0.5 1.2) + dish 실데이터 아이콘 52.8²(셀 꽉 참 완성 — [255차 P4-ICON 후속], 구 24 대체)@인셋 0([255차 P4-ICON]).
     ///    52.8 셀 크기·gap 12·상단 티어 스트립은 무변경. 카운트 노드는 64:72에 없음(명시 숨김).
     ///  · 장비 경로(EquipGrid) 무변경 — 144차에 이미 Figma 일치(아이콘 21.6/38.4 absolute 블록 유지 단정).
     /// </summary>
@@ -29,15 +29,14 @@ namespace ProjectName.Tests.EditMode
                     "slot.ApplyFigmaSlotGeometry(InvIconSize, InvIconInset, InvCountRightInset, InvCountBottomInset, InvCountBoxHeight, countFontMedium: true)"),
                 "가방 셀 내부 지오메트리 opt-in API(242/243 창 패턴 일원화).");
             // 진실원 상수화(242/243 창 패턴)
-            Assert.That(InventoryWindowUTK.InvIconSize, Is.EqualTo(38.4f).Within(0.001f), "가방 아이콘 38.4².");
-            Assert.That(InventoryWindowUTK.InvIconInset, Is.EqualTo(21.6f).Within(0.001f), "가방 아이콘 균등 인셋 21.6.");
+            // [255차 P4-ICON 후속2] 진실원 상수 갱신 — InvIconSize 81.6(구 38.4 대체)
+            Assert.That(InventoryWindowUTK.InvIconSize, Is.EqualTo(81.6f).Within(0.001f), "가방 아이콘 81.6²(구 38.4 대체).");
+            Assert.That(InventoryWindowUTK.InvIconInset, Is.EqualTo(0f).Within(0.001f), "[255차 P4-ICON] 가방 아이콘 인셋 0(구 21.6 대체).");
             Assert.That(InventoryWindowUTK.InvCountRightInset, Is.EqualTo(7.6f).Within(0.001f), "카운트 right 7.6.");
             Assert.That(InventoryWindowUTK.InvCountBottomInset, Is.EqualTo(4.6f).Within(0.001f), "카운트 bottom 4.6.");
             Assert.That(InventoryWindowUTK.InvCountBoxHeight, Is.EqualTo(17f).Within(0.001f), "카운트 박스 h17.");
             Assert.That(InventoryWindowUTK.InvCountFontSize, Is.EqualTo(13.2f).Within(0.001f), "카운트 fs13.2.");
-            // 인셋 합동 — 21.6+38.4+21.6=81.6(셀) 정확히 중앙
-            Assert.That(InventoryWindowUTK.InvIconInset * 2f + InventoryWindowUTK.InvIconSize,
-                Is.EqualTo(81.6f).Within(0.001f), "인셋 합동 == 셀 81.6(중앙 배치).");
+            // [255차 P4-ICON] 구 인셋 합동 핀(21.6+38.4+21.6=81.6) 철회 — 인셋 0 꽉 참 계약으로 대체(사용자 지시 255차)
             // 81.6셀 카운트 top 등가 60 — bottom 4.6 + h 17 산술 검증
             Assert.That(81.6f - InventoryWindowUTK.InvCountBoxHeight - InventoryWindowUTK.InvCountBottomInset,
                 Is.EqualTo(60f).Within(0.001f), "카운트 top 등가 60(하단 진실원 산술).");
@@ -64,10 +63,11 @@ namespace ProjectName.Tests.EditMode
                 InventoryWindowUTK.InvCountRightInset, InventoryWindowUTK.InvCountBottomInset,
                 InventoryWindowUTK.InvCountBoxHeight, countFontMedium: true);
             var icon = slot.Q<VisualElement>("Icon");
-            Assert.That(icon.style.width.value.value, Is.EqualTo(38.4f).Within(0.001f), "아이콘 호스트 38.4².");
-            Assert.That(icon.style.height.value.value, Is.EqualTo(38.4f).Within(0.001f), "아이콘 호스트 높이 38.4.");
-            Assert.That(icon.style.marginLeft.value.value, Is.EqualTo(21.6f).Within(0.001f), "아이콘 인셋 21.6(좌).");
-            Assert.That(icon.style.marginTop.value.value, Is.EqualTo(21.6f).Within(0.001f), "아이콘 인셋 21.6(상).");
+            // [255차 P4-ICON 후속2] 아이콘 호스트 실측 핀 갱신 — 81.6(구 38.4 대체)
+            Assert.That(icon.style.width.value.value, Is.EqualTo(81.6f).Within(0.001f), "아이콘 호스트 81.6²(구 38.4 대체).");
+            Assert.That(icon.style.height.value.value, Is.EqualTo(81.6f).Within(0.001f), "아이콘 호스트 높이 81.6(구 38.4 대체).");
+            Assert.That(icon.style.marginLeft.value.value, Is.EqualTo(0f).Within(0.001f), "[255차 P4-ICON] 아이콘 인셋 0(좌).");
+            Assert.That(icon.style.marginTop.value.value, Is.EqualTo(0f).Within(0.001f), "[255차 P4-ICON] 아이콘 인셋 0(상).");
             var count = slot.Q<Label>("Count");
             Assert.That(count.style.position.value, Is.EqualTo(Position.Absolute), "카운트 absolute(우측정렬).");
             Assert.That(count.style.right.value.value, Is.EqualTo(7.6f).Within(0.001f), "카운트 right 7.6.");
@@ -91,13 +91,12 @@ namespace ProjectName.Tests.EditMode
             Assert.That(src, Does.Contain("UTKTheme.ApplyRadius(rowCell, 9.6f);"), "셀 프레임 r9.6.");
             // [244차] 신설 — dish 실데이터 아이콘(본 창 _resultCell 선례와 동일 경로)
             Assert.That(src, Does.Contain("rowCell.SetIcon(ItemIconDatabase.GetOrCreateIcon(dish));"), "행 아이콘 — 실데이터(dish) SetIcon.");
-            // [244차] 신설 — 64:72 아이콘 24²@(14.4,14.4) 지오메트리 opt-in
+            // [255차 P4-ICON 후속2] 신설 갱신 — 64:72 아이콘 52.8²@인셋 0 지오메트리 opt-in(구 24 대체)
             Assert.That(src, Does.Contain("rowCell.ApplyFigmaSlotGeometry(RecipeRowCellIconSize, RecipeRowCellIconInset);"),
-                "행 슬롯 지오메트리 opt-in 호출(24@14.4).");
-            Assert.That(src, Does.Contain("RecipeRowCellIconSize = 24f"), "64:72 아이콘 24² 상수.");
-            Assert.That(src, Does.Contain("RecipeRowCellIconInset = 14.4f"), "64:72 아이콘 인셋 14.4 상수.");
-            // 인셋 합동 — 14.4+24+14.4=52.8(행 셀) 정확히 중앙
-            Assert.That(14.4f * 2f + 24f, Is.EqualTo(52.8f).Within(0.001f), "행 슬롯 인셋 합동 == 52.8(중앙 배치).");
+                "행 슬롯 지오메트리 opt-in 호출(52.8@0 — [255차 P4-ICON 후속] 꽉 참).");
+            Assert.That(src, Does.Contain("RecipeRowCellIconSize = 52.8f"), "[255차 P4-ICON 후속2] 64:72 아이콘 52.8² 상수(구 24 대체).");
+            Assert.That(src, Does.Contain("RecipeRowCellIconInset = 0f"), "[255차 P4-ICON] 64:72 아이콘 인셋 0 상수(구 14.4 대체).");
+            // [255차 P4-ICON] 구 인셋 합동 핀(14.4+24+14.4=52.8) 철회 — 인셋 0 꽉 참 계약으로 대체(사용자 지시 255차)
             // 카운트 노드 부재 — 명시 숨김(빈 텍스트 + display None)
             Assert.That(src, Does.Contain("rowCell.SetCount(0);"), "64:72 카운트 노드 부재 — 명시 숨김.");
         }

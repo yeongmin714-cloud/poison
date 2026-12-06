@@ -13,7 +13,7 @@ namespace ProjectName.UI.Toolkit
     ///  - 원형 사각 = border-radius 스타일링 — 벡터메시 금지(84차 계약) 준수(Mesh 생성 0).
     ///  - 앵커 산정: evt.target(최심 피킹)에서 위로 소정 층수만 상승해 최소 크기 이상 요소(버튼/슬롯 판)를
     ///    감싼다(라벨·아이콘에만 붙는 과소 글로우 방지). 찾지 못하면 target 자체 — 무glow 아님.
-    ///  - PointerDown 훅은 UIRoot TrickleDown — 모든 UI 요소 클릭만 포착(빈 화면 월드 클릭은 가드로 무glow).
+    ///  - PointerDown 훅은 UIRoot TrickleDown — 단, [255차 P3-FX] 그리드 슬롯(UTKSlot 계열) 클릭에만 발화.
     /// </summary>
     public class UTKPressGlow : VisualElement
     {
@@ -97,6 +97,11 @@ namespace ProjectName.UI.Toolkit
         {
             // UI 전용 가드 — 빈 화면(월드) 클릭 무glow(UTKClickRipple 동일 계약: UI 클릭만 발광).
             if (evt.target == null || evt.target == _hookRoot) return;
+
+            // [255차 P3-FX] 그리드 슬롯 한정 게이트 — 글로우는 그리드 슬롯(UTKSlot 및 파생) 클릭에서만 발화.
+            //  창/버튼/패널 대형 요소의 경계 플래시 사각박스 오발화(사용자 보고) 차단 — 슬롯 외 클릭은 조용히 스킵(로그 없음).
+            //  `as UTKSlot` 판정은 파생 클래스까지 자동 수용(동일 어셈블리 ProjectName.UI.Toolkit 직접 참조).
+            if (evt.target as UTKSlot == null) return;
 
             // 앵커 상승 — 최심 피킹(라벨/아이콘)에서 최소 크기 요소(버튼/슬롯 판)까지 소정 층수만 상승.
             var anchor = evt.target as VisualElement;

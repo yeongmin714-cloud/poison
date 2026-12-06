@@ -104,6 +104,32 @@ namespace ProjectName.UI.Toolkit
         //  [GitHub-dark 리스타일] 캐릭터 정보 창 한정 인라인 오버라이드 — 기능 무수정, 시각 전용.
         //  Theme.uss / 공용 UTKColor·UTKButton·UTKSlot·UTKWindowBase·타 UTK 창은 절대 수정하지 않는다.
         //  =====================================================================
+        // ===== [255차 P5-STATUS] Figma 진실원 docs/figma_gap_255/truth-values.md §5 — 83:4/84:4 섹션 기하·가독성 계약 상수 =====
+        /// <summary>섹션 기하·폰트 토큰의 단일 진실 핀 — StatusFigma255Tests 계약 소스(빌드 코드가 이 상수를 소비).</summary>
+        public static class Figma255
+        {
+            // ── 83:4 CharacterStatusPanel 576×936 섹션 기하 ──
+            public const float IdentityHeight = 84f;        // 83:28 Identity 528×84
+            public const float PortraitHeight = 312f;       // Portrait 528×312
+            public const float StatsHeight = 174.4f;        // 83:38 Stats 528×174.4 (pad 28.8 + 내부 145.6)
+            public const float StatsInnerHeight = 145.6f;   // LevelBlock 120×145.6 + CoreStatsGrid 360×145.6
+            public const float LevelBlockWidth = 120f;
+            public const float CoreStatsGridWidth = 360f;   // 파생: 528−pad28.8−120−gap19.2 (그리드는 flex 파생)
+            public const float StatsRowHeight = 22f;        // 83:4 그리드 행 — 행간 블록 19.2(1+9.1×2)와 합 145.6
+            public const float StatsSepMargin = 9.1f;       // [255차 수리] 9.6→9.1 — 그리드 합 146.8→145.6
+            public const float SpecialStatsWidth = 528f;    // SpecialStats 528×157 (Frame 494.4×17 + Gauge 494.4×36.4)
+            public const float SpecialStatsHeight = 157f;
+            // ── 84:4 조합 route Stats(83:4과 분기) ──
+            public const float CompStatsHeight = 157.8f;    // 84:4 Stats 528×157.8
+            public const float CompStatsGridHeight = 104.4f;// StatsGrid 360×104.4
+            public const float CompStatsRowHeight = 26.1f;  // 104.4/4 — 구분선 없음
+            // ── 가독성 플루언트 토큰(251차: 제목22/부제14.4/버튼15.6/푸터12) ──
+            public const float FontTitleFluent = 22f;       // [255차 수리] 24→22
+            public const float FontSubtitleFluent = 14.4f;  // [255차 수리] 13.2→14.4
+            public const float FontButtonFluent = 15.6f;    // [255차 수리] 닫기버튼 미지정(≈12)→15.6
+            public const float FontFooterFluent = 12f;      // 푸터/SPECIAL VITALS/SYS_EQ_STABLE — 기존 정합
+        }
+
         private static class GitHubDark
         {
             public static readonly Color BgBase   = Hex(0x0B0E14);   // 최배경 — 슬롯/게이지 인셋
@@ -272,10 +298,22 @@ namespace ProjectName.UI.Toolkit
                 _statusContent.style.paddingLeft = 0f;
                 _statusContent.style.paddingRight = 0f;
                 _figSpecialSection.style.position = Position.Absolute;
-                _figSpecialSection.style.left = 40.8f;
-                _figSpecialSection.style.top = 708.4f;
-                _figSpecialSection.style.width = 494.4f;
-                _figSpecialSection.style.height = 157f;
+                _figSpecialSection.style.left = 0f;   // [255차 P5-STATUS] 40.8→0 — 카드 기준 좌표(LeftZone 원점=패널로컬 x24 상쇄, 진실치 x24)
+                _figSpecialSection.style.top = 708.4f;   // y는 144차 배치 유지(255차 진실원 y 미지정)
+                _figSpecialSection.style.width = Figma255.SpecialStatsWidth;   // [255차 P5-STATUS] 494.4→528 — SpecialStats 카드 진실치(내부 pad 16.8 흡수)
+                _figSpecialSection.style.height = Figma255.SpecialStatsHeight;
+                // [255차 P5-STATUS] 84:4 SpecialStats 카드 크롬 신설 — #FFFFFF@0.012 + r9.6 + pad 16.8 (83:4 route와 "구조 동일")
+                _figSpecialSection.style.backgroundColor = new StyleColor(new Color(1f, 1f, 1f, 0.012f));
+                _figSpecialSection.style.borderTopLeftRadius = _figSpecialSection.style.borderTopRightRadius = 9.6f;
+                _figSpecialSection.style.borderBottomLeftRadius = _figSpecialSection.style.borderBottomRightRadius = 9.6f;
+                _figSpecialSection.style.paddingLeft = _figSpecialSection.style.paddingRight = 16.8f;
+                _figSpecialSection.style.paddingTop = _figSpecialSection.style.paddingBottom = 16.8f;
+                // [255차 P5-STATUS] 게이지 간격 — 헤더(17)→게이지1 10.2·게이지 간 7.2 (구 0·0 → 가독성 수리)
+                if (_figSpecialSection.childCount > 2)
+                {
+                    _figSpecialSection[1].style.marginTop = 10.2f;
+                    _figSpecialSection[2].style.marginTop = 7.2f;
+                }
                 var oldHeading = _figSpecialSection.ElementAt(0);
                 oldHeading.style.display = DisplayStyle.None;
                 var figHeader = new VisualElement { name = "StatusSpecialVitalsFigmaHeader" };
@@ -287,6 +325,23 @@ namespace ProjectName.UI.Toolkit
                 sv.style.flexGrow = 1f;
                 figHeader.Add(sv);
                 _figSpecialSection.Insert(0, figHeader);
+            }
+
+            // [255차 P5-STATUS] 84:4 조합 route Stats — 528×157.8 (StatsGrid 360×104.4: 행 피치 26.1·구분선 없음).
+            //   83:4 진실치(174.4/145.6/행22+간격)는 BuildLeftZone 핀 유지 — route 분기 오버라이드.
+            var compStats = _statusContent.Q<VisualElement>("StatsSection");
+            if (compStats != null)
+            {
+                compStats.style.height = Figma255.CompStatsHeight;
+                var compLevel = compStats.Q<VisualElement>("LevelBlock");
+                if (compLevel != null) compLevel.style.height = new StyleLength(StyleKeyword.Auto);   // 카드 내부 높이 스트레치(157.8−28.8=129)
+                var compGrid = compStats.Q<VisualElement>("CoreStatsGrid");
+                if (compGrid != null)
+                {
+                    compGrid.style.height = Figma255.CompStatsGridHeight;
+                    compGrid.Query(className: "core-stat-row").ForEach(r => r.style.height = Figma255.CompStatsRowHeight);
+                    compGrid.Query(className: "core-stat-sep").ForEach(s => s.style.display = DisplayStyle.None);
+                }
             }
 
             _equipmentPanel = BuildPanel("EquipmentPanel", EquipmentPanelLocalBounds);
@@ -338,10 +393,10 @@ namespace ProjectName.UI.Toolkit
             header.style.alignItems = Align.Center;
             header.style.height = 52.8f;
             header.style.minHeight = 52.8f;
-            var statusTitle = MkLabel("상태 정보", UTKTheme.FontTitleLarge, GitHubDark.TextMain, TextAnchor.MiddleLeft);   // [Figma] 24/700
+            var statusTitle = MkLabel("상태 정보", Figma255.FontTitleFluent, GitHubDark.TextMain, TextAnchor.MiddleLeft);   // [255차 P5-STATUS] 24→22 — 251차 플루언트 제목 토큰(§5 CharacterName 31px≈fs22 역산 동조)
             statusTitle.style.unityFontStyleAndWeight = FontStyle.Bold;
             header.Add(statusTitle);
-            var headerSub = MkLabel("CHARACTER STATUS", UTKTheme.FontSubtitle, GitHubDark.TextSub, TextAnchor.MiddleLeft);   // [Figma] 13.2/500
+            var headerSub = MkLabel("CHARACTER STATUS", Figma255.FontSubtitleFluent, GitHubDark.TextSub, TextAnchor.MiddleLeft);   // [255차 P5-STATUS] 13.2→14.4 — 부제 토큰
             headerSub.style.marginLeft = 12f;
             headerSub.style.marginTop = 5f;
             headerSub.style.flexGrow = 1f;
@@ -351,6 +406,7 @@ namespace ProjectName.UI.Toolkit
             _statusCloseButton.style.width = 31.2f;
             _statusCloseButton.style.height = 31.2f;
             StyleButton(_statusCloseButton, UTKButton.Variant.Secondary);
+            _statusCloseButton.style.fontSize = Figma255.FontButtonFluent;   // [255차 P5-STATUS] 닫기 버튼 토큰 15.6(구 미지정≈12)
             header.Add(_statusCloseButton);
             _statusContent.Add(header);
 
@@ -366,7 +422,7 @@ namespace ProjectName.UI.Toolkit
             //   데이터 위조 금지 계약으로 의도 생략 유지(주석 L387). Lv.- 배지는 게임 전용 요소(보존, 기록).
             var identity = new VisualElement();
             identity.name = "CharacterIdentitySection";
-            identity.style.height = 84f;
+            identity.style.height = Figma255.IdentityHeight;   // [255차 P5-STATUS] 상수화 — 83:28 Identity 528×84
             identity.style.flexShrink = 0;
             identity.style.flexDirection = FlexDirection.Column;
             identity.style.backgroundColor = new StyleColor(new Color(1f, 1f, 1f, 0.02f));
@@ -409,7 +465,7 @@ namespace ProjectName.UI.Toolkit
             viewport.name = "Viewport";
             viewport.AddToClassList("utk-slot");
             ApplyDarkSlotStyle(viewport);   // [GitHub-dark] 우드 배경 제거 → 다크 인셋 패널
-            viewport.style.height = 312f;   // [Figma Portrait 528×312]
+            viewport.style.height = Figma255.PortraitHeight;   // [255차 P5-STATUS] 상수화 — [Figma Portrait 528×312]
             viewport.style.borderTopLeftRadius = viewport.style.borderTopRightRadius = 9.6f;   // [144차 P1-CSP #19] r6→9.6 (공용 ApplyDarkSlotStyle 무수정 — 요소 단위 override)
             viewport.style.borderBottomLeftRadius = viewport.style.borderBottomRightRadius = 9.6f;
             var vpLabel = MkLabel("3D 미리보기", UTKTheme.FontBody, GitHubDark.TextSub, TextAnchor.MiddleCenter);   // [Figma] 14.4/400
@@ -472,10 +528,12 @@ namespace ProjectName.UI.Toolkit
             statsRow.style.borderBottomLeftRadius = statsRow.style.borderBottomRightRadius = 9.6f;
             statsRow.style.paddingLeft = statsRow.style.paddingRight = 14.4f;
             statsRow.style.paddingTop = statsRow.style.paddingBottom = 14.4f;
+            statsRow.style.height = Figma255.StatsHeight;   // [255차 P5-STATUS] 높이 핀 신설 — auto(≈175.6)→진실치 174.4 (pad 28.8 + 내부 145.6)
             left.Add(statsRow);
 
             var levelBlock = new VisualElement { name = "LevelBlock" };
-            levelBlock.style.width = 120f;
+            levelBlock.style.width = Figma255.LevelBlockWidth;   // [255차 P5-STATUS] 상수화(120)
+            levelBlock.style.height = Figma255.StatsInnerHeight;   // [255차 P5-STATUS] 높이 핀 신설 — 145.6(=174.4−pad28.8, 구 auto)
             levelBlock.style.flexShrink = 0f;
             levelBlock.style.flexDirection = FlexDirection.Column;
             levelBlock.style.alignItems = Align.Center;
@@ -499,6 +557,7 @@ namespace ProjectName.UI.Toolkit
 
             var coreGrid = new VisualElement { name = "CoreStatsGrid" };
             coreGrid.style.flexGrow = 1f;
+            coreGrid.style.height = Figma255.StatsInnerHeight;   // [255차 P5-STATUS] 높이 핀 신설 — 145.6(구 auto 146.8: 구분선 블록 19.6 초과분 제거)
             // [144차 P1-CSP #31] CoreStatsGrid 83:43 — pad 없음·배경 없음 (추가 배경판/패딩 제거, 카드는 StatsSection이 담당)
             statsRow.Add(coreGrid);
 
@@ -515,7 +574,8 @@ namespace ProjectName.UI.Toolkit
                 var row = new VisualElement();
                 row.style.flexDirection = FlexDirection.Row;
                 row.style.alignItems = Align.Center;
-                row.style.height = 22f;   // [Figma StatsGrid 행 22]
+                row.style.height = Figma255.StatsRowHeight;   // [255차 P5-STATUS] 상수화 — [Figma StatsGrid 행 22]
+                row.AddToClassList("core-stat-row");   // [255차 P5-STATUS] 84:4 route 행 오버라이드 조회 경로
 
                 var name = MkLabel(_coreStatNames[i], UTKTheme.FontRowLabel, GitHubDark.TextSub, TextAnchor.MiddleLeft);   // [Figma] 15.6/500
                 name.name = "CoreStat_" + new[] { "Attack", "Defense", "MaxHealth", "Agility" }[i];
@@ -531,11 +591,12 @@ namespace ProjectName.UI.Toolkit
                 coreGrid.Add(row);
                 if (i < _coreStatNames.Length - 1)
                 {
-                    var hsep = new VisualElement();   // [Figma] 행 사이 라인(전후 gap 9.6)
+                    var hsep = new VisualElement();   // [255차 P5-STATUS] 행간 블록 19.2(1+9.1×2) — 그리드 합 145.6 정합(구 9.6·합 146.8)
                     hsep.style.height = 1f;
                     hsep.style.backgroundColor = new StyleColor(UTKTheme.GlassPanelStroke);   // [144차 P1-CSP #38] #2E343D→#30363D@0.502
-                    hsep.style.marginTop = 9.6f;
-                    hsep.style.marginBottom = 9.6f;
+                    hsep.style.marginTop = Figma255.StatsSepMargin;
+                    hsep.style.marginBottom = Figma255.StatsSepMargin;
+                    hsep.AddToClassList("core-stat-sep");   // [255차 P5-STATUS] 84:4 route 구분선 제거 조회 경로
                     coreGrid.Add(hsep);
                 }
             }
@@ -584,9 +645,9 @@ namespace ProjectName.UI.Toolkit
             title.style.height = 52.8f;
             title.style.flexDirection = FlexDirection.Row;
             title.style.alignItems = Align.Center;
-            var titleText = MkLabel("상태 정보", 24f, GitHubDark.TextMain, TextAnchor.MiddleLeft);   // [144차 P1-CSP #9] 21.6→24
+            var titleText = MkLabel("상태 정보", Figma255.FontTitleFluent, GitHubDark.TextMain, TextAnchor.MiddleLeft);   // [255차 P5-STATUS] 24→22 — 251차 플루언트 제목 토큰
             title.Add(titleText);
-            var subtitle = MkLabel("CHARACTER STATUS", 13.2f, GitHubDark.TextSub, TextAnchor.MiddleLeft);   // [144차 P1-CSP #10] 12→13.2
+            var subtitle = MkLabel("CHARACTER STATUS", Figma255.FontSubtitleFluent, GitHubDark.TextSub, TextAnchor.MiddleLeft);   // [255차 P5-STATUS] 13.2→14.4 — 부제 토큰
             subtitle.style.marginLeft = 12f;
             title.Add(subtitle);
             var close = new Button(Close) { name = "StatusCloseButton", text = "×" };
@@ -605,6 +666,7 @@ namespace ProjectName.UI.Toolkit
             close.style.borderLeftColor = close.style.borderRightColor = new StyleColor(UTKTheme.GlassPanelStroke);
             close.style.paddingLeft = close.style.paddingRight = 7.2f;
             close.style.paddingTop = close.style.paddingBottom = 7.2f;
+            close.style.fontSize = Figma255.FontButtonFluent;   // [255차 P5-STATUS] 닫기 버튼 토큰 15.6(구 미지정≈12)
             _statusCloseButton = close;   // 필드 갱신 — 리프레시 경로가 살아있는 요소를 참조하도록
             title.Add(close);
             _statusPanel.Add(title);
@@ -669,10 +731,10 @@ namespace ProjectName.UI.Toolkit
             header.style.height = 52.8f;
             header.style.flexDirection = FlexDirection.Row;
             header.style.alignItems = Align.Center;
-            var title = MkLabel("장착 장비", UTKTheme.FontTitleLarge, GitHubDark.TextMain, TextAnchor.MiddleLeft);   // [Figma] 24/700
+            var title = MkLabel("장착 장비", Figma255.FontTitleFluent, GitHubDark.TextMain, TextAnchor.MiddleLeft);   // [255차 P5-STATUS] 24→22 — 251차 플루언트 제목 토큰
             title.style.unityFontStyleAndWeight = FontStyle.Bold;
             header.Add(title);
-            var subtitle = MkLabel("LOADOUT MATRIX", UTKTheme.FontSubtitle, GitHubDark.TextSub, TextAnchor.MiddleLeft);   // [Figma] 13.2/500
+            var subtitle = MkLabel("LOADOUT MATRIX", Figma255.FontSubtitleFluent, GitHubDark.TextSub, TextAnchor.MiddleLeft);   // [255차 P5-STATUS] 13.2→14.4 — 부제 토큰
             subtitle.style.unityFontStyleAndWeight = FontStyle.Normal;
             subtitle.style.marginLeft = 10f;
             header.Add(subtitle);

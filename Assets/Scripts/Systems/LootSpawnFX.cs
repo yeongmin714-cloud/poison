@@ -10,7 +10,7 @@ namespace ProjectName.Systems
     ///  - 합성 버스트 예산 캡(4/s) 삭제 — 전리품이 몰려도 전부 연출된다
     /// 스폰 1회당 합성: ①LootWipe(존재 시 우선) ②LootGold(Hovl Holy hit 5PS 멀티 레이어)
     /// ③LootSparks(직선 스파크) ④임팩트 더스트(FX/Death/DeathSmoke 재활용 0.25배 — 지면 충격 기준감)
-    /// ⑤트리플 골드 링(0.8/1.4/2.2m 캐스케이드) ⑥골드 순간 라이트(Point 4m, 0.35s 페이드아웃, 섀도우 없음)
+    /// ⑤쇼크웨이브 팩 VFX 1회 스폰([262차] — 폴백: 트리플 골드 링 0.8/1.4/2.2m 캐스케이드) ⑥골드 순간 라이트(Point 4m, 0.35s 페이드아웃, 섀도우 없음)
     /// - 46차 에셋-only 계약: 파티클은 전부 Hovl 에셋 프리팹. 링/라이트는 절차 지오메트리(금지 대상 아님).
     /// - 색은 에셋 고유값 유지(47차 규약) — 에셋 파티클 재색상 없음.
     /// </summary>
@@ -91,10 +91,14 @@ namespace ProjectName.Systems
                 AttachAutoDestroy(fx, LifetimeSeconds);
             }
 
-            // ⑤ 트리플 골드 링 캐스케이드 — 빠른 내부 → 느린 외곽 (보상 펄스)
-            SpawnGoldRing(position, 0.8f, 0.4f, new Color(1f, 0.85f, 0.35f));
-            SpawnGoldRing(position, 1.4f, 0.7f, new Color(1f, 0.88f, 0.45f));
-            SpawnGoldRing(position, 2.2f, 1.0f, new Color(1f, 0.92f, 0.55f));
+            // ⑤ [262차 Phase A] 쇼크웨이브 팩 VFX 프리팹 1회 스폰 — 트리플 골드 링 캐스케이드 대체.
+            //    스케일/색은 프리팹 고유값 존중(임의 강제 금지). 로드 실패 시 기존 절차 링 캐스케이드 폴백(경고 1회).
+            if (!ShockwaveRingFX.TrySpawnLootGoldShockwave(position))
+            {
+                SpawnGoldRing(position, 0.8f, 0.4f, new Color(1f, 0.85f, 0.35f));
+                SpawnGoldRing(position, 1.4f, 0.7f, new Color(1f, 0.88f, 0.45f));
+                SpawnGoldRing(position, 2.2f, 1.0f, new Color(1f, 0.92f, 0.55f));
+            }
 
             // ⑥ 골드 순간 라이트 — 지면 밝힘, 0.35s 페이드아웃 (단명이라 섀도우 없음)
             SpawnGoldLight(position);

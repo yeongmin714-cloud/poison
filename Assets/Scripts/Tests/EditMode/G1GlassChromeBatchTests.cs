@@ -99,8 +99,8 @@ namespace ProjectName.Tests.EditMode
             Assert.That(src, Does.Contain("UTKTheme.GlassPanelFill"), "본체 fill — UTKTheme.GlassPanelFill 경유");
             // ③ 본체 r14.4 4면 — UTKTheme.GlassRadius 참조
             Assert.That(src, Does.Contain("UTKTheme.GlassRadius"), "본체 r14.4 — UTKTheme.GlassRadius 참조");
-            // ④ 기능 핀 — InvIconSize(슬롯 아이콘 지오메트리 진실원) 잔존 — 244차 무훼손 증명
-            Assert.That(src, Does.Contain("public const float InvIconSize = 38.4f;"), "기능 핀 — InvIconSize 잔존(244차 무훼손 증명)");
+            // ④ 기능 핀 — InvIconSize(슬롯 아이콘 지오메트리 진실원) 잔존 — [255차 P4-ICON] 사용자 지시 — 아이콘 꽉 참 계약으로 갱신(38.4→81.6)
+            Assert.That(src, Does.Contain("public const float InvIconSize = 81.6f;"), "기능 핀 — InvIconSize 81.6f 잔존([255차 P4-ICON] 사용자 지시 — 아이콘 꽉 참 계약으로 갱신)");
         }
 
         // ── T5 · Figma 93:230 — QuestJournalUTK 본체 글래스 + 저널 폴링 무수정 ──

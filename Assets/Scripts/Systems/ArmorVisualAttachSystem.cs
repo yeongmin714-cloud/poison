@@ -129,12 +129,19 @@ namespace ProjectName.Systems
 
                 if (string.IsNullOrEmpty(desired))
                 {
-                    if (hasVisual) DestroySlotVisuals(slot, log: true);
+                    if (hasVisual)
+                    {
+                        // [256차 P-A] SyncTick 판정 선심 — 슬롯 해제 분기
+                        Debug.Log($"[256차][AVAS] SyncTick 판정 slot={slot} itemId=없음 이유=desired빈값+비주얼잔존 → 파괴");
+                        DestroySlotVisuals(slot, log: true, "SyncTick해제(desired빈값)");
+                    }
                 }
                 else if (!hasDesiredVisual)
                 {
+                    // [256차 P-A] SyncTick 판정 선심 — 재부착 분기(아이템id 기준 비교 — v.name==desired)
+                    Debug.Log($"[256차][AVAS] SyncTick 판정 slot={slot} itemId={desired} 이유=부착부재/불일치 → 재부착");
                     Debug.Log($"{LogTag} 리컨실레이션: {slot} → {desired} (부착 부재/불일치 — 자가 치유)");
-                    DestroySlotVisuals(slot, log: false);
+                    DestroySlotVisuals(slot, log: false, "SyncTick재부착(부재/불일치)");
                     if (!TryAttachImmediate(slot, desired))
                         StartCoroutine(AttachRoutine(slot, desired));
                 }
@@ -414,6 +421,8 @@ namespace ProjectName.Systems
             }
             _refitPending = true;
             Debug.Log($"[ArmorVisual] [28-P4b2] 재피팅 — fullBody {h:F2}m(계약 {contractH:F2}m 초과) → 1.0s 후 슬롯 전체 재피팅(1회 한정)"); // LogTag 리터럴 — 브리프 §2-2 로그 형식 그대로(Source 잠금)
+            // [256차 P-A] 재피팅 예약 선심 — 스펙 지정 지점(TransientRefitRoutine 예약).
+            Debug.Log($"[256차][AVAS] TransientRefitRoutine 예약 slot=전체 itemId=전슬롯 이유=fullBody {h:F2}m 초과(세션 1회)");
             StartCoroutine(TransientRefitRoutine(em));
         }
 
@@ -424,14 +433,49 @@ namespace ProjectName.Systems
             yield return new WaitForSeconds(1.0f);
             _refitPending = false;
             if (em == null) yield break;
+            // [256차 P-A] 수리 2 — 재피팅 포즈 독립 유예(스펙 Task A-4a): 1.0s 유예 경과 후에도 피격/공격
+            //   애니 포즈 중이면 그 포즈의 bone.position/부위 bounds 오차가 피팅(SnapVisualToBone/
+            //   FitVisualToBodyPart)에 봉인된다 → 이후 idle 포즈에서 장비 이탈. Head 본 정지 판정
+            //   (0.1s 간격, 프레임간 이동 <0.005m 2연속)까지 최대 2.0s 추가 대기 후 재피팅 실행.
+            Debug.Log($"[256차][AVAS] TransientRefitRoutine 발화 slot=전체 itemId=전슬롯 이유=1.0s유예경과 — 포즈 안정 대기 진입");
+            yield return PoseStableGraceRoutine(2.0f);
+            Debug.Log($"[256차][AVAS] TransientRefitRoutine 실행 slot=전체 itemId=전슬롯 이유=포즈안정또는2.0s캡");
             foreach (EquipmentManager.EquipmentSlot slot in System.Enum.GetValues(typeof(EquipmentManager.EquipmentSlot)))
             {
                 if (slot == EquipmentManager.EquipmentSlot.Weapon) continue;
                 string desired = em.GetItemId(slot);
                 if (string.IsNullOrEmpty(desired)) continue;
-                DestroySlotVisuals(slot, log: false);
+                DestroySlotVisuals(slot, log: false, "TransientRefit(전슬롯재피팅)");
                 if (!TryAttachImmediate(slot, desired))
                     StartCoroutine(AttachRoutine(slot, desired));
+            }
+        }
+
+        // [256차 P-A] 수리 2 보조 — 포즈 안정 유예 코루틴. Head 본(없으면 이름 폴백) 월드 위치를
+        //   0.1s 간격 샘플링해 프레임간 이동 <0.005m가 2연속이면 "포즈 안정"으로 판정한다.
+        //   상태명(IsName("Idle")) 의존을 배제 — Generic/FBX 리그(휴머노이드 매핑 실패)에서도 동작.
+        //   probe 상실/Animator 부재 시 즉시 통과(기존 동작 유지 — 최소 변경).
+        const float PoseGraceSampleSec = 0.1f;        // 샘플 간격
+        const float PoseGraceMoveThreshSq = 0.000025f; // <0.005m 이동(제곱)
+        const int   PoseGraceStableCount = 2;          // 안정 샘플 연속 수
+        internal IEnumerator PoseStableGraceRoutine(float maxWaitSec)
+        {
+            var playerGo = GameObject.FindWithTag(PlayerTag);
+            var anim = playerGo != null ? playerGo.GetComponentInChildren<Animator>() : null;
+            Transform probe = anim != null ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (probe == null && anim != null) probe = FindBoneByName(anim, new[] { "head" });
+            if (probe == null) yield break; // 판정 불가 — 유예 없이 기존 동작(선심만 보고)
+            float t = 0f;
+            Vector3 prev = probe.position;
+            int stable = 0;
+            while (t < maxWaitSec && stable < PoseGraceStableCount)
+            {
+                yield return new WaitForSeconds(PoseGraceSampleSec);
+                t += PoseGraceSampleSec;
+                if (probe == null) yield break; // 아바타 교체 등 — 중단 시 기존 동작
+                Vector3 cur = probe.position;
+                stable = (cur - prev).sqrMagnitude < PoseGraceMoveThreshSq ? stable + 1 : 0;
+                prev = cur;
             }
         }
 
@@ -489,12 +533,28 @@ namespace ProjectName.Systems
             // Weapon 슬롯은 WeaponEquipManager 소유 — 스킵
             if (slot == EquipmentManager.EquipmentSlot.Weapon) return;
 
+            // [256차 P-A] 내구도→재부착 연결선 1점 — 판독 결과: EquipmentDurabilitySystem(정적)은 이벤트 0개·
+            //   피격 데미지 경로에서 미호출(호출부 0건 — UI GetDurability* 판독만). 유일 이벤트는
+            //   EquipmentManager.OnEquipmentChanged이며, 내구도 0 파괴 시 ReduceDurability(EM:357)가
+            //   (slot, 동일itemId)로 재발화한다 → 아래 멱등 가드가 이 경로의 포즈 중 재피팅을 차단.
+            Debug.Log($"[256차][AVAS] 내구도연결 수신 slot={slot} itemId={itemId} 이유=OnEquipmentChanged(유일경로 — DurabilitySystem 이벤트 없음)");
+
+            // [256차 P-A] 수리 1 — 동일 아이템 멱등 가드: 내구도 파괴(EM ReduceDurability:357) 등 상태 변화가
+            //   (slot, 동일id) 이벤트로 재발화돼도 슬롯 교체와 동일 처리(파괴·재부착)하지 않는다.
+            //   SyncTick:128 v.name==desired 아이템id 비교 선례 — 피격/공격 애니 포즈 중 재피팅 봉인 경로 제거.
+            if (_slotVisuals.TryGetValue(slot, out var _dupList) && _dupList != null
+                && _dupList.Exists(v => v != null && v.name == itemId))
+            {
+                Debug.Log($"[256차][AVAS] 동일아이템 스킵 slot={slot} itemId={itemId} 이유=이미부착(멱등 — 재피팅 금지)");
+                return;
+            }
+
             // 2026-09-15(H-3): 이벤트 수신 실측 로그 — 부착 전 도달 여부/해제(Detach) 여부를
             // 홉 단위로 판별. 부착 성공만(✅)이 아니라 수신 자체를 로그로 남겨 dead-end을 구분한다.
             if (string.IsNullOrEmpty(itemId))
             {
                 Debug.Log($"{LogTag} OnEquipmentChanged 수신 ({slot}) — 해제(Detach)");
-                DestroySlotVisuals(slot, log: true);
+                DestroySlotVisuals(slot, log: true, "이벤트해제(Detach)");
                 return;
             }
             Debug.Log($"{LogTag} OnEquipmentChanged 수신 ({slot}) item={itemId} — 부착 시작");
@@ -515,7 +575,7 @@ namespace ProjectName.Systems
             try
             {
                 // ① 기존 비주얼 파괴 (동일 슬롯 재부착/교체 공통)
-                DestroySlotVisuals(slot, log: false);
+                DestroySlotVisuals(slot, log: false, "즉시부착(TryAttachImmediate)");
 
                 // ② 부착 본 즉시 해석
                 var bones = ResolveBones(slot, itemId);
@@ -762,6 +822,10 @@ namespace ProjectName.Systems
                     if (shift.sqrMagnitude > 0.000001f)
                         visual.transform.position += shift;
                 }
+                // [261차] Armor 슬롯 중심 정렬(1회) — 부착·스케일핏 완료 직후. 근거: docs/261_ROUND_SPEC.md
+                //   (260차 FitDump Armor y=−0.505m 하방 편차 — 안장 정렬 선례 적용). Armor 분기 1점(타 슬롯 무변경).
+                if (slot == EquipmentManager.EquipmentSlot.Armor)
+                    AlignArmorVisualToBone(visual, bone);
                 if (worldAnchor.HasValue) { lastAnchorWorld = worldAnchor.Value; hasAnchor = true; }
 
                 AddVisual(slot, visual);
@@ -1006,6 +1070,32 @@ namespace ProjectName.Systems
                 ? new Vector3(b.center.x, b.min.y, b.center.z)   // 최하단 중심 — 투구는 머리에 "쓰고", 부츠는 발에 "신는"
                 : b.center;
             visual.transform.position += desired - anchorPoint;
+        }
+
+        // ===== [261차] Armor 슬롯 중심 정렬 =====
+
+        /// <summary>
+        /// [261차] Armor 슬롯 전용 — 부착·스케일핏 완료 직후 visual 렌더러 통합 world bounds 중심을
+        /// 부착 본(Spine — ResolveBones의 Armor 매핑) world position에 정렬한다.
+        /// 근거: docs/261_ROUND_SPEC.md — 260차 FitDump Armor y=−0.505m(|0.521m|) 하방 편차(유일 이상치),
+        /// 안장 정렬 선례(HorseMountSystem 482행 — bounds 중심을 목표점에 InverseTransformVector로 정렬) 적용.
+        /// Helmet 선례(중심≈본, 0.046m)가 AVAS의 사실상 정합 관행 — Armor만 예외적 하방 편차를 관행에 통일.
+        /// 매직 넘버 없는 폐곡관계 정렬이므로 갑옷 GLB 피벗 교체에도 자동 대응.
+        /// 호출부: InstantiateAttached의 Armor 분기 1곳뿐(부착 경로 내 1회 — 멱등). 타 슬롯 무변경.
+        /// </summary>
+        static void AlignArmorVisualToBone(GameObject visual, Transform bone)
+        {
+            if (visual == null || bone == null) return;
+            if (!(AggregateVisualBounds(visual) is Bounds beforeB)) return; // 렌더러 부재 — 정렬 불가(기존 배치 유지)
+            Vector3 before = beforeB.center - bone.position;
+            Vector3 deltaWorld = bone.position - beforeB.center;
+            var parent = visual.transform.parent; // 부착 경로상 부모=부착 본(bone) — 실제 계층 기준 역변환
+            visual.transform.localPosition += parent != null
+                ? parent.InverseTransformVector(deltaWorld)
+                : deltaWorld; // 부모 부재(월드 루트)면 localPosition==worldPosition이므로 delta 그대로
+            Vector3 after = AggregateVisualBounds(visual) is Bounds afterB ? afterB.center - bone.position : before;
+            Debug.Log($"[261차][ArmorAlign] slot=armor before=({before.x:F3},{before.y:F3},{before.z:F3}) |offset|={before.magnitude:F3}m"
+                + $" after=({after.x:F3},{after.y:F3},{after.z:F3}) |offset|={after.magnitude:F3}m (bone={bone.name})");
         }
 
         /// <summary>
@@ -1574,8 +1664,10 @@ namespace ProjectName.Systems
         /// </summary>
         IEnumerator AttachRoutine(EquipmentManager.EquipmentSlot slot, string itemId)
         {
+            // [256차 P-A] AttachRoutine 진입 선심 — 스펙 지정 지점(코루틴 폴백 경로).
+            Debug.Log($"[256차][AVAS] AttachRoutine 진입 slot={slot} itemId={itemId} 이유=코루틴폴백(즉시부착실패)");
             // ① 기존 비주얼 파괴 (동일 슬롯 재부착/교체 공통 — 즉시 부착 실패분이면 이미 비어 있어 멱등)
-            DestroySlotVisuals(slot, log: false);
+            DestroySlotVisuals(slot, log: false, "AttachRoutine재부착");
 
             // ② 부착 본 폴링 — Player 매 시도 재조회(대상 교체 대비)
             Transform[] bones = null;
@@ -1596,7 +1688,10 @@ namespace ProjectName.Systems
             var prefab = Resources.Load<GameObject>(GlbResourceRoot + itemId);
             if (prefab == null)
                 prefab = Resources.Load<GameObject>(GlbResourceRoot + itemId + ".glb");
-            if (!InstantiateAttached(slot, itemId, bones, prefab))
+            // [256차 P-A] AttachRoutine 완료 선심 — 부착 결과 직독(스펙 지정 지점).
+            bool attachOk = InstantiateAttached(slot, itemId, bones, prefab);
+            Debug.Log($"[256차][AVAS] AttachRoutine 완료 slot={slot} itemId={itemId} 이유={(attachOk ? "부착성공" : "부착실패(GLB/본)")}");
+            if (!attachOk)
             {
                 WarnOnce($"load:{itemId}", $"{LogTag} GLB 로드 실패: {GlbResourceRoot}{itemId}(.glb/좌우 포함) — {slot} 부착 스킵");
             }
@@ -1730,10 +1825,13 @@ namespace ProjectName.Systems
             list.Add(visual);
         }
 
-        /// <summary>슬롯의 기존 비주얼 전부 파괴(이미 파괴된 참조는 무시 — 멱등).</summary>
-        void DestroySlotVisuals(EquipmentManager.EquipmentSlot slot, bool log)
+        /// <summary>슬롯의 기존 비주얼 전부 파괴(이미 파괴된 참조는 무시 — 멱등).
+        /// [256차 P-A] reason 전달분만 파괴 선심 1행 출력(파괴는 희소 이벤트 — 스팸 가드 불요).</summary>
+        void DestroySlotVisuals(EquipmentManager.EquipmentSlot slot, bool log, string reason = null)
         {
             if (!_slotVisuals.TryGetValue(slot, out var list)) return;
+            if (!string.IsNullOrEmpty(reason))
+                Debug.Log($"[256차][AVAS] DestroySlotVisuals slot={slot} itemId={(list.Count > 0 && list[0] != null ? list[0].name : "없음")} 이유={reason}");
             bool destroyedAny = false;
             foreach (var v in list)
             {

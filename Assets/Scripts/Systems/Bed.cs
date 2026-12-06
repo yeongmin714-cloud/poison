@@ -99,6 +99,7 @@ namespace ProjectName.Systems
 
         public void OnInteract()
         {
+            Debug.Log("[255차][세이브E] Bed.OnInteract");   // [255차 P2-SAVE] 개방 경로 진단 선심(고리 2)
             // [U8 배선] UTK 우선 — 구독자가 처리하면 리턴, 아니면 기존 IMGUI 경로 유지
             if (OnInteractRequestedUTK != null)
             {

@@ -184,8 +184,24 @@ namespace ProjectName.Systems
             Collider[] fireHits = Physics.OverlapSphere(transform.position, explosionRadius, targetLayers);
             foreach (var fireHit in fireHits)
             {
-                if (!fireHit.CompareTag("Player")) continue;
-                PlayerStatusEffectSystem.AddEffect(StatusEffectId.Burn, 4f);
+                // [63-B] 플레이어 분기 — 무손상 유지.
+                if (fireHit.CompareTag("Player"))
+                {
+                    PlayerStatusEffectSystem.AddEffect(StatusEffectId.Burn, 4f);
+                    continue;
+                }
+                // [257차 P-A] 부여 확장(사용자 ①확정) — 병사/몬스터에도 화상 부여(위 플레이어 계약과 동일 4s, 계약 헬퍼 단일 소스).
+                //   판별부: 병사=GuardPlaceholder / 몬스터=AnimalAI(MonsterSpawner.CreateMonster :518 부착 실측).
+                //   화상은 방독면 면역 계약 대상 아님(원장 무면역 분기 유지).
+                var fireGuard = fireHit.GetComponentInParent<GuardPlaceholder>();
+                if (fireGuard != null)
+                {
+                    CombatantStatusEffectSystem.Ensure(fireGuard.gameObject).AddBurnBombContract();
+                    continue;
+                }
+                var fireAi = fireHit.GetComponentInParent<AnimalAI>();
+                if (fireAi != null)
+                    CombatantStatusEffectSystem.Ensure(fireAi.gameObject).AddBurnBombContract();
             }
         }
 

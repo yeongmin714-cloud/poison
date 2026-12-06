@@ -39,7 +39,10 @@ namespace ProjectName.UI.Toolkit
         // [144차 P2-CRAFT W25/W58] 공통 진실치 — Divider(63:64 · 패널-로컬 (24,366,456,1.2)) · StorageFooter(63:297 · (24,697,456,56)).
         public static readonly Rect CraftDividerBounds = new Rect(168f, 450f, 456f, 1.2f);
         public static readonly Rect StorageFooterBounds = new Rect(1296f, 781f, 456f, 56f);
-        public const int StorageCellCount = 25;
+        // [253차 P-B] 25→30 수리 — StorageGridBounds(456×537.6) 기하 감사: 가로 5열(피치 91.2), 세로 총합
+        // 6×81.6+5×9.6=537.6 == bounds.height 정확 일치(웨어하우스 GetStorageGridContentHeight(30)==537.6 동일 기하).
+        // 25셀(5행)은 하단 1스트라이드(91.2) 빈밴드 발생 = 부정합 근원. 30셀(6행×5열)로 정합.
+        public const int StorageCellCount = 30;
         public const int StorageColumnCount = 5;
         public const float StorageCellSize = 81.6f;
         public const float StorageCellGap = 9.6f;
@@ -47,13 +50,13 @@ namespace ProjectName.UI.Toolkit
         // ── [242차] 저장고 셀 내부 Figma 진실원(64:337 실측 2026-12-02) — 테스트 단정용 상수화 ──
         //    셀 프레임(r9.6 · fill #21262D@0.60 · stroke #30363D@0.50 1.2px) · 슬롯 아이콘 38.4² 중앙(인셋 21.6) ·
         //    카운트 텍스트 박스 원점 (57.6, 60). 그리드 뼈대(StorageCellSize/Gap/마진식/StorageGridBounds)는
-        //    [144차] 확정치 — 본 차 수리 대상 아님(건드리지 않음).
+        //    [144차] 확정치 — [253차 P-B] 재감사로 셀수 25→30·말행 갭 절단만 수리(셀 크기/갭/bounds 상수 불변).
         /// <summary>셀 프레임 코너 반경 — r9.6(WeaponForge W55 v1 패치를 공용 진실원으로 승격).</summary>
         public const float StorageCellRadius = 9.6f;
-        /// <summary>점유 슬롯 아이콘 박스 한 변 — 38.4².</summary>
-        public const float StorageSlotIconSize = 38.4f;
-        /// <summary>아이콘 균등 인셋 — 21.6+38.4+21.6=81.6(StorageCellSize)으로 정확히 중앙.</summary>
-        public const float StorageSlotIconInset = 21.6f;
+        /// <summary>점유 슬롯 아이콘 박스 한 변 — [255차 P4-ICON 후속] 81.6²(StorageCellSize 81.6 동일 — 셀 꽉 참 완성; 구 38.4 대체, 인셋 0 합동).</summary>
+        public const float StorageSlotIconSize = 81.6f;
+        /// <summary>[255차 P4-ICON] 아이콘 균등 인셋 0 — 셀 꽉 참(사용자 지시 255차; 구 21.6 중앙 계약 대체).</summary>
+        public const float StorageSlotIconInset = 0f;
         /// <summary>카운트 텍스트 박스 원점 x — 57.6.</summary>
         public const float StorageCountPosX = 57.6f;
         /// <summary>카운트 텍스트 박스 원점 y — 60.</summary>
@@ -69,10 +72,12 @@ namespace ProjectName.UI.Toolkit
         public const float CountBottomInset = 4.6f;
         /// <summary>카운트 텍스트 박스 높이 — 17(Figma 64:36).</summary>
         public const float CountBoxHeight = 17f;
-        /// <summary>벤치 재료 슬롯 아이콘 박스 한 변 — 33.6²(Figma 64:38, 76.8셀).</summary>
-        public const float BenchSlotIconSize = 33.6f;
-        /// <summary>벤치 재료 슬롯 아이콘 균등 인셋 — 21.6(21.6+33.6+21.6=76.8 정확히 중앙).</summary>
-        public const float BenchSlotIconInset = 21.6f;
+        /// <summary>벤치 재료 슬롯 아이콘 박스 한 변 — [255차 P4-ICON 후속] 76.8²(표준 76.8셀 꽉 참 완성; 구 33.6 대체, 인셋 0 합동).
+        /// 기록 상수(테스트 핀용 76.8셀 진실치) — 실호출은 슬롯 루프의 가변 셀 크기 ingredientSlotSize(76.8=3슬롯 · 60=2슬롯+플레이스홀더)를
+        /// iconSize로 그대로 전달하여 양 분기 모두 셀 100% 꽉 참을 보장한다([255차 P4-ICON 후속] iconSize = 각 셀 크기 계약).</summary>
+        public const float BenchSlotIconSize = 76.8f;
+        /// <summary>[255차 P4-ICON] 벤치 재료 슬롯 아이콘 균등 인셋 0 — 셀 꽉 참(사용자 지시 255차; 구 21.6 중앙 계약 대체).</summary>
+        public const float BenchSlotIconInset = 0f;
         /// <summary>셀 프레임 fill — #21262D @ 0.60(Figma paint.opacity → Unity color.a 동치; Color32 퍼센트 아님).</summary>
         public static readonly Color StorageCellFill = new Color(0x21 / 255f, 0x26 / 255f, 0x2D / 255f, 0.60f);
         /// <summary>셀 프레임 스트로크 — #30363D @ 0.50.</summary>
@@ -223,9 +228,10 @@ namespace ProjectName.UI.Toolkit
                 slot.SetRank("common");
                 // [144차 P2-CRAFT W18] TierStrip — 배치 전 숨김(데이터 위조 금지), 배치 시 실등급색 표시(SetSlotIcon).
                 slot.SetTierStrip(false, UTKColor.TextSecondary);
-                // [243차] 재료 슬롯 내부 지오메트리 — 아이콘 33.6² 중앙(균등 인셋 21.6, Figma 64:38) +
+                // [243차] 재료 슬롯 내부 지오메트리 — 아이콘 = 셀 크기 꽉 참([255차 P4-ICON 후속] iconSize를 가변 셀 크기
+                // ingredientSlotSize(76.8=3슬롯 · 60=2슬롯+플레이스홀더)로 전달, 인셋 0 — 구 33.6² 중앙(21.6) 대체) +
                 // 카운트 우측정렬(right 7.6/bottom 4.6/h 17, Figma 64:36 → 76.8셀 top 등가 55.2). 현 flex 유실 상태 수리.
-                slot.ApplyFigmaSlotGeometry(BenchSlotIconSize, BenchSlotIconInset, CountRightInset, CountBottomInset);
+                slot.ApplyFigmaSlotGeometry(ingredientSlotSize, BenchSlotIconInset, CountRightInset, CountBottomInset);
                 // [246차] 계약 진화(사용자 지시 2026-12-02): 좌클릭=슬롯 재료 상세 설명, 우클릭=제거.
                 // 구 좌클릭 CyclePlace(후보 순환 배치)는 폐지 — 배치는 저장고 셀 우클릭 단일 경로로 수렴.
                 slot.RegisterCallback<PointerDownEvent>(evt =>
@@ -481,7 +487,7 @@ namespace ProjectName.UI.Toolkit
                 cell.style.width = StorageCellSize;
                 cell.style.height = StorageCellSize;
                 cell.style.marginRight = i % StorageColumnCount == StorageColumnCount - 1 ? 0f : StorageCellGap;
-                cell.style.marginBottom = StorageCellGap;
+                cell.style.marginBottom = i >= StorageCellCount - StorageColumnCount ? 0f : StorageCellGap;   // [253차 P-B] 말행 갭 절단 — 6행 총합 537.6 == StorageGridBounds.height(오버플로우 0)
                 // [242차] 빈 셀 프레임 — Figma 64:337 진실치(r9.6 · fill #21262D@0.60 · stroke #30363D@0.50 1.2px).
                 // 기존 PanelSub 불투명 1px 근사 교체 — 그리드 뼈대(크기/마진식)는 무변경.
                 cell.style.backgroundColor = new StyleColor(StorageCellFill);
@@ -811,8 +817,12 @@ namespace ProjectName.UI.Toolkit
                 UTKTheme.ApplyElementBorder(slot, StorageCellStroke, StorageCellStrokeWidth);
                 UTKTheme.ApplyRadius(slot, StorageCellRadius);
                 slot.SetIcon(ItemIconDatabase.GetOrCreateIcon(entry.item));
-                slot.SetCount(entry.count);
+                // [262차 Phase F] 카운트 배지 — 진실원 ② digest 64:337 Count fs13.2/600 #8B949E = SetCount(string) 계약
+                // (구 SetCount(int)는 USS fs13/#F0F6FC — 이탈 수리).
+                slot.SetCount(entry.count.ToString());
                 slot.SetRank(UTKRarity.ClassForIndex((int)entry.item.rarity));
+                // [262차 Phase F] 티어스트립 — 진실원 ② digest 64:337 TierStrip 81.6×3.6 상단(셀 등급색). 미호출 이탈 수리.
+                slot.SetTierStrip(true, TierColorFor((int)entry.item.rarity));
                 // [243차] 슬롯 내부 지오메트리 — 아이콘 38.4² 중앙(균등 인셋 21.6) + 카운트 우측정렬 진실원
                 // (Figma 64:36 right 7.6/bottom 4.6/h 17). [242차] 원점 (57.6,60) 좌표는 우측정렬 API화로 대체.
                 // 미호출 창(기존 어휘 사용처) 렌더 무변화 — UTKControls 참조.
@@ -861,10 +871,10 @@ namespace ProjectName.UI.Toolkit
             float pitchX = cell1 != null ? cell1.worldBound.x - cell0.worldBound.x : float.NaN;
             float pitchY = cell5 != null ? cell5.worldBound.y - cell0.worldBound.y : float.NaN;
             // expected — StorageGridBounds(캔버스 진실원)+[144차] 상수 계산값: 셀 81.6·gap 9.6·stride 91.2,
-            // c0은 그리드 원점(패딩 0), c24는 c0+(4×91.2, 4×91.2). deltaC0 = 실측−기대(부모 오프셋/마진 이중부여 정량화).
+            // c0은 그리드 원점(패딩 0), 말행 말열 셀은 c0+(4×91.2, 5×91.2) — [253차 P-B] 30셀 6행 기하. deltaC0 = 실측−기대(부모 오프셋/마진 이중부여 정량화).
             float stride = StorageCellSize + StorageCellGap;
             Rect expC0 = new Rect(grid.worldBound.x, grid.worldBound.y, StorageCellSize, StorageCellSize);
-            Rect expC24 = new Rect(expC0.x + 4f * stride, expC0.y + 4f * stride, StorageCellSize, StorageCellSize);
+            Rect expC24 = new Rect(expC0.x + 4f * stride, expC0.y + (StorageCellCount / StorageColumnCount - 1) * stride, StorageCellSize, StorageCellSize);   // [253차 P-B] 6행 일반화 — 말행 y 피치 5×stride
             var p2 = grid.parent != null ? grid.parent.parent : null;
             var p3 = p2 != null ? p2.parent : null;
             Debug.Log("[252차] [CraftStorageRect] 완료=1 cells=" + _storageCells.Length + "(" + grid.childCount + ")"
@@ -899,6 +909,20 @@ namespace ProjectName.UI.Toolkit
         //  베이스는 연출 대상 배선만 위임 — 순수 장식(로직 결합 금지)·16ms 드라이버·탈착 조기 종료·
         //  벡터메시 금지 계약은 플레이어가 단일 보관한다.
         // =====================================================================
+        /// <summary>[262차 Phase F] 티어스트립 등급색 — 패널 TierColorFor 선례 동일 토큰(진실원 64:337 스트립 색).</summary>
+        private static Color TierColorFor(int rarityIndex)
+        {
+            switch (rarityIndex)
+            {
+                case 1: return UTKTheme.Success;                                       // Uncommon — 근사 토큰
+                case 2: return new Color(0x1F / 255f, 0x6F / 255f, 0xEB / 255f, 1f);   // Rare #1F6FEB
+                case 3: return new Color(0xBC / 255f, 0x8C / 255f, 0xFF / 255f, 1f);   // Epic #BC8CFF
+                case 4: return new Color(0xD2 / 255f, 0x99 / 255f, 0x22 / 255f, 1f);   // Top(Legendary) #D29922
+                case 5: return new Color(0xBC / 255f, 0x8C / 255f, 0xFF / 255f, 1f);   // Unique — Epic 토큰 근사
+                default: return UTKColor.TextSecondary;                                // Common #8B949E
+            }
+        }
+
         private void StartCraftCompletionFx()
         {
             // [241차] 성공 3페이즈 — 플레이어 위임(호출부/시그니처 유지, ExecuteCraft 흐름 무변경)

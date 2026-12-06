@@ -54,6 +54,20 @@ namespace ProjectName.Systems
             new Dictionary<int, Dictionary<VisualSlot, SlotState>>();
         float _syncTimer;
 
+        // [256차 P-B] 포즈 독립 피팅 — 비-idle(공격/피격 애니) 포즈에서 계산된 스냅을 즉시 봉인하지 않고
+        //   유예 큐에 보관 → Update 폴링에서 idle(기준 포즈) 도달 시 재피팅(FitBodyGearPositionCore 재진입).
+        //   근원: bone.position은 그 순간 포즈의 세계 좌표 → 스냅이 부모 본 localOffset에 포즈 오차를 봉인(벗어남 결함).
+        class PendingFit
+        {
+            public GameObject visual;
+            public GameObject body;
+            public Transform bone;
+            public VisualSlot slot;
+            public float queuedAt;
+        }
+        readonly List<PendingFit> _pendingFits = new List<PendingFit>();
+        const float FitGraceSeconds = 2f;   // [256차 P-B] 유예 상한 — 초과 시 비-idle이라도 강제 피팅(무한 미피팅 방지)
+
         // ===== 병사 본 맵 (슬롯별 후보 본 이름 — .L/.R 접미 그대로. 순서: 정확 매칭 사전순 우선) =====
         static readonly Dictionary<VisualSlot, string[]> SoldierBoneMap = new Dictionary<VisualSlot, string[]>
         {
@@ -150,6 +164,9 @@ namespace ProjectName.Systems
                 try { SyncGuard(g); }
                 catch (System.Exception e) { Debug.LogWarning($"{LogTag} SyncGuard 예외: {e.Message}"); }
             }
+
+            // [256차 P-B] 유예 큐 소화 — idle(기준 포즈) 도달한 병사만 재피팅, 유예 초과분은 강제 피팅
+            ProcessPendingFits();
         }
 
         // ===== 슬롯 판정 =====
@@ -189,10 +206,16 @@ namespace ProjectName.Systems
             // ① 원하는 슬롯 부족/불일치 → 재부착
             foreach (var kv in desired)
             {
-                bool upToDate = slots.TryGetValue(kv.Key, out var st)
-                                && st.itemId == kv.Value && AllAlive(st.visuals);
-                if (upToDate) continue;
-                DestroySlot(slots, kv.Key);
+                // [256차 P-B] 선심 — 재부착 판정 사유 국소화. itemId 기준 비교 확인(내구도 등 상태 변화는 슬롯 변화 아님):
+                //   판정은 itemId 불일치 / 신규 / 비주얼 소멸 3가지뿐 — 피격(생존) 시 본 경로 발화 여부를 다음 Play에서 판독.
+                bool hasState = slots.TryGetValue(kv.Key, out var st);
+                string why;
+                if (!hasState) why = "신규(상태없음)";
+                else if (st.itemId != kv.Value) why = $"itemId불일치({st.itemId}→{kv.Value})";
+                else if (!AllAlive(st.visuals)) why = "비주얼소멸(AllAlive=false)";
+                else continue;
+                Debug.Log($"[256차][GES] 재부착판정 guard={guard.name} slot={kv.Key} itemId={kv.Value} 이유={why}");
+                DestroySlot(slots, kv.Key, guard.name, "재부착");
                 AttachVisuals(body, kv.Key, kv.Value, slots);
             }
 
@@ -200,7 +223,7 @@ namespace ProjectName.Systems
             var stale = new List<VisualSlot>();
             foreach (var vs in slots.Keys)
                 if (!desired.ContainsKey(vs)) stale.Add(vs);
-            foreach (var vs in stale) DestroySlot(slots, vs);
+            foreach (var vs in stale) DestroySlot(slots, vs, guard.name, "미요청슬롯");
         }
 
         /// <summary>[후속22] GuardPlaceholder 장비 필드 1개를 desired 시각 슬롯 맵에 반영 (null/무관 슬롯 무시).</summary>
@@ -316,6 +339,8 @@ namespace ProjectName.Systems
                 // [218차] 위치 피팅(앵커 스냅+덩치 재중심화) — 위 크기 정규화 후 단계. 비신체 슬롯은 내부 무동작.
                 FitBodyGearPosition(visual, bone, body, slot);
                 st.visuals.Add(visual);
+                // [256차 P-B] 선심 — 실제 GLB 인스턴스 생성 지점(InstantiateVisual 상당). 부착 이력 상시 판독용.
+                Debug.Log($"[256차][GES] 부착 guard={body.name} slot={slot} itemId={visualId} 이유=Instantiate({boneName})");
 
                 // [무번호 26-ST3] 병사 스윙 휘적 리본 부착 — 무기 GLB 인스턴스 자식으로 팁 트레일(플레이어 WeaponSwingTrail과 별개 인스턴스)
                 // 슬롯 판정(실측): 병사 무기는 VisualSlot.Weapon으로만 해석(ResolveWeaponVisualId → desired[VisualSlot.Weapon]) —
@@ -458,8 +483,16 @@ namespace ProjectName.Systems
         /// Armor는 캐릭터 전방(AVAS pFwd 선례 — body.transform.forward)으로 당깨기. 변환은 AVAS 패턴 준용(월드 델타 이동
         /// → 부모 본 localPosition에 반영). 스냅 후 [무번호 29-P13] 선례와 동일하게 렌더 덩치(정점 중앙값) 중심 보정.
         /// 본/bounds/신장 측정 실패 시 무동작(부착 자체는 유지 — 201·218차 선례). Weapon/Back은 비대상 무동작.
+        /// [256차 P-B] 포즈 독립 게이트 — 진입부(시그니처 유지). 게이트·스냅·재중심화는 FitBodyGearPositionCore가 담당:
+        ///   bone.position은 그 순간 포즈의 세계 좌표이므로, 비-idle(공격/피격 애니) 포즈에서 스냅하면 그 포즈 오차가
+        ///   부모 본 localOffset으로 봉인되어 이후 idle에서 벗어남(사용자 실측 "공격 이후 벗어남" 결함의 근원).
+        ///   따라서 비-idle 포즈에서는 봉인하지 않고 유예 큐에 적재 → Update 폴링에서 idle 도달 시 재호출(재피팅).
+        ///   리그 부재(절차 폴백 바디)는 포즈 편차 없음으로 간주해 즉시 피팅(무한 유예 방지: FitGraceSeconds 상한).
         /// </summary>
         void FitBodyGearPosition(GameObject visual, Transform bone, GameObject body, VisualSlot slot)
+            => FitBodyGearPositionCore(visual, bone, body, slot, forceFit: false);   // [256차 P-B] 게이트는 Core에서
+
+        void FitBodyGearPositionCore(GameObject visual, Transform bone, GameObject body, VisualSlot slot, bool forceFit)
         {
             if (visual == null || bone == null || body == null) return;
             float guardH = MeasureGuardHeight(body);
@@ -492,6 +525,15 @@ namespace ProjectName.Systems
                     return;   // Weapon/Back 등 비대상 — 무동작(201차 경로 무손상)
             }
 
+            // [256차 P-B] 포즈 게이트 — 기준(idle) 포즈가 아니면 스냅을 봉인하지 않고 유예 큐 적재(idle 도달 시 재피팅).
+            //   강제 피팅(forceFit=true)은 유예 큐 재진입 경로 전용 — 게이트를 통과한 스냅만 오프셋에 봉인됨.
+            if (!forceFit && !IsReferencePose(body, out var poseState))
+            {
+                EnqueuePendingFit(new PendingFit { visual = visual, body = body, bone = bone, slot = slot, queuedAt = Time.time });
+                Debug.Log($"[256차][GES] Fit유예 guard={body.name} slot={slot} itemId={visual.name} 이유=비기준포즈({poseState}) — idle 도달 시 재피팅");
+                return;
+            }
+
             // 스냅 — AVAS SnapVisualToBone(:997) 동일 기하: 앵커 모드별 대조점을 desired로 이동
             Vector3 anchorPoint = BodyGearUsesBottomAnchor(slot)
                 ? new Vector3(b.center.x, b.min.y, b.center.z)   // 최하단 중심 — 부츠는 발에 "신는" 배치
@@ -506,6 +548,51 @@ namespace ProjectName.Systems
                 Vector3 shift = ab2.center - bulkC;
                 if (shift.sqrMagnitude > 0.000001f)
                     visual.transform.position += shift;
+            }
+        }
+
+        // ────── [256차 P-B] 포즈 독립 피팅 — 기준 포즈 판정 + 유예 큐 ──────
+
+        /// <summary>
+        /// [256차 P-B] 기준 포즈 판정 — RigAnimationController의 현재 상태가 Idle(정지 호흡)일 때만 true.
+        ///   본 기준점과 앵커 배수는 [218차] 상수(신장 배수)이므로, 기준 포즈에서의 bone.position 스냅만이
+        ///   부모 본 localOffset에 포즈 오차 없이 봉인된다. 리그 부재(절차 폴백 바디/테스트)는 포즈 편차
+        ///   없음으로 간주 — 즉시 피팅(레거시 경로와 동일 동작 보장).
+        /// </summary>
+        static bool IsReferencePose(GameObject body, out string poseState)
+        {
+            var rig = body != null ? body.GetComponentInParent<RigAnimationController>() : null;
+            if (rig == null) { poseState = "리그부재(절차바디)"; return true; }
+            var st = rig.CurrentState;
+            poseState = st.ToString();
+            return st == AnimationState.Idle;
+        }
+
+        /// <summary>[256차 P-B] 유예 적재 — 동일 비주얼 중복 적재 방지(멱등). 비주얼마다 최대 1항목.</summary>
+        void EnqueuePendingFit(PendingFit p)
+        {
+            for (int i = 0; i < _pendingFits.Count; i++)
+                if (_pendingFits[i].visual == p.visual) return;
+            _pendingFits.Add(p);
+        }
+
+        /// <summary>
+        /// [256차 P-B] 유예 큐 소화(Update 폴링 호출) — idle(기준 포즈) 도달 시 FitBodyGearPositionCore 재진입
+        ///   (재호출 시점의 idle bone.position으로 재계산 → 포즈 오차 없이 봉인). 유예 상한(FitGraceSeconds) 초과분은
+        ///   강제 피팅 — 무한 미피팅(영원히 걷기/전투 중인 병사의 장비 공백) 방지 폴백. 항목 소멸(비주얼/본 파괴)은 조용히 폐기.
+        /// </summary>
+        void ProcessPendingFits()
+        {
+            for (int i = _pendingFits.Count - 1; i >= 0; i--)
+            {
+                var p = _pendingFits[i];
+                if (p.visual == null || p.bone == null || p.body == null) { _pendingFits.RemoveAt(i); continue; }
+                bool idle = IsReferencePose(p.body, out var poseState);
+                bool expired = Time.time - p.queuedAt >= FitGraceSeconds;
+                if (!idle && !expired) continue;
+                _pendingFits.RemoveAt(i);
+                Debug.Log($"[256차][GES] Fit재개 guard={p.body.name} slot={p.slot} itemId={p.visual.name} 이유={(idle ? $"기준포즈({poseState})" : "유예초과")}");
+                FitBodyGearPositionCore(p.visual, p.bone, p.body, p.slot, forceFit: true);
             }
         }
 
@@ -529,9 +616,11 @@ namespace ProjectName.Systems
             return itemId; // 좌우 전용 GLB 부재 → 원본 id 폴백
         }
 
-        void DestroySlot(Dictionary<VisualSlot, SlotState> slots, VisualSlot slot)
+        /// <summary>[256차 P-B] 슬롯 파괴 — 선심 로그 추가(guard 명칭 수신, 파괴 이유 표기). 로직 무변경.</summary>
+        void DestroySlot(Dictionary<VisualSlot, SlotState> slots, VisualSlot slot, string guardName, string reason)
         {
             if (!slots.TryGetValue(slot, out var st)) return;
+            Debug.Log($"[256차][GES] 파괴 guard={guardName} slot={slot} itemId={st.itemId} 이유={reason}");
             foreach (var v in st.visuals)
                 if (v != null) Destroy(v);
             st.visuals.Clear();

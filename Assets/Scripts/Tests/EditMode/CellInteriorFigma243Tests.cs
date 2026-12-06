@@ -10,8 +10,8 @@ namespace ProjectName.Tests.EditMode
     /// [243차] 셀 내부 Figma 정합 — 창고/전리품/요리/벤치 재료슬롯/상점 + UTKSlot 카운트 우측정렬 API화.
     /// 진실원(Figma, 소수 1자리 raw): 창고 76:7 셀 스트로크 1.2 · 76:41 Count right 7.6/bottom 4.6/h17/fs13.2 fw500 ·
     /// 빈셀 = 프레임+상단 스트립만(WarehouseEmptyMark 부재) / 전리품 70:29 빈셀 스트로크 1.2(상단 스트립 3.6 유지) /
-    /// 요리 64:38 입력셀 아이콘 33.6²·인셋 21.6 · 64:41 Count top 55.2 · 64:58 결과셀 아이콘 43.2²·인셋 24·카운트 노드 부재 /
-    /// 벤치 64:38 재료슬롯 아이콘 33.6² · 64:36 카운트 right 7.6/bottom 4.6/h17 / 상점 74:41 Count fw500·박스 h16 /
+    /// 요리 64:38 입력셀 아이콘 76.8²(셀 꽉 참 — [255차 P4-ICON 후속], 구 33.6 대체)·인셋 0([255차 P4-ICON]) · 64:41 Count top 55.2 · 64:58 결과셀 아이콘 91.2²(셀 꽉 참 — [255차 P4-ICON 후속])·인셋 0([255차 P4-ICON])·카운트 노드 부재 /
+    /// 벤치 64:38 재료슬롯 아이콘 76.8²(표준 셀 꽉 참 — [255차 P4-ICON 후속]; 실호출은 가변 셀 크기 76.8/60 전달) · 64:36 카운트 right 7.6/bottom 4.6/h17 / 상점 74:41 Count fw500·박스 h16 /
     /// UTKSlot API 64:36 우측정렬 진실원(기본 파라미터 = 진실치 동일 결과) + countFontMedium 옵션(fw500 → Normal 매핑).
     /// 인벤(InventoryWindowUTK)은 본 차 미접촉 — 건드리지 않음.
     /// </summary>
@@ -64,15 +64,15 @@ namespace ProjectName.Tests.EditMode
         {
             string src = File.ReadAllText(CookingPath);
             // 진실원 상수화(64:36/64:38/64:41/64:58)
-            Assert.That(src, Does.Contain("InputSlotIconSize = 33.6f"), "입력셀 아이콘 33.6²(64:38).");
-            Assert.That(src, Does.Contain("InputSlotIconInset = 21.6f"), "입력셀 아이콘 인셋 21.6.");
+            Assert.That(src, Does.Contain("InputSlotIconSize = 76.8f"), "[255차 P4-ICON 후속] 입력셀 아이콘 = 셀 크기 76.8(꽉 참 완성 — 구 33.6 대체).");
+            Assert.That(src, Does.Contain("InputSlotIconInset = 0f"), "[255차 P4-ICON] 입력셀 아이콘 인셋 0(구 21.6 대체).");
             Assert.That(src, Does.Contain("CountTopInset = 55.2f"), "Count top 55.2(64:41).");
-            Assert.That(src, Does.Contain("ResultSlotIconSize = 43.2f"), "결과셀 아이콘 43.2²(64:58).");
-            Assert.That(src, Does.Contain("ResultSlotIconInset = 24f"), "결과셀 아이콘 인셋 24.");
+            Assert.That(src, Does.Contain("ResultSlotIconSize = 91.2f"), "[255차 P4-ICON 후속] 결과셀 아이콘 = 셀 크기 91.2(꽉 참 완성 — 구 43.2 대체).");
+            Assert.That(src, Does.Contain("ResultSlotIconInset = 0f"), "[255차 P4-ICON] 결과셀 아이콘 인셋 0(구 24 대체).");
             // 입력셀 3개 — opt-in 지오메트리 호출(현 100% 호스트 불일치 수리)
             Assert.That(src, Does.Contain("cell.ApplyFigmaSlotGeometry(InputSlotIconSize, InputSlotIconInset)"),
                 "입력셀 지오메트리 opt-in 호출.");
-            // 결과셀 — 43.2/24 지오메트리 + 카운트 미표시(64:58에 카운트 노드 부재)
+            // 결과셀 — 91.2/0 지오메트리([255차 P4-ICON 후속] 셀 꽉 참) + 카운트 미표시(64:58에 카운트 노드 부재)
             Assert.That(src, Does.Contain("_resultCell.ApplyFigmaSlotGeometry(ResultSlotIconSize, ResultSlotIconInset)"),
                 "결과셀 지오메트리 opt-in 호출.");
             Assert.That(src, Does.Not.Contain("_resultCell.SetCount(1)"), "결과셀 카운트 미표시(64:58 노드 부재 — Figma 정합 우선).");
@@ -82,21 +82,20 @@ namespace ProjectName.Tests.EditMode
         public void Bench_IngredientSlot_MatchesFigmaTruth()
         {
             // 진실원 상수 단정
-            Assert.That(CraftBenchBaseUTK.BenchSlotIconSize, Is.EqualTo(33.6f).Within(0.001f), "재료슬롯 아이콘 33.6²(64:38).");
-            Assert.That(CraftBenchBaseUTK.BenchSlotIconInset, Is.EqualTo(21.6f).Within(0.001f), "재료슬롯 아이콘 인셋 21.6.");
+            Assert.That(CraftBenchBaseUTK.BenchSlotIconSize, Is.EqualTo(76.8f).Within(0.001f), "[255차 P4-ICON 후속] 재료슬롯 아이콘 = 표준 셀 크기 76.8(꽉 참 완성 — 구 33.6 대체; 실호출은 가변 셀 크기 76.8/60 전달).");
+            Assert.That(CraftBenchBaseUTK.BenchSlotIconInset, Is.EqualTo(0f).Within(0.001f), "[255차 P4-ICON] 재료슬롯 아이콘 인셋 0(구 21.6 대체).");
             Assert.That(CraftBenchBaseUTK.CountRightInset, Is.EqualTo(7.6f).Within(0.001f), "카운트 right 7.6(64:36).");
             Assert.That(CraftBenchBaseUTK.CountBottomInset, Is.EqualTo(4.6f).Within(0.001f), "카운트 bottom 4.6(64:36).");
             Assert.That(CraftBenchBaseUTK.CountBoxHeight, Is.EqualTo(17f).Within(0.001f), "카운트 박스 h17(64:36).");
-            // 인셋 합동 — 21.6+33.6+21.6 = 76.8(재료슬롯 셀) 정확히 중앙
-            Assert.That(CraftBenchBaseUTK.BenchSlotIconInset * 2f + CraftBenchBaseUTK.BenchSlotIconSize,
-                Is.EqualTo(76.8f).Within(0.001f), "인셋 합동 == 셀 76.8(중앙 배치).");
+            // [255차 P4-ICON] 구 인셋 합동 핀(21.6+33.6+21.6=76.8) 철회 — 인셋 0 꽉 참 계약으로 대체(사용자 지시 255차).
+            // [255차 P4-ICON 후속] iconSize도 셀 크기로 갱신(33.6→표준 76.8, 실호출은 가변 셀 크기 ingredientSlotSize 전달) — 꽉 참 완성.
             // 76.8셀 카운트 top 등가 55.2(64:41) — bottom 4.6 + h 17 산술 검증
             Assert.That(76.8f - CraftBenchBaseUTK.CountBoxHeight - CraftBenchBaseUTK.CountBottomInset,
                 Is.EqualTo(55.2f).Within(0.001f), "벤치 카운트 top 등가 55.2(64:41).");
-            // 호출부 원문 핀 — 재료 슬롯 루프에서 진실원 상수 인자 사용
+            // 호출부 원문 핀 — 재료 슬롯 루프에서 가변 셀 크기(=각 셀 크기) 인자 사용([255차 P4-ICON 후속])
             string src = File.ReadAllText(BenchPath);
-            Assert.That(src, Does.Contain("slot.ApplyFigmaSlotGeometry(BenchSlotIconSize, BenchSlotIconInset, CountRightInset, CountBottomInset)"),
-                "재료 슬롯 opt-in 지오메트리 호출(진실원 상수 인자).");
+            Assert.That(src, Does.Contain("slot.ApplyFigmaSlotGeometry(ingredientSlotSize, BenchSlotIconInset, CountRightInset, CountBottomInset)"),
+                "재료 슬롯 opt-in 지오메트리 호출(iconSize = 가변 셀 크기 76.8/60 — [255차 P4-ICON 후속] 꽉 참).");
         }
 
         [Test]

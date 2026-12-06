@@ -1666,6 +1666,7 @@ namespace ProjectName.UI.Toolkit
                     break;
                 case "잠자기":
                     // [144차 D2-SLEEP] 163:45 — Bed.OnInteract() = E키와 동일 경로(수면/스폰 저장 계약 유지).
+                    Debug.Log("[255차][세이브E] 잠자기 버튼 발화");   // [255차 P2-SAVE] 개방 경로 진단 선심(고리 1)
                     if (target is Bed sleepBed)
                     {
                         sleepBed.OnInteract();

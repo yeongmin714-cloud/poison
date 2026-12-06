@@ -320,6 +320,15 @@ namespace ProjectName.Systems
             //    반환값 = 무기 bounds 최장축 팁(그립 반대편 끝) 월드 좌표 — 스윙 트레일 부착점.
             bool gripAligned = ApplyBoundsGripAlignment(sword, handBone, pose, out Vector3 tipWorld);
 
+            // [262차][Grip] 검 팁 방향 실측 1행 — 팁 월드 방향 × 캐릭터 전방 내적(±).
+            //   (+)=전방(정상) / (-)=몸 쪽(뒤집힘) — Play 없이 로그 부호만으로 반전 여부 판독 가능.
+            if (type == WeaponType.Sword && gripAligned && tipWorld.sqrMagnitude > 1e-8f && handBone != null)
+            {
+                Vector3 tipDir = (tipWorld - handBone.position).normalized;
+                Vector3 charFwd = handBone.root != null ? handBone.root.forward : Vector3.forward;
+                Debug.Log($"[262차][Grip] 검 팁 방향 — tipDir={tipDir:F2}, 캐릭터 전방 내적={Vector3.Dot(tipDir, charFwd):F2} (+=전방, -=몸쪽)");
+            }
+
             // ⑥' [TEST25-66차] 그립 실측 로그 — 손 본 ↔ 무기 bounds 중심 거리(그립 튜닝 판정 근거 고정).
             //    중앙 그립(활)은 0에 수렴해야 정상, 끝 그립(창)은 자루 절반 길이가 정상값.
             var rendsPost = sword.GetComponentsInChildren<Renderer>();
@@ -333,6 +342,10 @@ namespace ProjectName.Systems
             // ⑦ 상태 갱신 + 로그
             _current = sword;
             CurrentId = id;
+            // [256차 P-A] 무기 경로 선심 — 무기 비주얼은 본(Hand) 자식 1회 부착(Equip이 유일 진입점).
+            //   코드 판독 판정: 공격/피격 이벤트에 무기 재부착 시스템 없음(호출부=HotbarUI 1~4키·Test셋업만).
+            //   본 자식이라 포즈를 자동 추종 — 아래 로그로 Play에서 의도치 않은 재장착(Equip) 발화 여부를 직독한다.
+            Debug.Log($"[256차][WEM] Equip 부착 slot=Weapon itemId={glbKey} 이유=장착요청(hand={handBone.name} — 공격/피격 재부착경로 없음)");
             Debug.Log($"[WeaponEquipManager] ✅ 무기 장착: {glbKey} (type={type}) → RightHand({handBone.name})");
 
             // ⑧ [P2 공격 FX 개편] 스윙 트레일 (재)부착 — 장착마다 갱신(GLB 교체 시 구 트레일 폐기 후 재생성).
@@ -697,10 +710,12 @@ namespace ProjectName.Systems
                             : animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
                     // [무번호 83] 창: 촉 = 팔뚝 반대 방향(손→전방) — 검의 "칼날 하늘"(촉=elbow 방향) 계약이 창에
                     //   그대로 적용되면 찌르기 시 촉이 뒤를 향함(사용자 실측 11-20: "창을 반대로 들고 있는 것 같아").
-                    //   검/단검은 기존 칼날 하늘 계약 유지.
-                    desiredWorld = pose.PoseType == WeaponType.Spear
-                        ? (elbow != null ? (handBone.position - elbow.position).normalized : Vector3.up)
-                        : (elbow != null ? (elbow.position - handBone.position).normalized : Vector3.up);
+                    //   [262차] 검/단검도 동일 증상("칼날이 몸 방향") 리포트 — elbow 방향(손→팔뚝)은 몸 쪽이므로
+                    //   창 선례와 동일하게 팔뚝 반대 방향으로 반전한다(그립 회전 180° 역전 해소). 회전 보정은
+                    //   FromToRotation(최장축 팁 방향 → desired)이 담당 — 최장축 기준 반전 성립(임의 Euler 미사용).
+                    desiredWorld = elbow != null
+                        ? (handBone.position - elbow.position).normalized
+                        : Vector3.up;
                 }
                 Vector3 bladeInHand = handBone.InverseTransformDirection(bladeWorld);
                 Vector3 desiredInHand = handBone.InverseTransformDirection(desiredWorld);

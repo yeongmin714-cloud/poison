@@ -40,6 +40,7 @@ namespace ProjectName.UI.Toolkit
                     // SaveAtBed 계약은 SleepPanelUTK로 이식(침대 저장 기능 보존).
                     SleepPanelUTK.Open(bed);
                     Debug.Log("[UTKWire] 침대 → SleepPanelUTK");
+                    Debug.Log("[255차][세이브E] UTKWire 침대 → SleepPanelUTK 개방");   // [255차 P2-SAVE] 개방 경로 진단 선심(고리 3)
                 }
                 else if (SleepUI.Instance != null)
                 {

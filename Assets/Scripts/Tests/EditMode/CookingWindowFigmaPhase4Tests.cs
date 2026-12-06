@@ -368,8 +368,8 @@ namespace ProjectName.Tests.EditMode
             Assert.That(source, Does.Contain("entry.style.backgroundColor = new StyleColor(SlotCellFill);"),
                 "점유 오버레이 슬롯 fill 동일 지정(USS 배경 덮음 방지 — 242차 벤치 선례).");
 
-            // 스토리지 셀 아이콘 지오메트리 — 38.4²@인셋21.6(64:201) opt-in 호출.
-            Assert.That(source, Does.Contain("StorageCellIconSize = 38.4f"), "스토리지 아이콘 38.4² 상수(64:201).");
+            // 스토리지 셀 아이콘 지오메트리 — 81.6²@인셋0([255차 P4-ICON 후속2] 꽉 참, 구 38.4 대체) opt-in 호출.
+            Assert.That(source, Does.Contain("StorageCellIconSize = 81.6f"), "스토리지 아이콘 81.6² 상수(64:201, 구 38.4 대체).");
             Assert.That(source, Does.Contain("entry.ApplyFigmaSlotGeometry(StorageCellIconSize, StorageCellIconInset);"),
                 "스토리지 셀 지오메트리 opt-in 호출(구 100%×100% 채움 폐기).");
 

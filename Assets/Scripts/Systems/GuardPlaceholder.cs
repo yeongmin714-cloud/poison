@@ -108,6 +108,11 @@ namespace ProjectName.Systems
 
             // P30-A: 인스펙터 문지기 플래그 → 런타임 프로퍼티 동기화 (출입 판정은 Phase5가 수행)
             IsGatekeeper = _isGatekeeper;
+
+            // [257차 P-A] 전투원 상태이상 컴포넌트 자동 부착(멱등 Ensure) — 스폰 경로 전 수렴
+            //   (GuardManager:395 AddComponent 실측). 가스/폭탄 부여 확장의 병사 대상.
+            //   EditMode(Awake 미호출 규약)에서는 미부착 — 부여 확장부의 Ensure가 보완.
+            CombatantStatusEffectSystem.Ensure(gameObject);
         }
 
         public void SetGuardInfo(string name, int lvl, NationType nationType)
@@ -591,6 +596,9 @@ namespace ProjectName.Systems
             // Phase 3: 통합 피격 VFX (Organic, 흰색 데미지 숫자)
             CombatFXGate.PlayHitFX(gameObject, hitDirection, CombatHitType.Organic, false, amount, Color.white);
             Debug.Log($"[GuardPlaceholder] HitFX played (dmg={amount}, hp={_currentHP})");
+            // [256차 P-B] 선심 1점 — 피격 경로 국소화용: 본 메서드는 장비 필드·비주얼에 전혀 손대지 않음(호출 없음).
+            //   재부착 발화 여부는 GVS의 [256차][GES] 재부착판정/파괴/부착 로그와 시간 대조로 판독(다음 Play).
+            Debug.Log($"[256차][GES] 피격 guard={guardName} hp={_currentHP} 이유=TakeDamage(장비 필드·비주얼 무변경 — 재부착 유발 호출 없음)");
 
             // [2026-10-08] 가스 반응 — 방독면 미착용이면 경직(플린치) 반응.
             // (몬스터는 자체 HitReaction 경로로 이미 가스에도 반응하므로 병사만 보정.)
@@ -1419,7 +1427,9 @@ namespace ProjectName.Systems
             // MOVE_STOP_RADIUS(0.15) 계약 유지, 공격 명령은 ATTACK_ARRIVE_RADIUS(1.5)에서 먼저 분기하므로 영향 없음.
             float approach = Mathf.Clamp01((distXZ - MOVE_STOP_RADIUS) / 0.6f);
             // 이동량 = _moveSpeed * delta, 목표를 넘어가지 않도록 클램프 (정지 반경 0.6m 유지)
-            float step = Mathf.Min(_moveSpeed * delta * approach, Mathf.Max(0f, distXZ - MOVE_STOP_RADIUS));
+            // [257차 P-A] 상태이상 이동 계수 훅(1점) — Daze/Slowness 이동속도 계수(CombatantStatusEffectSystem
+            //   Getter 단일 소스). 미부착/비활성 시 1 — 기존 산식 무변경(전면 리스타일 금지 계약).
+            float step = Mathf.Min(_moveSpeed * CombatantStatusEffectSystem.MoveSpeedMultiplierOf(gameObject) * delta * approach, Mathf.Max(0f, distXZ - MOVE_STOP_RADIUS));
             if (step <= 0f) return;
 
             // [무번호 29-S2-2] 속도 추적 — 기동/정지 강도 연동용(감속(approach) 재사용 계약).

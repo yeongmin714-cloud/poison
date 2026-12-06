@@ -519,6 +519,9 @@ namespace ProjectName.Systems
             if (ai == null) ai = go.AddComponent<AnimalAI>();
             ai.SetMonsterId(def.id);
 
+            // [257차 P-A 후속] 전투원 상태이상 컴포넌트 자동 부착(멱등 Ensure) — GuardPlaceholder.Awake와 동일 패턴
+            CombatantStatusEffectSystem.Ensure(go);
+
             // [핵심] MonsterSkillSystem 부착 (몬스터별 고유 스킬 패턴)
             var skillSys = go.GetComponent<MonsterSkillSystem>();
             if (skillSys == null) skillSys = go.AddComponent<MonsterSkillSystem>();

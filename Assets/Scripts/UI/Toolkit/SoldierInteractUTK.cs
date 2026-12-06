@@ -513,6 +513,11 @@ namespace ProjectName.UI.Toolkit
             var root = UIToolkitBootstrap.UIRoot;
             if (root != null && parent == null)
                 root.Add(this);
+            else if (root == null)
+            {
+                // [253차 P-C] 개방 실패 경로 선심 — UIRoot 미부트 시 창이 계층에 부착 불가(무음 표시 실패) — 1행 경고.
+                Debug.LogWarning("[253차][F키] SoldierInteractUTK 개방 실패 — UIToolkitBootstrap.UIRoot null(창 미부착)");
+            }
 
             _playerCache = null;
             RefreshHeader();

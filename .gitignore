@@ -74,3 +74,14 @@ compile.log
 # [211차+] 대형 소스 아카이브 — GitHub 100MB 한도 초과. git 제외, Drive 백업 소관
 Assets/Medieval Megapack - Low Poly.zip
 Assets/DUNGEON EXPORT (1).zip
+
+# [262차] Easy Shockwaves VFX 팩(221MB·untracked 72파일) — LFS 798M/1G 한도 초과 위험.
+#   git 제외, Drive 백업 소관. 레포 클론에서는 FX 로드 실패 → 절차 링 폴백으로 자동 동작(262차 폴백 계약).
+Assets/Vefects/Easy Shockwaves VFX URP/
+
+# [262차] 대형 모델 GLB 원장(7.3GB — Npc2026·Restaurant·Dungeon·UserProvided) — §213 대형에셋 git 금지.
+#   로컬 유지 + Drive 백업 소관. 에디터 AssetDatabase 직접 로드(빌드 불포함) — "새로운 glb/" 선행 규약 동일.
+Assets/Resources/Models/
+
+# [262차] QA 런 잔재 락 — 재생성 파일
+.unity*qa.lock
