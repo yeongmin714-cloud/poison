@@ -1440,6 +1440,20 @@ namespace ProjectName.UI
                                 Debug.Log($"[Inv] 우클릭 게이트 통과 → TryEquipItem ({slot.item.displayName}, cat={slot.item.category})");
                                 TryEquipItem(slot);
                             }
+                            // [264차] 음식 우클릭 — 독뿌리기 상호작용창 개방 분기(장비/Potion/Drug/Herb 게이트와 AutoRoute 사이).
+                            //   IsPoisonPotion 무관 — Food 카테고리면 무조건 개방(독 판정은 창 내부 활성 슬롯 판정이 담당).
+                            //   독 든 음식(id에 _poisoned)도 개방 — 창의 독뿌리기 슬롯이 비활성 렌더(재독 방지).
+                            else if (slot.item.category == PlayerInventory.ItemCategory.Food)
+                            {
+                                // 앵커 = 우클릭 슬롯 인근 스크린 좌표 — s_slotScreenRects 캐시와 동일 보정
+                                //   (스크린 y 상승 좌표계: GUIToScreenPoint 반환 y=슬롯 윗변(yMax) → 중심 y=yMax−h/2).
+                                Vector2 foodSlotScreen = GUIUtility.GUIToScreenPoint(new Vector2(sx, sy));
+                                Vector2 foodAnchorScreen = new Vector2(
+                                    foodSlotScreen.x + slotWidth * 0.5f,
+                                    foodSlotScreen.y - slotHeight * 0.5f);
+                                Debug.Log($"[Inv] 우클릭 음식 → 독뿌리기 창 개방 ({slot.item.displayName}, id={slot.item.id})");
+                                ProjectName.UI.Toolkit.PoisonFoodWindowUTK.Open(slot, foodAnchorScreen);
+                            }
                             else if (AutoRouteSystem.Instance != null)
                             {
                                 // AutoRouteSystem에서 경로 조회

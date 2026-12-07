@@ -96,6 +96,15 @@ namespace ProjectName.UI.Toolkit
         private static void BootstrapBridge()
         {
             SoldierInteractBridge.OnInteractRequested += guard => Open(guard);
+            SoldierInteractBridge.OnWarehouseGateRejected += ShowWarehouseBadgeIfOpen;   // [263차 C] 저장고 게이트 거부 → 개방 중 뱃지 표시
+        }
+
+        /// <summary>[263차 C] 저장고 게이트 거부 뱃지 — 정적 진입. 개방 중일 때만 표시
+        ///  ("대화 판넬이 열려 있으면 그 위에 표시" 조건 — 닫힌 창/인스턴스 부재 시 무시).</summary>
+        private static void ShowWarehouseBadgeIfOpen()
+        {
+            if (_instance == null || !_instance.IsOpen) return;
+            _instance.ShowWarehouseBadge();
         }
 
         // ===== 설정 =====
@@ -154,6 +163,7 @@ namespace ProjectName.UI.Toolkit
         private static readonly Color AccentHover = new Color32(0x79, 0xC0, 0xFF, 0xFF);   // Primary hover(기존 유지)
         private static readonly Color DangerHover = new Color32(0xDA, 0x36, 0x33, 0xFF);   // Danger hover(기존 유지)
         private static readonly Color ChipHover = Hex(0x30363D);                 // Secondary hover(구 Stroke 계열 유지)
+        private static readonly Color StatusOrange = Hex(0xFF9E2C);              // [263차 C] 경고 토큰 — 병사관리 창 경고색 동일값(기존 토큰)
 
         static Color Hex(int rgb) => new Color32((byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF), 0xFF);
 
@@ -233,6 +243,8 @@ namespace ProjectName.UI.Toolkit
         private IVisualElementScheduledItem _pollTask;
         private Vector3 _anchorWorldPos;   // [252차] 개방 시 저장한 병사 앵커 월드좌표(투영 원점 폴백)
         private bool _anchorSuppressed;    // [252차] 투영 불가로 창 임시 숨김 중(닫힘 아님 — 복귀 시 재표시)
+        private VisualElement _warehouseBadge;                          // [263차 C] 상단 앵커 뱃지("저장고가 필요합니다") — 기본 숨김
+        private IVisualElementScheduledItem _warehouseBadgeHideTask;    // [263차 C] 뱃지 자동 소멸 태스크(2.5s — 토스트 동일 시간)
 
         // ===== UI 참조 =====
         private Label _headerLabel;     // [315:146] 칩 이름행 — GuardName 실데이터 바인딩(기존 병사행 승계)
@@ -271,6 +283,7 @@ namespace ProjectName.UI.Toolkit
             BuildCenterChip();
             BuildMenu();
             BuildItemSection();
+            BuildWarehouseBadge();   // [263차 C] 상단 앵커 뱃지 — 마지막 Add(z-top, 대화 판넬 위 표시)
 
             RegisterCallback<GeometryChangedEvent>(OnWindowGeometryChanged);   // 루트 리사이즈 재적용
 
@@ -481,6 +494,51 @@ namespace ProjectName.UI.Toolkit
             _itemSection.Add(cancelBtn);
         }
 
+        /// <summary>[263차 C] 상단 앵커 뱃지 — "저장고가 필요합니다"(경고색 StatusOrange #FF9E2C 토큰).
+        ///  315:138 원형 디스크 상단 중앙 오버레이(y8·폭150 수평 중앙 — .utk-window overflow:hidden으로
+        ///  디스크 밖 음수 좌표 클립되므로 _designSpace 내부 배치). 기본 숨김 — 저장고 게이트 거부 브리지
+        ///  (SoldierInteractBridge.OnWarehouseGateRejected) 발화 시 개방 중이면 표시, 2.5s 후 자동 소멸(토스트 동일).</summary>
+        private void BuildWarehouseBadge()
+        {
+            _warehouseBadge = new VisualElement();
+            _warehouseBadge.name = "WarehouseBadge";
+            _warehouseBadge.style.position = Position.Absolute;
+            _warehouseBadge.style.left = 85f;      // (320−150)/2 = 85 — 수평 중앙 정렬
+            _warehouseBadge.style.top = 8f;
+            _warehouseBadge.style.width = 150f;
+            _warehouseBadge.style.height = 24f;
+            _warehouseBadge.style.backgroundColor = new StyleColor(new Color(0f, 0f, 0f, 0.6f));
+            UTKTheme.ApplyElementBorder(_warehouseBadge, StatusOrange, 1.2f);
+            UTKTheme.ApplyRadius(_warehouseBadge, 12f);
+            _warehouseBadge.style.justifyContent = Justify.Center;
+            _warehouseBadge.style.alignItems = Align.Center;
+            _warehouseBadge.style.display = DisplayStyle.None;
+            var badgeLabel = new Label("저장고가 필요합니다");
+            badgeLabel.name = "WarehouseBadgeLabel";
+            badgeLabel.style.fontSize = 12f;
+            badgeLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+            badgeLabel.style.color = new StyleColor(StatusOrange);
+            badgeLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _warehouseBadge.Add(badgeLabel);
+            _designSpace.Add(_warehouseBadge);   // 메뉴/칩/아이템 섹션 뒤 Add — 뱃지가 최상위(z-top)
+        }
+
+        /// <summary>[263차 C] 뱃지 표시 — 2.5s 후 자동 소멸. 재발화 시 기존 태스크 Pause 후 재스케줄(잔여 중복 방지).</summary>
+        private void ShowWarehouseBadge()
+        {
+            if (_warehouseBadge == null) return;
+            _warehouseBadge.style.display = DisplayStyle.Flex;
+            if (_warehouseBadgeHideTask != null) _warehouseBadgeHideTask.Pause();
+            _warehouseBadgeHideTask = schedule.Execute(HideWarehouseBadge).StartingIn(2500);
+        }
+
+        /// <summary>[263차 C] 뱃지 숨김 — 자동 소멸/창 닫힘 공용(멱등 — 닫힌 창 재개방 시 기본 숨김 보장).</summary>
+        private void HideWarehouseBadge()
+        {
+            if (_warehouseBadgeHideTask != null) { _warehouseBadgeHideTask.Pause(); _warehouseBadgeHideTask = null; }
+            if (_warehouseBadge != null) _warehouseBadge.style.display = DisplayStyle.None;
+        }
+
         // =====================================================================
         //  생명주기
         // =====================================================================
@@ -536,6 +594,7 @@ namespace ProjectName.UI.Toolkit
         public override void Hide()
         {
             base.Hide();
+            HideWarehouseBadge();   // [263차 C] 창 닫힘 — 뱃지 정리(재개방 시 기본 숨김 보장)
             StopPoll();
             if (_guard != null)
             {

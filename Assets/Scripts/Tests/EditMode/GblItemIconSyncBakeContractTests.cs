@@ -10,7 +10,8 @@ namespace ProjectName.Tests.EditMode
     /// 물고기 전용 동기 베이크([34차] SyncBakeFromGlbPath)가 동일 프레임 완결을 증명했으므로
     /// 이를 전 아이템으로 확장(SyncBakeItem 진입 → SyncBakeFromPrefab 공용 본). 계약 축:
     /// ① GetOrCreateIcon은 에디터에서 큐 등록 전에 동기 베이크를 선행 호출(즉시 표출)
-    /// ② 캐시 상한(MaxCacheSize) 검사가 동기 베이크보다 선행(상한 계약 균일 적용)
+    /// ② 캐시 상한(MaxCacheSize) 집행은 CacheInsert 단일 게이트(최오션 LRU 교체)로 이관 — 진입점
+    ///    하드캡 null 폴백 폐지([263차] 사용자 승인 계약 변경 — docs/263_ICON_LRU_DIRECTIVE.md)
     /// ③ 동기 베이크 본은 마운트→cam.Render→ReadPixels→캐시 저장을 1메서드 안에서 순차 완결
     /// ④ 프리팹 해석 — GLB 직결(AssetDatabase) 후 Resources/UserProvided 폴백(TryMount 동일 규약)
     /// ⑤ 방향·프레이밍 공용 헬퍼 + 거치대 은닉 + 요리 틴트 배선(TryMount 규약 통일)
@@ -25,8 +26,18 @@ namespace ProjectName.Tests.EditMode
         /// <summary>동기 베이크 섹션(#if UNITY_EDITOR 블록) 바로 다음 선언 — 공용 본 슬라이스 종료 마커.</summary>
         private const string SyncBodyEndMarker = "/// <summary>id에서 알려진 접두사를 제거합니다.</summary>";
 
-        // ── ①② 진입 순서 — 상한 검사 → 동기 베이크(#if UNITY_EDITOR) → 큐 등록 ──
+        // ── ①② 진입 순서 — (상한 검사 진입점 폐지 [263차]) 동기 베이크(#if UNITY_EDITOR) → 큐 등록 ──
 
+        /// <summary>
+        /// [263차 갱신] 캐시 상한 계약 갱신(사용자 승인 — docs/263_ICON_LRU_DIRECTIVE.md).
+        /// 구 계약: GetOrCreateIcon 진입 시 `if (_iconCache.Count >= MaxCacheSize) return null;` —
+        ///         상한 도달 아이템은 로그 0건의 조용한 절차 폴백(베이크 가능 GLB 395종 > 상한 200이라
+        ///         부팅 순서상 후발 아이템이 희생, 세션 내 복구 불가).
+        /// 신 계약: 상한 집행을 CacheInsert 단일 게이트로 이관 — 상한 도달 시 최오션(back) 아이콘을
+        ///         Object.Destroy 후 신규 수용(LRU 교체). 진입점 상한 검사 소멸(null 폴백 폐지),
+        ///         캐시 히트는 TouchRecent MRU 승격(표시 중 아이콘은 교체 대상에서 사실상 제외).
+        /// 진입 순서 축(동기 베이크 → 큐 등록 폴백)은 무변경 — 본 테스트는 순서 핀 유지.
+        /// </summary>
         [Test]
         public void GetOrCreateIcon_CacheCap_ThenSyncBake_ThenQueueEnrollment()
         {
@@ -34,18 +45,43 @@ namespace ProjectName.Tests.EditMode
             string body = Body(src, "public static Texture2D GetOrCreateIcon(PlayerInventory.ItemData item)",
                 "private void Awake()");
 
-            int cap = body.IndexOf("if (_iconCache.Count >= MaxCacheSize)", System.StringComparison.Ordinal);
             int ifdef = body.IndexOf("#if UNITY_EDITOR", System.StringComparison.Ordinal);
             int sync = body.IndexOf("SyncBakeItem(item.id, modelKey, glbPath)", System.StringComparison.Ordinal);
             int queue = body.IndexOf("_bakeQueue.Add(new BakeJob", System.StringComparison.Ordinal);
 
-            Assert.That(cap, Is.GreaterThanOrEqualTo(0), "캐시 상한 검사 존재(MaxCacheSize 계약).");
+            // [263차 갱신] 진입점 하드캡 검사 소멸 핀 — 조용한 폴백(상한 null 반환) 재발 금지.
+            Assert.That(body, Does.Not.Contain("if (_iconCache.Count >= MaxCacheSize)"),
+                "[263차] GetOrCreateIcon 진입점 상한 검사 제거 — 상한 도달 null 반환(조용한 폴백) 폐지.");
+
             Assert.That(sync, Is.GreaterThanOrEqualTo(0),
                 "전 아이템 동기 베이크 진입(SyncBakeItem) 존재 — 물고기 전용([34차]) 경유의 전 아이템 승격.");
-            Assert.That(ifdef, Is.GreaterThan(cap).And.LessThan(sync),
+            Assert.That(ifdef, Is.GreaterThanOrEqualTo(0).And.LessThan(sync),
                 "동기 베이크 진입은 #if UNITY_EDITOR 게이트 뒤 — 에디터 Play 전용(비에디터는 큐 경로 유지).");
             Assert.That(queue, Is.GreaterThan(sync),
                 "큐 등록은 동기 베이크 실패 시의 폴백 — 큐가 먼저면 2프레임 갭(≈2N프레임 지연) 회귀.");
+
+            // [263차 갱신] 상한 집행 이관 핀 — CacheInsert 단일 게이트가 상한 검사+최오션 LRU 교체 소유.
+            string insert = Body(src, "private static void CacheInsert(string itemId, Texture2D tex)",
+                "private static void TouchRecent(string itemId)");
+            Assert.That(insert.IndexOf("if (_iconCache.Count >= MaxCacheSize)", System.StringComparison.Ordinal),
+                Is.GreaterThanOrEqualTo(0),
+                "[263차] 상한 검사는 CacheInsert(동기/큐 삽입 공용 게이트)로 이관 — 진입점 재분산 금지.");
+            Assert.That(insert, Does.Contain("_lruOrder.Last"),
+                "[263차] 상한 도달 시 최오션(back=LRU) 교체 — LRU 순서 리스트 마지막이 교체 대상.");
+            Assert.That(insert, Does.Contain("Object.Destroy(oldTex)"),
+                "[263차] 교체 대상 구텍스처 파기(Object.Destroy — HideAndDontSave 전례, DestroyImmediate 금지).");
+            Assert.That(insert, Does.Contain("_lruOrder.AddFirst(itemId)"),
+                "[263차] 삽입은 front(MRU) 추가 — LRU 순서 계약(front=최근, back=최오션).");
+
+            // [263차 갱신] 캐시 히트 MRU 승격 핀 — 표시 중 아이콘은 터치되어 교체 대상에서 사실상 제외.
+            Assert.That(body, Does.Contain("TouchRecent(item.id)"),
+                "[263차] 캐시 히트 = 최근 사용 — TouchRecent MRU 승격 존재.");
+
+            // [263차 갱신] 삽입 단일 게이트 경유 핀 — 동기/큐 양 삽입점 모두 CacheInsert 경유(직접 대입 폐지).
+            Assert.That(src, Does.Contain("CacheInsert(itemId, copy);"),
+                "[263차] 동기 베이크 삽입점이 CacheInsert 경유 — 직접 대입 폐지(LRU 순서 동기 계약).");
+            Assert.That(src, Does.Contain("CacheInsert(job.itemId, tex);"),
+                "[263차] 큐 경로 삽입점이 CacheInsert 경유 — 직접 대입 폐지(상한 계약 균일 적용).");
 
             Assert.That(src, Does.Not.Contain("private static Texture2D SyncBakeFromGlbPath("),
                 "물고기 전용 진입점(SyncBakeFromGlbPath) 잔존 금지 — 전 아이템 진입점으로 일원화.");
@@ -91,14 +127,19 @@ namespace ProjectName.Tests.EditMode
             int render = body.IndexOf("cam.Render();", System.StringComparison.Ordinal);
             // [197차] ReadPixels는 공용 슈퍼샘플 헬퍼(BakeFromRTDownsampled)로 위임 — 동일 프레임 완결 유지.
             int read = body.IndexOf("BakeFromRTDownsampled(rt,", System.StringComparison.Ordinal);
-            int cache = body.IndexOf("_iconCache[itemId] = copy;", System.StringComparison.Ordinal);
+            // [263차 갱신] 캐시 저장은 CacheInsert 단일 게이트 경유 — 직접 대입 `_iconCache[itemId] = copy;` 폐지.
+            int cache = body.IndexOf("CacheInsert(itemId, copy);", System.StringComparison.Ordinal);
 
             Assert.That(mount, Is.GreaterThanOrEqualTo(0), "동기 베이크 본이 마운트(Instantiate)를 소유.");
             Assert.That(render, Is.GreaterThan(mount), "cam.Render()가 마운트 이후 — 오프스크린 렌더 즉시 수행.");
             Assert.That(read, Is.GreaterThan(render),
                 "ReadPixels(슈퍼샘플 헬퍼)가 Render 직후 — 다음 프레임 대기 없음(2프레임 갭 제거 계약). [197차 갱신]");
             Assert.That(cache, Is.GreaterThan(read),
-                "캐시 저장까지 1회 호출에 완결 — 반환값이 곧 최종 아이콘(즉시·균일 표출).");
+                "캐시 저장(CacheInsert — LRU 교체 게이트)까지 1회 호출에 완결 — 반환값이 곧 최종 아이콘(즉시·균일 표출). [263차 갱신]");
+
+            // [263차 갱신] 직접 대입 재발 금지 — 동기 본 내 _iconCache 직접 쓰기는 LRU 순서 불일치 유발.
+            Assert.That(body, Does.Not.Contain("_iconCache["),
+                "[263차] 동기 베이크 본의 _iconCache 직접 접근 금지 — 캐시 저장은 CacheInsert 단일 게이트 경유만 허용.");
         }
 
         // ── ⑤ TryMount 규약 통일 — 방향/프레이밍 공용 헬퍼 + 거치대 은닉 + 요리 틴트 ──

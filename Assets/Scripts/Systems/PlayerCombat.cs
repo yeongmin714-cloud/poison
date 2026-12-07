@@ -1066,11 +1066,13 @@ namespace ProjectName.Systems
 
         /// <summary>[무번호 36-PI3] 트리플 링 3박 — PERFECT 지면 링에 +0.12s 서드 원거리 잔광 링 추가.
         ///  unscaled 대기 — 히트스톱 프리징 중에도 리듬 유지(23-X1 WaitForSecondsRealtime 선례).
-        ///  EditMode는 호출부 가드로 미발화(테스트 안전).</summary>
+        ///  EditMode는 호출부 가드로 미발화(테스트 안전).
+        ///  [264차c] 셋째 박 링도 팩 쇼크웨이브(Big, 화이트 틴트) 교체 — 로드 실패 시 기존 절차 Spawn 폴백(3박 리듬 유지).</summary>
         private System.Collections.IEnumerator ParryThirdRingRoutine(Vector3 groundP)
         {
             yield return new WaitForSecondsRealtime(0.12f);
-            ShockwaveRingFX.Spawn(groundP, 4.4f, new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, 0.45f), 0.75f);
+            if (!ShockwaveRingFX.TrySpawnParryShockwave(groundP, true))
+                ShockwaveRingFX.Spawn(groundP, 4.4f, new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, 0.45f), 0.75f);
         }
 
         private void ResumeQueuedParryAction()
@@ -1470,13 +1472,18 @@ namespace ProjectName.Systems
                 {
                     // [159차 P3] 지면 링 파동 — PERFECT=금색 2겹(스태거)/GOOD=청색 1겹(축소 반경).
                     //   [172차 P2] PERFECT 확산링 알파 하향 0.75→0.45 — 보유 에셋 FX+레이어드 증가분 과포화 완화.
-                    ShockwaveRingFX.Spawn(groundP, grade == ParryGrade.Perfect ? 2.2f : 1.2f,
-                        new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, grade == ParryGrade.Perfect ? 0.45f : 0.6f), 0.55f);
+                    //   [264차c] 팩 쇼크웨이브 교체 — PERFECT=Teal Big/GOOD=Teal Small 화이트 틴트 스폰 우선,
+                    //     로드 실패 시 기존 절차 Spawn 행 폴백(반경/색 계약 무손상).
+                    if (!ShockwaveRingFX.TrySpawnParryShockwave(groundP, grade == ParryGrade.Perfect))
+                    {
+                        ShockwaveRingFX.Spawn(groundP, grade == ParryGrade.Perfect ? 2.2f : 1.2f,
+                            new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, grade == ParryGrade.Perfect ? 0.45f : 0.6f), 0.55f);
+                    }
                     if (grade == ParryGrade.Perfect)
                     {
-                        // PERFECT 아우터 링 — 반경 1.5×, 반대 위상(길고 얇은 잔광) — 카운터 임팩트 확산
-                        ShockwaveRingFX.Spawn(groundP, 3.3f, new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, 0.5f), 0.75f);
-                        // [무번호 36-PI3] 트리플 링 3박 — +0.12s 서드 원거리 잔광 링(파열 리듬의 셋째 박).
+                        // [264차c] PERFECT 아우터 링(Spawn 3.3m) 폐기 — 교체 팩 에셋(VFX_Shockwave_06_Teal_Big_1s)이
+                        //   자체 1s 확산 애니로 잔광 역할을 흡수(기존 0.75s 절차 아우터와의 이중 잔광 과포 해소).
+                        // [무번호 36-PI3] 트리플 링 3박 — +0.12s 서드 원거리 잔광 링(파열 리듬의 셋째 박) — 리듬 유지.
                         if (Application.isPlaying)
                             StartCoroutine(ParryThirdRingRoutine(groundP));
                     }

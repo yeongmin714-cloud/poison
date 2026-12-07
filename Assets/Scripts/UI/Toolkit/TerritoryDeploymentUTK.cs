@@ -347,6 +347,26 @@ namespace ProjectName.UI.Toolkit
                 Debug.LogWarning("[DeployUTK] GuardTaskSystem 미생성 — 역할 배정 실패");
                 return;
             }
+
+            // [263차 C①] 저장고 선행 게이트 — 채집/채광/사냥/특사 배치는 해당 영지에 저장고(건설 완료) 필요.
+            //   SoldierManagementUTK.ApplyPendingDeployment 게이트(122차 R2)와 동일 조건 — 이 창엔 게이트 부재 실측
+            //   (grep: WarehouseSystem 참조 0) → 신설(중복 적용 아님, 양쪽 UX 정합).
+            //   AssignTerritoryTask(Systems)엔 게이트 없음(grep 실측) → UI측 게이트가 유일 거부점.
+            if (task == GuardTaskSystem.GuardTask.Gather ||
+                task == GuardTaskSystem.GuardTask.Mine ||
+                task == GuardTaskSystem.GuardTask.Hunt ||
+                task == GuardTaskSystem.GuardTask.Envoy)
+            {
+                string territoryKey = id.ToString();
+                if (!WarehouseSystem.HasWarehouse(territoryKey))
+                {
+                    // 배치 거부 — 토스트 + 브리지 발화(개방 중 병사 상호작용 창 상단 뱃지), AssignTerritoryTask 호출 스킵.
+                    UTKToastService.Show("저장고를 먼저 건설하세요", 2.5f);
+                    SoldierInteractBridge.RaiseWarehouseGateRejected();
+                    Debug.Log($"[DeployUTK] 배치 거부 — {seen} → {task} (저장고 부재: {territoryKey})");
+                    return;
+                }
+            }
             int n = system.AssignTerritoryTask(id, task);
             Debug.Log($"[DeployUTK] 영지 {seen} → {task} ({n}명 배정)");
             RefreshList();

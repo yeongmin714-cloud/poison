@@ -49,8 +49,9 @@ namespace ProjectName.Tests.EditMode
                 "[61] 게이지 색 = FXPalette.ParryWhite — 흰 단일([171차] 등급=강도).");
             Assert.That(src, Does.Not.Contain("FXPalette.ParryCyan"),
                 "[171차] 청 틱 폐기 — 흰 단일 게이지.");
-            Assert.That(src, Does.Contain("perfect != _parryGaugePerfectPhase"),
-                "[61] 색 틱 1회 전환 가드 — 틱마다 StyleColor 재할당 낭비 방지.");
+            // [265차] 데드 색 틱 가드 제거 — 171차 흰 단일로 양분기 동일색(틱 무의미), 265_ROUND_SPEC §5 데드코드 정리.
+            Assert.That(src, Does.Not.Contain("_parryGaugePerfectPhase"),
+                "[265차] 데드 색 틱 필드 제거 — 흰 단일(등급=강도)로 색 전환 없음(구 [61] 틱 가드 승계 폐기).");
         }
 
         // ── ③ PlayerCombat 창 상태 노출 — HUD 소비 계약 ──

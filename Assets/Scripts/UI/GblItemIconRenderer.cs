@@ -149,7 +149,7 @@ namespace ProjectName.UI
             light.intensity = intensity;
             light.shadows = LightShadows.None;
         }
-        private const int MaxCacheSize = 200;  // 캐시 상한 — 초과 시 새 베이크 중단(폴백 아이콘 유지)
+        private const int MaxCacheSize = 200;  // 캐시 상한 — 초과 시 최오션 LRU 교체(조용한 폴백 폐지 — [263차])
 
         /// <summary>싱글턴. Awake에서 중복 제거 후 할당 (DontDestroyOnLoad 없음).</summary>
         public static GblItemIconRenderer Instance;
@@ -161,6 +161,14 @@ namespace ProjectName.UI
 
         /// <summary>GLB가 없다고 확인된 아이템 id (재검색 생략 — 매 프레임 Resources.Load 방지).</summary>
         private static readonly HashSet<string> _knownMissing = new HashSet<string>();
+
+        // ── [263차] LRU 교체 보조 — _iconCache와 1:1 동기(front=최근(MRU), back=최오션(LRU)) ──
+        /// <summary>[263차] LRU 순서 — AddFirst=최근 사용, back(마지막)=최오션(교체 대상).</summary>
+        private static readonly LinkedList<string> _lruOrder = new LinkedList<string>();
+        /// <summary>[263차] id → LRU 노드 역참조 — O(1) 터치/제거용(_lruOrder와 1:1 동기).</summary>
+        private static readonly Dictionary<string, LinkedListNode<string>> _lruNodes = new Dictionary<string, LinkedListNode<string>>();
+        /// <summary>[263차] 최오션 교체 최초 1회 로그 플래그(세션당 1회 — 로그 스팸 방지).</summary>
+        private static bool _evictionLogged;
 
         /// <summary>베이크 큐 항목: (itemId, modelKey, 노드, 카메라, RT, 마운트 여부).</summary>
         private struct BakeJob
@@ -199,8 +207,17 @@ namespace ProjectName.UI
                 if (_iconCache.TryGetValue(item.id, out Texture2D cached))
                 {
                     if (cached != null)
+                    {
+                        TouchRecent(item.id);   // [263차] 히트 = 최근 사용 — MRU 승격(교체 대상 제외)
                         return cached;
-                    _iconCache.Remove(item.id); // 파괴된 텍스처 — 재베이크
+                    }
+                    // 파괴된 텍스처 — 재베이크([263차] LRU 노드 정리 동반 — 캐시/LRU 개수 동기 유지)
+                    _iconCache.Remove(item.id);
+                    if (_lruNodes.TryGetValue(item.id, out LinkedListNode<string> deadNode))
+                    {
+                        _lruOrder.Remove(deadNode);
+                        _lruNodes.Remove(item.id);
+                    }
                 }
 
                 // 모델 없음이 확인된 id — 즉시 폴백
@@ -227,10 +244,9 @@ namespace ProjectName.UI
                     modelKey = item.id;   // 캐시/노드/RT 명명용
                 }
 
-                // 캐시 상한 초과 — 새 베이크 중단(폴백 유지). 동기 베이크도 상한 검사 뒤로 이동 —
-                //   상한 계약이 물고기 직결 경로에도 균일 적용(기존 물고기 동기 베이크는 상한 우회였음).
-                if (_iconCache.Count >= MaxCacheSize)
-                    return null;
+                // [263차] 캐시 상한 검사 제거 — 상한 도달 시 CacheInsert가 최오션 LRU 교체로 자리를
+                //   만들어 주므로 상한으로 인한 null 반환(조용한 폴백) 소멸. 동기 베이크 → 큐 등록
+                //   기존 순서는 그대로 유지(진입 순서 계약 무변경).
 
                 // [2026-11-25 전 아이템 동기 베이크] 에디터 Play — 물고기 전용([34차])이던 동기 베이크를
                 //   전 아이템으로 확장. 마운트→cam.Render→ReadPixels→캐시가 1회 호출에 완결되어
@@ -313,10 +329,10 @@ namespace ProjectName.UI
                 return; // 프레임당 1개 처리
             }
 
-            // 2단계: RT → Texture2D 베이크 → 캐시 저장 → 임시 자원 파괴
+            // 2단계: RT → Texture2D 베이크 → 캐시 저장(LRU 경유 — [263차]) → 임시 자원 파괴
             Texture2D tex = BakeFromRT(job);
             if (tex != null)
-                _iconCache[job.itemId] = tex;
+                CacheInsert(job.itemId, tex);   // [263차] 직접 대입 폐지 — LRU 교체 헬퍼 경유
 
             CleanupJob(ref job);
             _bakeQueue.RemoveAt(0);
@@ -343,6 +359,71 @@ namespace ProjectName.UI
                 Debug.LogWarning("[GblItemIconRenderer] 인스턴스 생성 실패: " + e.Message);
             }
             return Instance;
+        }
+
+        // ================================================================
+        //  [263차] 아이콘 캐시 LRU 교체 — 하드캡 조용한 폴백 수리
+        //  (상한 200 유지, 도달 시 최오션 아이콘 파기 후 신규 수용. 표시 중 아이콘은
+        //   직전 GetOrCreateIcon 호출로 터치(MRU)되므로 교체 대상에서 사실상 제외)
+        // ================================================================
+
+        /// <summary>
+        /// [263차] 캐시 삽입 단일 게이트(동기 베이크/큐 경로 공용). 기존 노드 있으면 노드 제거 +
+        /// 구텍스처 파기(값 교체 재삽입 케이스 포함 — 헬퍼가 일원 처리). 상한 도달 시 최오션(back)을
+        /// Object.Destroy 후 제거해 자리 확보 — 최초 교체 1회 로그(세션당). 이후 캐시 저장 + AddFirst.
+        /// 전 호출 메인스레드 단정(Unity API — 병행 처리 없음).
+        /// </summary>
+        private static void CacheInsert(string itemId, Texture2D tex)
+        {
+            if (string.IsNullOrEmpty(itemId) || tex == null)
+                return;   // 방어 — 현행 호출 경로는 null 불가(기존 가드)지만 계약 명시
+
+            // 기존 노드 — LRU 제거 + 구텍스처 파기(재삽입으로 값 교체). 캐시에서도 선제 제거해
+            //   개수 불변인 재삽입이 상한 검사를 오트리거하지 않게 개수 정합 유지.
+            if (_lruNodes.TryGetValue(itemId, out LinkedListNode<string> existing))
+            {
+                _lruOrder.Remove(existing);
+                _lruNodes.Remove(itemId);
+                if (_iconCache.TryGetValue(itemId, out Texture2D old) && old != null && old != tex)
+                    Object.Destroy(old);   // 구텍스처 파기 — Destroy(지연), DestroyImmediate 금지(레이어 규약)
+                _iconCache.Remove(itemId);
+            }
+
+            // 상한 도달 — 최오션(back) 교체로 자리 확보(조용한 폴백 폐지 — [263차])
+            if (_iconCache.Count >= MaxCacheSize)
+            {
+                LinkedListNode<string> lru = _lruOrder.Last;
+                if (lru != null)
+                {
+                    string evictedId = lru.Value;
+                    _lruOrder.RemoveLast();
+                    _lruNodes.Remove(evictedId);
+                    if (_iconCache.TryGetValue(evictedId, out Texture2D oldTex) && oldTex != null)
+                        Object.Destroy(oldTex);   // HideAndDontSave 텍스처 전례 — Destroy 사용
+                    _iconCache.Remove(evictedId);
+                    if (!_evictionLogged)
+                    {
+                        _evictionLogged = true;   // 세션 1회 로그 — 이후 교체는 무출력
+                        Debug.Log($"[GblItemIconRenderer] 아이콘 캐시 상한 {MaxCacheSize} 도달 — LRU 교체 개시 (교체: {evictedId})");
+                    }
+                }
+            }
+
+            _iconCache[itemId] = tex;
+            _lruNodes[itemId] = _lruOrder.AddFirst(itemId);   // front = 최근 사용
+        }
+
+        /// <summary>[263차] 캐시 히트 시 MRU 승격 — 노드를 front로 이동(값 갱신 없음).</summary>
+        private static void TouchRecent(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId))
+                return;
+            if (_lruNodes.TryGetValue(itemId, out LinkedListNode<string> node)
+                && node != _lruOrder.First)
+            {
+                _lruOrder.Remove(node);
+                _lruOrder.AddFirst(node);
+            }
         }
 
         // ================================================================
@@ -660,7 +741,7 @@ namespace ProjectName.UI
                 Object.DestroyImmediate(rt);
                 rt = null;
 
-                _iconCache[itemId] = copy;
+                CacheInsert(itemId, copy);   // [263차] 직접 대입 폐지 — LRU 교체 헬퍼 경유(재삽입 케이스 포함 일원 처리)
                 Debug.Log($"[GblItemIconRenderer] 동기 베이크 완료 — {itemId} model={modelKey}");
                 return copy;
             }

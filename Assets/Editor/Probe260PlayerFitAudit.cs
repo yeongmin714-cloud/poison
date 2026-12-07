@@ -2,7 +2,12 @@
 // 배경: 투구/갑옷 부착 visual의 본 대비 오프셋/크기 편차 실측. 미장착 시 프로그램 장착 시도(관측 목적) 후
 //  900프레임 유예(AVAS 포즈 유예 2s + 부착 폴링 여유) 뒤 부착 visual을 전수 측정한다.
 // 결과: C:/Unity/code/Probe260_result.txt
+// [263차] 확장(지시서 docs/263_PROBE_EXT_DIRECTIVE.md — 측정만·수리 없음): Helmet/Armor 측정 무변경 유지 +
+//  Weapon(RightHand — WeaponEquipManager)/Shoes/Gloves/Back 슬롯 측정 추가(산식 동일: visual bounds center vs bone offset + size,
+//  좌우 쌍은 AVAS Instantiate(bonePrefab, bone) 규약에 따라 visual.parent=부착본 기준 전수 측정) +
+//  스케일 이상 판정 로그([263차][Scale] rootScale/headY/height — fullBody 3.4~5.5m 이상치의 스케일 근원 판별 재료).
 using System.IO;
+using System.Collections.Generic;
 using System.Text;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -17,10 +22,21 @@ public static class Probe260PlayerFitAudit
     const string ScenePath = "Assets/Scenes/TestScenes/Test_10_TerritoryCombat.unity";
     const string ResultPath = "C:/Unity/code/Probe260_result.txt";
     const string Marker = "[260차][FitDump]";
+    const string ScaleMarker = "[263차][Scale]";
     const int EquipFrame = 600;      // 스폰 완료 대기(249 선례 600프레임)
     const int ObserveFrames = 900;   // 장착 후 유예(포즈 유예 2s + 부착 폴링 여유)
     static readonly string[] HelmetIds = { "wood_helmet", "steel_helmet", "crystal_helmet" };
     static readonly string[] ArmorIds = { "wood_armor", "steel_armor", "crystal_armor", "armor_cloth" };
+    // [263차] 확장 슬롯 후보 id — visual 루트 GO 이름 기준. Weapon은 glbKey(WEM sword.name=glbKey — WeaponEquipManager.cs 298행),
+    //   Shoes/Gloves는 통합 id 우선(AVAS가 좌우 분기 부착해도 visual.name=itemId로 동일 명명 — InstantiateAttached 646행)+좌우 개별 id 폴백,
+    //   Back은 방패 계열(wood_shield/shield_steel/shield_stone/shield_crystal/iron_shield).
+    static readonly string[] WeaponIds = { "wood_spear", "steel_spear", "stone_spear", "crystal_spear", "wood_sword", "steel_sword", "stone_sword", "crystal_sword", "wood_bow", "steel_bow", "stone_bow", "crystal_bow", "wood_dagger", "steel_dagger", "stone_dagger", "crystal_dagger" };
+    static readonly string[] ShoesIds = { "wood_boot", "steel_boot", "stone_boot", "crystal_boot", "iron_boots", "wood_boot_left", "wood_boot_right", "steel_boot_left", "steel_boot_right", "stone_boot_left", "stone_boot_right", "crystal_boot_left", "crystal_boot_right" };
+    static readonly string[] GlovesIds = { "wood_glove", "steel_glove", "stone_glove", "crystal_glove", "wood_glove_left", "wood_glove_right", "steel_glove_left", "steel_glove_right", "stone_glove_left", "stone_glove_right", "crystal_glove_left", "crystal_glove_right" };
+    static readonly string[] BackIds = { "wood_shield", "shield_steel", "shield_stone", "shield_crystal", "iron_shield" };
+    // [263차] 장착 시도용(EM.EquipItem에 넣을 통합 id — AVAS가 좌우 GLB로 분기 해석: ResolveBones/InstantiateAttached 규칙 준용)
+    static readonly string[] ShoesEquipIds = { "wood_boot", "steel_boot", "stone_boot", "crystal_boot" };
+    static readonly string[] GlovesEquipIds = { "wood_glove", "steel_glove", "stone_glove", "crystal_glove" };
 
     static Probe260PlayerFitAudit()
     {
@@ -73,6 +89,8 @@ public static class Probe260PlayerFitAudit
     }
 
     // ===== 작업 1-2: 투구/갑옷 미장착 → 프로그램 장착 시도(실패해도 관측은 계속) =====
+    // [263차] 확장 슬롯(Shoes/Gloves/Back)도 동일 경로로 관측 목적 장착 시도. Weapon은 WeaponEquipManager 소유(AVAS 스킵 규약)라
+    //   EM.EquipItem 우회 없이 WEM 비부착 시 폴백 장착 1회만(wood_spear — Test_10 EquipDemoStarterGear 기본과 동일).
     static string TryEquipMissing()
     {
         var sb = new StringBuilder();
@@ -82,10 +100,24 @@ public static class Probe260PlayerFitAudit
         var em = EquipmentManager.Instance;
         if (em == null) { sb.AppendLine(Marker + " 장착시도 MISSING EquipmentManager.Instance 부재"); return sb.ToString(); }
         var inv = PlayerInventory.Instance;
-        sb.AppendLine($"{Marker} 사전상태 EM helmet={em.GetEquippedItemId(EquipmentManager.EquipmentSlot.Helmet) ?? "<빈슬롯>"} armor={em.GetEquippedItemId(EquipmentManager.EquipmentSlot.Armor) ?? "<빈슬롯>"} inv={(inv == null ? "<부재>" : "OK")}");
+        sb.AppendLine($"{Marker} 사전상태 EM helmet={em.GetEquippedItemId(EquipmentManager.EquipmentSlot.Helmet) ?? "<빈슬롯>"} armor={em.GetEquippedItemId(EquipmentManager.EquipmentSlot.Armor) ?? "<빈슬롯>"} weapon={em.GetEquippedItemId(EquipmentManager.EquipmentSlot.Weapon) ?? "<빈슬롯>"} shoes={em.GetEquippedItemId(EquipmentManager.EquipmentSlot.Shoes) ?? "<빈슬롯>"} gloves={em.GetEquippedItemId(EquipmentManager.EquipmentSlot.Gloves) ?? "<빈슬롯>"} back={em.GetEquippedItemId(EquipmentManager.EquipmentSlot.Back) ?? "<빈슬롯>"} inv={(inv == null ? "<부재>" : "OK")}");
         TryEquipOne(sb, em, inv, EquipmentManager.EquipmentSlot.Helmet, HelmetIds, "투구");
         TryEquipOne(sb, em, inv, EquipmentManager.EquipmentSlot.Armor, ArmorIds, "갑옷");
-        sb.AppendLine($"{Marker} 사후상태 EM helmet={em.GetEquippedItemId(EquipmentManager.EquipmentSlot.Helmet) ?? "<빈슬롯>"} armor={em.GetEquippedItemId(EquipmentManager.EquipmentSlot.Armor) ?? "<빈슬롯>"}");
+        TryEquipOne(sb, em, inv, EquipmentManager.EquipmentSlot.Shoes, ShoesEquipIds, "신발");
+        TryEquipOne(sb, em, inv, EquipmentManager.EquipmentSlot.Gloves, GlovesEquipIds, "장갑");
+        TryEquipOne(sb, em, inv, EquipmentManager.EquipmentSlot.Back, BackIds, "방패");
+        if (WeaponEquipManager.IsEquipped)
+            sb.AppendLine($"{Marker} 장착시도 slot=Weapon 기부착(WEM IsEquipped id={WeaponEquipManager.CurrentId}) → 시도 생략");
+        else
+        {
+            try
+            {
+                WeaponEquipManager.Equip("wood", player.transform, WeaponType.Spear);
+                sb.AppendLine($"{Marker} 장착시도 slot=Weapon WEM폴백 Equip(wood,Spear) 호출 완료");
+            }
+            catch (System.Exception e) { sb.AppendLine($"{Marker} slot=Weapon MISSING WEM폴백 예외 {e.GetType().Name}: {e.Message}"); }
+        }
+        sb.AppendLine($"{Marker} 사후상태 EM helmet={em.GetEquippedItemId(EquipmentManager.EquipmentSlot.Helmet) ?? "<빈슬롯>"} armor={em.GetEquippedItemId(EquipmentManager.EquipmentSlot.Armor) ?? "<빈슬롯>"} weapon={em.GetEquippedItemId(EquipmentManager.EquipmentSlot.Weapon) ?? "<빈슬롯>"} shoes={em.GetEquippedItemId(EquipmentManager.EquipmentSlot.Shoes) ?? "<빈슬롯>"} gloves={em.GetEquippedItemId(EquipmentManager.EquipmentSlot.Gloves) ?? "<빈슬롯>"} back={em.GetEquippedItemId(EquipmentManager.EquipmentSlot.Back) ?? "<빈슬롯>"}");
         return sb.ToString();
     }
 
@@ -136,10 +168,16 @@ public static class Probe260PlayerFitAudit
             sb.AppendLine("   EquipmentManager 부재");
 
         // AVAS 슬롯→본 매핑(ArmorVisualAttachSystem 선언 준용): Helmet→Head / Armor→Spine(없으면 Chest)
+        // [263차] 확장(AVAS 선언 준용): Weapon→RightHand(WeaponEquipManager — 활만 LeftHand) / Shoes→LeftFoot|RightFoot /
+        //   Gloves→LeftHand|RightHand / Back→LeftHand(없으면 LeftForeArm). 측정은 부착 visual 전수(좌우 쌍 포함)로 확장.
         var anim = player.GetComponentInChildren<Animator>();
         sb.AppendLine($"② Animator = {(anim == null ? "<부재>" : anim.gameObject.name)} — 부착 visual 전수 측정");
         MeasureSlot(sb, anim, player.transform, "Helmet", HelmetIds, new[] { HumanBodyBones.Head });
         MeasureSlot(sb, anim, player.transform, "Armor", ArmorIds, new[] { HumanBodyBones.Spine, HumanBodyBones.Chest });
+        MeasureSlotAll(sb, player.transform, "Weapon", WeaponIds);
+        MeasureSlotAll(sb, player.transform, "Shoes", ShoesIds);
+        MeasureSlotAll(sb, player.transform, "Gloves", GlovesIds);
+        MeasureSlotAll(sb, player.transform, "Back", BackIds);
 
         MeasureFullBody(sb, player.transform, anim);
         sb.AppendLine("=== 끝 — 편차 판정은 리포트 단계에서 |offset|>5cm 등 기준 적용 ===");
@@ -187,6 +225,37 @@ public static class Probe260PlayerFitAudit
         }
     }
 
+    // [263차] 확장 슬롯 측정 — 기존 MeasureSlot과 동일 산식(offset=visual−bone / size=렌더러 통합 world bounds / parent·bonePos·visualPos 동일 필드).
+    //   차이 2가지: ①이름 일치 visual을 전수 수집(Shoes/Gloves 좌우 2개 측정 — 260차 단일 1행 한계 보완)
+    //   ②부착 본 = visual.parent(AVAS InstantiateAttached는 Instantiate(bonePrefab, bone), WEM은 Instantiate(prefab, handBone) —
+    //   부모가 곧 부착 본이므로 휴머노이드 매핑 없이도 정확한 본 실측). boneSrc=parent(부착본)로 구분 표기.
+    static void MeasureSlotAll(StringBuilder sb, Transform root, string slot, string[] ids)
+    {
+        try
+        {
+            var visuals = new List<Transform>();
+            foreach (var id in ids) FindAllVisualsByName(root, id, visuals);
+            if (visuals.Count == 0)
+            {
+                sb.AppendLine($"{Marker} slot={slot} MISSING 부착비주얼 부재(시도id={string.Join("/", ids)} bone=<미측정 — 부착본 후속부 Weapon=RightHand Shoes=Foot Gloves=Hand Back=LeftHand>)");
+                return;
+            }
+            foreach (var visual in visuals)
+            {
+                Transform parent = visual.parent;
+                Vector3 bonePos = parent != null ? parent.position : visual.position;
+                Vector3 off = visual.position - bonePos;
+                Bounds b = AggregateBounds(visual.gameObject);
+                Vector3 sz = b.size;
+                sb.AppendLine($"{Marker} slot={slot} bone={(parent != null ? parent.name : "<무부모>")} offset=({off.x:F3},{off.y:F3},{off.z:F3}) |offset|={off.magnitude:F3}m size=({sz.x:F3},{sz.y:F3},{sz.z:F3}) parent={(parent != null ? parent.name : "<무부모>")} bonePos=({bonePos.x:F3},{bonePos.y:F3},{bonePos.z:F3}) visualPos=({visual.position.x:F3},{visual.position.y:F3},{visual.position.z:F3}) boneSrc=parent(부착본) visualName={visual.name}");
+            }
+        }
+        catch (System.Exception e)
+        {
+            sb.AppendLine($"{Marker} slot={slot} MISSING 측정 예외 {e.GetType().Name}: {e.Message}");
+        }
+    }
+
     static Transform FindVisualByName(Transform root, string[] ids)
     {
         foreach (var id in ids)
@@ -195,6 +264,14 @@ public static class Probe260PlayerFitAudit
             if (t != null) return t;
         }
         return null;
+    }
+
+    // [263차] 동명 visual 전수 수집 — 매칭 시 그 subtree 재귀는 중단(visual 루트만 채택, FindRecursiveByName 규약 준용).
+    static void FindAllVisualsByName(Transform t, string name, List<Transform> acc)
+    {
+        if (t.name == name) { acc.Add(t); return; }
+        foreach (Transform c in t)
+            FindAllVisualsByName(c, name, acc);
     }
 
     static Transform FindRecursiveByName(this Transform t, string name)
@@ -246,6 +323,13 @@ public static class Probe260PlayerFitAudit
             }
             if (!any) { sb.AppendLine(Marker + " fullBody MISSING 렌더러 부재"); return; }
             sb.AppendLine($"{Marker} fullBody height={b.size.y:F3}m width={b.size.x:F3}m center=({b.center.x:F3},{b.center.y:F3},{b.center.z:F3}) renderers={n} humanoidHeadY={(anim != null && anim.GetBoneTransform(HumanBodyBones.Head) != null ? anim.GetBoneTransform(HumanBodyBones.Head).position.y.ToString("F3") : "n/a")} (장비비주얼/이펙트 제외)");
+            // [263차] 스케일 이상 판정 재료 — 플레이어 루트 localScale·humanoidHeadY·fullBody height 명시(지시서 §작업1-2).
+            //   fullBody 3.4~5.5m 이상치가 루트 스케일(×S)에서 오는지 / 리그(본·스킨 스트레치)에서 오는지 / 런별 변동인지 판별하는 1차 증거.
+            var head = anim != null ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
+            var hips = anim != null ? anim.GetBoneTransform(HumanBodyBones.Hips) : null;
+            sb.AppendLine($"{ScaleMarker} rootScale=({root.localScale.x:F3},{root.localScale.y:F3},{root.localScale.z:F3}) headY={(head != null ? head.position.y.ToString("F3") : "n/a")} height={b.size.y:F3}");
+            sb.AppendLine($"{ScaleMarker} 보조 lossyScale=({root.lossyScale.x:F3},{root.lossyScale.y:F3},{root.lossyScale.z:F3}) animGO={(anim != null ? anim.gameObject.name : "<부재>")}" +
+                $" animLossy={(anim != null ? anim.transform.lossyScale.x.ToString("F3") : "n/a")} headLossyX={(head != null ? head.lossyScale.x.ToString("F3") : "n/a")} hipsY={(hips != null ? hips.position.y.ToString("F3") : "n/a")} (루트=Tag Player Transform)");
         }
         catch (System.Exception e)
         {

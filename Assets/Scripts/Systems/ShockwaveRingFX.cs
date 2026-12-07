@@ -392,6 +392,7 @@ namespace ProjectName.Systems
         //   (색상 9종 Red/Orange/Yellow/Green/Teal/Purple/Lavender/Pink/Black × Big/기본/Small × 수직/수평 = 108종).
         // 선택: 전리품=VFX_Shockwave_04_Yellow_1s(골드/옐로 계약색), 병사 걸음=VFX_Shockwave_06_Teal_1s
         //   (흰/청/무채 계약 — 팩에 흰·파랑 계열 부재 → 유일한 냉색 계열 Teal, 무채 Black은 지면 시인성 저하 배제).
+        //   [264차c] Teal 프리팹은 런타임 화이트 틴트(TintWhite)로 흰 계약 이행 — 걸음/패링 지면 링 공용 에셋(틴트 위치만 상이).
         // 로드: 팩 프리팹은 Resources 밖 → Addressables/인스펙터 주입 불가(코드 스폰) → 원본 프리팹을
         //   Assets/Resources/FX/Shockwaves/로 guid 유지 이동(.meta 동반 — 복사본 생성 금지 계약).
         internal const string LootGoldShockwavePrefabPath = "FX/Shockwaves/VFX_Shockwave_04_Yellow_1s";
@@ -400,6 +401,14 @@ namespace ProjectName.Systems
         static GameObject _footstepShockwavePrefab;
         static bool _lootGoldShockwaveWarned;
         static bool _footstepShockwaveWarned;
+        // [264차c] 패링 지면 링용 Teal 확장 2종 — 병사 걸음(Footstep, Teal 1s)과 동일 계열의 Big/Small 변형.
+        //   [262차 실측] 팩에 흰 계열 부재(Red~Black 9색) → 런타임 화이트 틴트로 패링 흰 계약 충족.
+        internal const string ParryShockwaveBigPath = "FX/Shockwaves/VFX_Shockwave_06_Teal_Big_1s";
+        internal const string ParryShockwaveSmallPath = "FX/Shockwaves/VFX_Shockwave_06_Teal_Small_1s";
+        static GameObject _parryShockwaveBigPrefab;
+        static GameObject _parryShockwaveSmallPrefab;
+        static bool _parryShockwaveBigWarned;
+        static bool _parryShockwaveSmallWarned;
 
         /// <summary>[262차] 팩 프리팹 지연 로드+캐시 — 로드 실패 시 경고 1회(폴백 계약) 후 null 반환.</summary>
         static GameObject LoadShockwavePrefab(string resourcePath, ref GameObject cache, ref bool warned, string sourceHint)
@@ -415,11 +424,14 @@ namespace ProjectName.Systems
         }
 
         /// <summary>[262차] 팩 프리팹 1회 스폰 — LootSpawnFX 선례(전 PS 명시 재생 + loop 강제 해제 + 자가 파괴).
-        ///   스케일/색은 프리팹 고유값 존중(임의 강제 금지) → 머티리얼 인스턴싱 불필요(틴트 변경 없음).</summary>
-        static bool SpawnShockwavePrefab(GameObject prefab, Vector3 position)
+        ///   스케일/색은 프리팹 고유값 존중(임의 강제 금지) → 머티리얼 인스턴싱 불필요(틴트 변경 없음).
+        ///   [264차c] tintWhite=true 시 Instantiate 직후 ParryAssetFX.TintWhite(go) — 팩에 흰 계열 부재
+        ///   (262차 실측 Red~Black 9색) → 런타임 화이트 틴트. LootGold Yellow 계약은 기본 false 무티트 유지.</summary>
+        static bool SpawnShockwavePrefab(GameObject prefab, Vector3 position, bool tintWhite = false)
         {
             if (prefab == null) return false;
             var go = Object.Instantiate(prefab, position, Quaternion.identity);
+            if (tintWhite) ParryAssetFX.TintWhite(go);   // [264차c] 재생 전 그라디언트/머티리얼 화이트화(172차 도ctrine)
             var systems = go.GetComponentsInChildren<ParticleSystem>(true);
             foreach (var ps in systems)
             {
@@ -440,6 +452,19 @@ namespace ProjectName.Systems
             var prefab = LoadShockwavePrefab(LootGoldShockwavePrefabPath, ref _lootGoldShockwavePrefab, ref _lootGoldShockwaveWarned,
                 "Assets/Vefects/Easy Shockwaves VFX URP/VFX/Shockwaves/Particles/Color Variation/VFX_Shockwave_04_Yellow_1s.prefab");
             return SpawnShockwavePrefab(prefab, position);
+        }
+
+        /// <summary>[264차c] 패링 성공 지면 링 — 팩 쇼크웨이브(Teal Big/Small) 화이트 틴트 스폰.
+        ///   big=true=PERFECT(3박 리듬), false=GOOD 본체 링. 로드 실패 시 false 반환 — 폴백은 호출부
+        ///   (PlayerCombat 기존 절차 Spawn 행 유지). 색 계약: 팩에 흰 계열 부재 → TintWhite 런타임 화이트화.</summary>
+        public static bool TrySpawnParryShockwave(Vector3 groundPos, bool big)
+        {
+            var prefab = big
+                ? LoadShockwavePrefab(ParryShockwaveBigPath, ref _parryShockwaveBigPrefab, ref _parryShockwaveBigWarned,
+                    "Assets/Vefects/Easy Shockwaves VFX URP/VFX/Shockwaves/Particles/Color Variation/VFX_Shockwave_06_Teal_Big_1s.prefab")
+                : LoadShockwavePrefab(ParryShockwaveSmallPath, ref _parryShockwaveSmallPrefab, ref _parryShockwaveSmallWarned,
+                    "Assets/Vefects/Easy Shockwaves VFX URP/VFX/Shockwaves/Particles/Color Variation/VFX_Shockwave_06_Teal_Small_1s.prefab");
+            return SpawnShockwavePrefab(prefab, groundPos, tintWhite: true);
         }
 
         /// <summary>[262차] 팩 VFX 프리팹 자가 파괴 — LootSpawnFX.AutoDestroy 선례(잔여 소진 대기 + 절대 상한).</summary>
@@ -473,9 +498,10 @@ namespace ProjectName.Systems
         {
             // [262차 Phase A] 병사 걸음 링 — 팩 프리팹(Teal) 우선, FX 종류만 교체(스폰 주기/위치는
             //   GuardPlaceholder 기존 게이팅 로직 그대로). 로드 실패 시 기존 절차 링 폴백(경고 1회).
+            //   [264차c] 흰 틴트 계약 — 팩에 흰 계열 부재 → 걸음 링도 런타임 화이트 틴트(TintWhite)로 통일.
             var prefab = LoadShockwavePrefab(FootstepShockwavePrefabPath, ref _footstepShockwavePrefab, ref _footstepShockwaveWarned,
                 "Assets/Vefects/Easy Shockwaves VFX URP/VFX/Shockwaves/Particles/Color Variation/VFX_Shockwave_06_Teal_1s.prefab");
-            if (SpawnShockwavePrefab(prefab, groundPos)) return;
+            if (SpawnShockwavePrefab(prefab, groundPos, tintWhite: true)) return;
             Spawn(groundPos, TrailDustRadius, WeatherTintDust(TrailDustColor), TrailDustDuration);
         }
 

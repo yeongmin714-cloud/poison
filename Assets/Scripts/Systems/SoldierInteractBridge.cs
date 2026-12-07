@@ -33,6 +33,11 @@ namespace ProjectName.Systems
         /// </summary>
         public static event System.Action<HoverTargetClassifier.TargetKind, object> OnTargetInteractionRequested;
 
+        /// <summary>[263차 C] 저장고 선행 게이트 거부 알림 — SoldierInteractUTK 구독(상단 뱃지 표시).
+        ///  배치 시도가 다른 창(SoldierManagementUTK/TerritoryDeploymentUTK)에서 일어나도 개방 중인
+        ///  병사 상호작용 창 위에 뱃지를 띄우기 위한 발화 통로 — Systems→UI 순환참조 회피 이벤트 선례 준용.</summary>
+        public static event System.Action OnWarehouseGateRejected;
+
         /// <summary>병사 정보창 열기 발화 (GuardInfoUTK 경유).</summary>
         public static void Raise(GuardPlaceholder guard)
         {
@@ -58,6 +63,12 @@ namespace ProjectName.Systems
         public static void RaiseTargetInteraction(HoverTargetClassifier.TargetKind kind, object target)
         {
             OnTargetInteractionRequested?.Invoke(kind, target);
+        }
+
+        /// <summary>[263차 C] 저장고 게이트 거부 발화 — 배치 UI(SoldierManagementUTK/TerritoryDeploymentUTK)에서 호출.</summary>
+        public static void RaiseWarehouseGateRejected()
+        {
+            OnWarehouseGateRejected?.Invoke();
         }
     }
 }

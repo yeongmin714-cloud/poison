@@ -60,6 +60,24 @@ namespace ProjectName.UI.Toolkit
         private readonly Color _hpColor = new Color(1f, 0.30f, 0.30f, 1f);       // 체력 링 — 레드빛 (하트)
         private readonly Color _stColor = new Color(1f, 0.83f, 0.30f, 1f);       // 스태미나 링 — 노란빛 (번개)
 
+        // [265차] 피그마 정합(프레임 360:112) — 흰 단일(171차 등급=강도).
+        //   스윕 틴트는 ParryWhite 원장(FXPalette, 205차 단일소스 잠금) 기반, 장식 알파는 피그마 위계(0.10/0.08/0.06).
+        private readonly Color _parrySweepColor       = new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, 0.95f); // 스윕 틴트 — 61차 배선값 유지
+        private readonly Color _parryTrackColor       = new Color(1f, 1f, 1f, 0.08f);  // outer-track 채움 — 피그마 흰 @0.08
+        private readonly Color _parryTrackBorderColor = new Color(1f, 1f, 1f, 0.10f);  // outer-track 테두리 — 피그마 흰 @0.10(1px)
+        private readonly Color _parryPlateColor       = new Color(1f, 1f, 1f, 0.06f);  // inner-plate 채움 — 피그마 흰 @0.06
+
+        // [265차 v2] 플루언트 위계 — 피그마 362:133~145(흰 단일 계약, 알파만 변조).
+        private readonly Color _parryGlowAColor            = new Color(1f, 1f, 1f, 0.02f);  // halo-outer
+        private readonly Color _parryGlowBColor            = new Color(1f, 1f, 1f, 0.03f);  // halo-mid
+        private readonly Color _parryGlowCColor            = new Color(1f, 1f, 1f, 0.04f);  // halo-inner
+        private readonly Color _parryGlassPanelColor       = new Color(1f, 1f, 1f, 0.05f);  // glass-panel 채움
+        private readonly Color _parryGlassPanelBorderColor = new Color(1f, 1f, 1f, 0.12f);  // glass-panel 에지
+        private readonly Color _parryRimColor              = new Color(1f, 1f, 1f, 0.01f);  // rim-highlight 채움(근사 무채움)
+        private readonly Color _parryRimBorderColor        = new Color(1f, 1f, 1f, 0.20f);  // rim-highlight 림
+        private readonly Color _parryCenterLightAColor     = new Color(1f, 1f, 1f, 0.04f);  // center-light-outer
+        private readonly Color _parryCenterLightBColor     = new Color(1f, 1f, 1f, 0.06f);  // center-light-inner
+
         private VisualElement    _gaugeHost;      // 핫바 옆 호스트
         private VisualElement    _hpRoot;         // 하트 게이지 루트 (7층 스택)
         private VisualElement    _stRoot;         // 번개 게이지 루트
@@ -78,7 +96,15 @@ namespace ProjectName.UI.Toolkit
         private UTKGaugeStripArc _parryGauge;                          // [무번호 61] 패망 창 잔여시간 아크 게이지(P3 창 아크 게이지 계약)
         private IVisualElementScheduledItem _parryPollTask;            // [무번호 61] 50ms 고빈도 폴링(창 0.45s — 250ms 폴링으로는 2틱뿐)
         private PlayerCombat _pcFallback;                              // [무번호 61] 패망 창 상태 소스 폴백(18차 확립 패턴)
-        private bool _parryGaugePerfectPhase;                          // [무번호 61] 색 틱 상태(골드→청)
+        private VisualElement _parryTrack;                             // [265차] outer-track 장식 — 스윕 뒤 z(피그마 흰 @0.08 채움+@0.10 테두리)
+        private VisualElement _parryPlate;                             // [265차] inner-plate 장식 — 스윕 위 z(피그마 흰 @0.06, 스윕 rect의 0.818배)
+        private VisualElement _parryGlowA;                             // [265차 v2] 플루언트 후광 외층 — 피그마 halo-outer(150/99, 흰 @0.02)
+        private VisualElement _parryGlowB;                             // [265차 v2] 후광 중층 — halo-mid(134/99, 흰 @0.03)
+        private VisualElement _parryGlowC;                             // [265차 v2] 후광 내층 — halo-inner(118/99, 흰 @0.04)
+        private VisualElement _parryGlassPanel;                        // [265차 v2] 유리 판 — glass-panel(108/99, 흰 @0.05+에지 @0.12)
+        private VisualElement _parryRim;                               // [265차 v2] 림 하이라이트 — rim-highlight(100/99, 흰 @0.01+림 @0.20)
+        private VisualElement _parryCenterLightA;                      // [265차 v2] 중앙 광 외층 — center-light-outer(72/99, 흰 @0.04)
+        private VisualElement _parryCenterLightB;                      // [265차 v2] 중앙 광 내층 — center-light-inner(48/99, 흰 @0.06)
         private static bool _pcMissingLogged;
         private const int ParryPollMs = 50;
         private GhostHpDisplay _hpGhost = new GhostHpDisplay();  // [고스트 체력바 78차] — 앞줄 즉시/뒷줄 추격
@@ -159,18 +185,174 @@ namespace ProjectName.UI.Toolkit
             // [무번호 61] 패망 창 아크 게이지 — P3 창 아크 게이지 계약(UTKGaugeStripArc·벡터메시 금지 84차).
             //   HUD 루트 직속 — PositionHost가 게이지 호스트와 동일 등비 k 시스템으로 기하 배치.
             //   색 = unityBackgroundImageTintColor(스트립 아크 색 규약) — 흰 단일(171차 — 등급=강도).
+            // [265차 v2] 플루언트 후광 3층 — 피그마 halo-outer/mid/inner(362:133~135) 동심원 적층(radial 근사, 흰 단일).
+            _parryGlowA = new VisualElement();
+            _parryGlowA.name = "ParryWindowGlowA";
+            _parryGlowA.style.position = Position.Absolute;
+            _parryGlowA.style.width = GaugeSize * 0.72f * (150f / 99f);
+            _parryGlowA.style.height = GaugeSize * 0.72f * (150f / 99f);
+            _parryGlowA.style.backgroundColor = new StyleColor(_parryGlowAColor);
+            _parryGlowA.style.borderBottomLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryGlowA.style.borderBottomRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryGlowA.style.borderTopLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryGlowA.style.borderTopRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryGlowA.pickingMode = PickingMode.Ignore;
+            _parryGlowA.style.display = DisplayStyle.None;
+            Add(_parryGlowA);
+
+            _parryGlowB = new VisualElement();
+            _parryGlowB.name = "ParryWindowGlowB";
+            _parryGlowB.style.position = Position.Absolute;
+            _parryGlowB.style.width = GaugeSize * 0.72f * (134f / 99f);
+            _parryGlowB.style.height = GaugeSize * 0.72f * (134f / 99f);
+            _parryGlowB.style.backgroundColor = new StyleColor(_parryGlowBColor);
+            _parryGlowB.style.borderBottomLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryGlowB.style.borderBottomRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryGlowB.style.borderTopLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryGlowB.style.borderTopRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryGlowB.pickingMode = PickingMode.Ignore;
+            _parryGlowB.style.display = DisplayStyle.None;
+            Add(_parryGlowB);
+
+            _parryGlowC = new VisualElement();
+            _parryGlowC.name = "ParryWindowGlowC";
+            _parryGlowC.style.position = Position.Absolute;
+            _parryGlowC.style.width = GaugeSize * 0.72f * (118f / 99f);
+            _parryGlowC.style.height = GaugeSize * 0.72f * (118f / 99f);
+            _parryGlowC.style.backgroundColor = new StyleColor(_parryGlowCColor);
+            _parryGlowC.style.borderBottomLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryGlowC.style.borderBottomRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryGlowC.style.borderTopLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryGlowC.style.borderTopRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryGlowC.pickingMode = PickingMode.Ignore;
+            _parryGlowC.style.display = DisplayStyle.None;
+            Add(_parryGlowC);
+
+            // [265차 v2] 유리 판 — 피그마 glass-panel(362:136): 아크릴 판 근사(채움 흰 @0.05 + 에지 흰 @0.12 1px).
+            _parryGlassPanel = new VisualElement();
+            _parryGlassPanel.name = "ParryWindowGlassPanel";
+            _parryGlassPanel.style.position = Position.Absolute;
+            _parryGlassPanel.style.width = GaugeSize * 0.72f * (108f / 99f);
+            _parryGlassPanel.style.height = GaugeSize * 0.72f * (108f / 99f);
+            _parryGlassPanel.style.backgroundColor = new StyleColor(_parryGlassPanelColor);
+            _parryGlassPanel.style.borderBottomColor = new StyleColor(_parryGlassPanelBorderColor);
+            _parryGlassPanel.style.borderLeftColor = new StyleColor(_parryGlassPanelBorderColor);
+            _parryGlassPanel.style.borderRightColor = new StyleColor(_parryGlassPanelBorderColor);
+            _parryGlassPanel.style.borderTopColor = new StyleColor(_parryGlassPanelBorderColor);
+            _parryGlassPanel.style.borderBottomWidth = 1f;
+            _parryGlassPanel.style.borderLeftWidth = 1f;
+            _parryGlassPanel.style.borderRightWidth = 1f;
+            _parryGlassPanel.style.borderTopWidth = 1f;
+            _parryGlassPanel.style.borderBottomLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryGlassPanel.style.borderBottomRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryGlassPanel.style.borderTopLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryGlassPanel.style.borderTopRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryGlassPanel.pickingMode = PickingMode.Ignore;
+            _parryGlassPanel.style.display = DisplayStyle.None;
+            Add(_parryGlassPanel);
+
+            // [265차 v2] 림 하이라이트 — 피그마 rim-highlight(362:137): 외곽 림 정의 링(채움 흰 @0.01 + 림 흰 @0.20 1.5px).
+            _parryRim = new VisualElement();
+            _parryRim.name = "ParryWindowRim";
+            _parryRim.style.position = Position.Absolute;
+            _parryRim.style.width = GaugeSize * 0.72f * (100f / 99f);
+            _parryRim.style.height = GaugeSize * 0.72f * (100f / 99f);
+            _parryRim.style.backgroundColor = new StyleColor(_parryRimColor);
+            _parryRim.style.borderBottomColor = new StyleColor(_parryRimBorderColor);
+            _parryRim.style.borderLeftColor = new StyleColor(_parryRimBorderColor);
+            _parryRim.style.borderRightColor = new StyleColor(_parryRimBorderColor);
+            _parryRim.style.borderTopColor = new StyleColor(_parryRimBorderColor);
+            _parryRim.style.borderBottomWidth = 1.5f;
+            _parryRim.style.borderLeftWidth = 1.5f;
+            _parryRim.style.borderRightWidth = 1.5f;
+            _parryRim.style.borderTopWidth = 1.5f;
+            _parryRim.style.borderBottomLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryRim.style.borderBottomRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryRim.style.borderTopLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryRim.style.borderTopRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryRim.pickingMode = PickingMode.Ignore;
+            _parryRim.style.display = DisplayStyle.None;
+            Add(_parryRim);
+
+            // [265차] 정적 장식 2종 — outer-track(스윕 뒤 z)·inner-plate(스윕 위 z). 절차 VisualElement — 텍스처 불요.
+            //   트랙 = 스윕과 동일 rect(초기 raw) — PositionHost가 등비 k로 갱신. 피그마: 흰 @0.08 채움 + @0.10 테두리 1px.
+            _parryTrack = new VisualElement();
+            _parryTrack.name = "ParryWindowTrack";
+            _parryTrack.style.position = Position.Absolute;
+            _parryTrack.style.width = GaugeSize * 0.72f;
+            _parryTrack.style.height = GaugeSize * 0.72f;
+            _parryTrack.style.backgroundColor = new StyleColor(_parryTrackColor);          // [265차] 흰 @0.08 — 피그마 outer-track
+            _parryTrack.style.borderBottomColor = new StyleColor(_parryTrackBorderColor);  // [265차] 테두리 흰 @0.10 — 4변
+            _parryTrack.style.borderLeftColor = new StyleColor(_parryTrackBorderColor);
+            _parryTrack.style.borderRightColor = new StyleColor(_parryTrackBorderColor);
+            _parryTrack.style.borderTopColor = new StyleColor(_parryTrackBorderColor);
+            _parryTrack.style.borderBottomWidth = 1f;   // 테두리 1px — 4변
+            _parryTrack.style.borderLeftWidth = 1f;
+            _parryTrack.style.borderRightWidth = 1f;
+            _parryTrack.style.borderTopWidth = 1f;
+            _parryTrack.style.borderBottomLeftRadius = new Length(50f, LengthUnit.Percent);   // 원형 — 피그마 border-radius 50%
+            _parryTrack.style.borderBottomRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryTrack.style.borderTopLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryTrack.style.borderTopRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryTrack.pickingMode = PickingMode.Ignore;
+            _parryTrack.style.display = DisplayStyle.None;   // 초기 — 창 비활성(스윕 동기)
+            Add(_parryTrack);   // [265차] z: 스윕 뒤 — Add(_parryGauge)보다 먼저
+
             _parryGauge = new UTKGaugeStripArc();
             _parryGauge.name = "ParryWindowArc";
             _parryGauge.style.position = Position.Absolute;
             _parryGauge.style.width = GaugeSize * 0.72f;   // 초기 raw — PositionHost가 k로 갱신
             _parryGauge.style.height = GaugeSize * 0.72f;
-            _parryGauge.style.unityBackgroundImageTintColor =
-                new StyleColor(new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, 0.95f));
+            _parryGauge.style.unityBackgroundImageTintColor = new StyleColor(_parrySweepColor); // [265차] 흰 단일(171차) — 단일소스 필드
             _parryGauge.pickingMode = PickingMode.Ignore;
             _parryGauge.Fraction = 1f;
             _parryGauge.CommitIfDirty();
             _parryGauge.style.display = DisplayStyle.None;   // 초기 — 창 비활성
             Add(_parryGauge);
+
+            // [265차] inner-plate — 스윕 rect의 0.818배 중앙 정렬(PositionHost가 산출), 흰 @0.06, 아이콘 없음(중앙 비움).
+            _parryPlate = new VisualElement();
+            _parryPlate.name = "ParryWindowPlate";
+            _parryPlate.style.position = Position.Absolute;
+            _parryPlate.style.width = GaugeSize * 0.72f * 0.818f;   // 초기 raw — PositionHost가 k 등비로 갱신
+            _parryPlate.style.height = GaugeSize * 0.72f * 0.818f;
+            _parryPlate.style.backgroundColor = new StyleColor(_parryPlateColor);   // [265차] 흰 @0.06 — 피그마 inner-plate
+            _parryPlate.style.borderBottomLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryPlate.style.borderBottomRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryPlate.style.borderTopLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryPlate.style.borderTopRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryPlate.pickingMode = PickingMode.Ignore;
+            _parryPlate.style.display = DisplayStyle.None;   // 초기 — 창 비활성(스윕 동기)
+            Add(_parryPlate);   // [265차] z: 스윕 위 — Add(_parryGauge) 직후
+
+            // [265차 v2] 중앙 광 2층 — 피그마 center-light-outer/inner(362:143~144): 링 중심부 라디언 광 근사.
+            _parryCenterLightA = new VisualElement();
+            _parryCenterLightA.name = "ParryWindowCenterLightA";
+            _parryCenterLightA.style.position = Position.Absolute;
+            _parryCenterLightA.style.width = GaugeSize * 0.72f * (72f / 99f);
+            _parryCenterLightA.style.height = GaugeSize * 0.72f * (72f / 99f);
+            _parryCenterLightA.style.backgroundColor = new StyleColor(_parryCenterLightAColor);
+            _parryCenterLightA.style.borderBottomLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryCenterLightA.style.borderBottomRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryCenterLightA.style.borderTopLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryCenterLightA.style.borderTopRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryCenterLightA.pickingMode = PickingMode.Ignore;
+            _parryCenterLightA.style.display = DisplayStyle.None;
+            Add(_parryCenterLightA);
+
+            _parryCenterLightB = new VisualElement();
+            _parryCenterLightB.name = "ParryWindowCenterLightB";
+            _parryCenterLightB.style.position = Position.Absolute;
+            _parryCenterLightB.style.width = GaugeSize * 0.72f * (48f / 99f);
+            _parryCenterLightB.style.height = GaugeSize * 0.72f * (48f / 99f);
+            _parryCenterLightB.style.backgroundColor = new StyleColor(_parryCenterLightBColor);
+            _parryCenterLightB.style.borderBottomLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryCenterLightB.style.borderBottomRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryCenterLightB.style.borderTopLeftRadius = new Length(50f, LengthUnit.Percent);
+            _parryCenterLightB.style.borderTopRightRadius = new Length(50f, LengthUnit.Percent);
+            _parryCenterLightB.pickingMode = PickingMode.Ignore;
+            _parryCenterLightB.style.display = DisplayStyle.None;
+            Add(_parryCenterLightB);
             _gaugeHost.Insert(_gaugeHost.IndexOf(_hpGauge), _hpTrailArc);
 
             // 폴링 첫 틱 전 기본값 (가득 찬 오표시 방지)
@@ -459,11 +641,39 @@ namespace ProjectName.UI.Toolkit
             if (_parryGauge != null)
             {
                 float psize = GaugeSize * 0.72f;
-                _parryGauge.style.left = rootSize.x * 0.5f - psize * k * 0.5f;
-                _parryGauge.style.top = rootSize.y - GaugeSize * k - GaugeBottomMarginPx - psize * k - 32f;
+                float pleft = rootSize.x * 0.5f - psize * k * 0.5f;
+                float ptop = rootSize.y - GaugeSize * k - GaugeBottomMarginPx - psize * k - 32f;
+                _parryGauge.style.left = pleft;
+                _parryGauge.style.top = ptop;
                 _parryGauge.style.width = psize * k;
                 _parryGauge.style.height = psize * k;
                 _parryGauge.Refresh();   // 크기 변경 → 슬라이싱 재계산(PositionArc 선례)
+                // [265차] 정적 장식 동기 — 트랙(스윕과 동일 rect)·플레이트(스윕 rect의 0.818배 중앙 정렬).
+                //   스트립이 아니므로 Refresh() 불요 — 레이아웃 스타일만 갱신.
+                if (_parryTrack != null)
+                {
+                    _parryTrack.style.left = pleft;
+                    _parryTrack.style.top = ptop;
+                    _parryTrack.style.width = psize * k;
+                    _parryTrack.style.height = psize * k;
+                }
+                if (_parryPlate != null)
+                {
+                    float plateSize = psize * k * 0.818f;
+                    _parryPlate.style.left = pleft + (psize * k - plateSize) * 0.5f;
+                    _parryPlate.style.top = ptop + (psize * k - plateSize) * 0.5f;
+                    _parryPlate.style.width = plateSize;
+                    _parryPlate.style.height = plateSize;
+                }
+
+                // [265차 v2] 플루언트 레이어 rect 동기 — 후광/유리/림(위젯보다 큼, 음수 오프셋)·중앙 광(위젯보다 작음).
+                SyncParryLayer(_parryGlowA, pleft, ptop, psize * k, 150f / 99f);
+                SyncParryLayer(_parryGlowB, pleft, ptop, psize * k, 134f / 99f);
+                SyncParryLayer(_parryGlowC, pleft, ptop, psize * k, 118f / 99f);
+                SyncParryLayer(_parryGlassPanel, pleft, ptop, psize * k, 108f / 99f);
+                SyncParryLayer(_parryRim, pleft, ptop, psize * k, 100f / 99f);
+                SyncParryLayer(_parryCenterLightA, pleft, ptop, psize * k, 72f / 99f);
+                SyncParryLayer(_parryCenterLightB, pleft, ptop, psize * k, 48f / 99f);
             }
             if (_hpValueLabel != null)
             {
@@ -543,8 +753,30 @@ namespace ProjectName.UI.Toolkit
         }
 
         /// <summary>[무번호 61] 패망 창 아크 게이지 갱신(50ms) — 창 활성 시에만 표시.
-        ///  Fraction = 창 잔여 비율, 색 틱 = PERFECT 골드 → GOOD 청색(36-PW3 림 틱과 동일 위계 — FXPalette 단일 소스).
+        ///  Fraction = 창 잔여 비율, 색 = 흰 단일(171차 등급=강도 — [265차] 데드 색 틱 정리로 단일 할당).
+        ///  표시 동기 — 트랙·플레이트 장식도 스윕과 동일 토글([265차] 피그마 정합).
         ///  시스템 부재 씬 — 게이지 숨김(빈 아크는 고장처럼 읽힘 — 19차 HP 폴백 시맨틱 계승).</summary>
+        /// <summary>[265차 v2] 플루언트 장식 레이어 rect 동기 — 위젯 rect 기준 크기비 중앙 정렬(스트립 아님 — Refresh 불요).</summary>
+        private void SyncParryLayer(VisualElement el, float pleft, float ptop, float baseSize, float ratio)
+        {
+            if (el == null) return;
+            float size = baseSize * ratio;
+            el.style.left = pleft - (size - baseSize) * 0.5f;
+            el.style.top = ptop - (size - baseSize) * 0.5f;
+            el.style.width = size;
+            el.style.height = size;
+        }
+
+        /// <summary>[265차 v2] 플루언트 장식 레이어 표시 동기 — 스윕과 동일 토글(플레이트·트랙 제외 — 기존 경로 유지).</summary>
+        private void SyncParryLayersDisplay(DisplayStyle state)
+        {
+            VisualElement[] layers = { _parryGlowA, _parryGlowB, _parryGlowC, _parryGlassPanel, _parryRim, _parryCenterLightA, _parryCenterLightB };
+            foreach (var layer in layers)
+            {
+                if (layer != null && layer.style.display != state) layer.style.display = state;
+            }
+        }
+
         private void UpdateParryGauge()
         {
             if (_parryGauge == null || parent == null) return;
@@ -552,19 +784,20 @@ namespace ProjectName.UI.Toolkit
             if (_pcFallback == null || !_pcFallback.ParryWindowActive)
             {
                 if (_parryGauge.style.display != DisplayStyle.None) _parryGauge.style.display = DisplayStyle.None;
+                // [265차] 표시 동기 — 장식(트랙·플레이트)도 스윕과 동일하게 숨김.
+                if (_parryTrack != null && _parryTrack.style.display != DisplayStyle.None) _parryTrack.style.display = DisplayStyle.None;
+                if (_parryPlate != null && _parryPlate.style.display != DisplayStyle.None) _parryPlate.style.display = DisplayStyle.None;
+                SyncParryLayersDisplay(DisplayStyle.None);
                 return;
             }
             if (_parryGauge.style.display != DisplayStyle.Flex) _parryGauge.style.display = DisplayStyle.Flex;
+            // [265차] 표시 동기 — 스윕 Flex → 장식 동일.
+            if (_parryTrack != null && _parryTrack.style.display != DisplayStyle.Flex) _parryTrack.style.display = DisplayStyle.Flex;
+            if (_parryPlate != null && _parryPlate.style.display != DisplayStyle.Flex) _parryPlate.style.display = DisplayStyle.Flex;
+            SyncParryLayersDisplay(DisplayStyle.Flex);
             _parryGauge.Fraction = _pcFallback.ParryWindowRemaining01;
-            bool perfect = _pcFallback.ParryInPerfectPhase;
-            if (perfect != _parryGaugePerfectPhase)
-            {
-                _parryGaugePerfectPhase = perfect;
-                Color c = perfect
-                    ? new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, 0.95f)
-                    : new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, 0.95f);
-                _parryGauge.style.unityBackgroundImageTintColor = new StyleColor(c);
-            }
+            // [265차] 데드 삼항 정리 — 171차 흰 단일(등급=강도)로 양분기 동일색 잔재; 단일 할당(피그마 프레임 360:112 정합).
+            _parryGauge.style.unityBackgroundImageTintColor = new StyleColor(_parrySweepColor);
             _parryGauge.CommitIfDirty();
         }
 

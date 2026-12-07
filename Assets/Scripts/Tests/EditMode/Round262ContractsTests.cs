@@ -74,7 +74,7 @@ namespace ProjectName.Tests.EditMode
             string body = ExtractMethod(fx, "public static void SpawnMoveTrailDust(Vector3 groundPos)");
             Assert.That(body, Does.Contain("LoadShockwavePrefab(FootstepShockwavePrefabPath"),
                 "프리팹 우선 분기 존재 — 팩 프리팹(Teal) 우선 로드.");
-            Assert.That(body, Does.Contain("if (SpawnShockwavePrefab(prefab, groundPos)) return;"),
+            Assert.That(body, Does.Contain("if (SpawnShockwavePrefab(prefab, groundPos, tintWhite: true)) return;"),
                 "프리팹 스폰 성공 시 절차 링 생략(우선 분기 — FX 종류만 교체).");
             Assert.That(body, Does.Contain("Spawn(groundPos, TrailDustRadius"),
                 "폴백 — 로드 실패 시 기존 절차 링 존속(경고 1회).");

@@ -144,7 +144,32 @@ namespace ProjectName.Systems
             {
                 case "warehouse":
                 {
-                    // 저장고 — 창고 선반 2개 + TerritoryWarehouse 부착 + MarkWarehouseBuilt
+                    // [263차 B] 저장고 비주얼 — Dungeon 상자 GLB 우선(1순위 Chest_1→Chest_2, 폴백 FloorCrateA
+                    //   — RuntimeModelLoader 147차 P-A2와 동일 Models/Dungeon/ 팩, Resources 로드 실측).
+                    //   로드 성공 시에만 GLB로 교체 — 실패 시 기존 절차 선반 2개 폴백 유지(크래시 금지).
+                    var chestPrefab = InteriorPropCatalog.LoadFirst(
+                        "Models/Dungeon/Chest_1", "Models/Dungeon/Chest_2", "Models/Dungeon/FloorCrateA");
+                    if (chestPrefab != null)
+                    {
+                        // 기존 선반 footprint(pos, pos+(0,0,2.5), yaw 90°) 그대로 — 위치는 기존 비주얼 자리 유지.
+                        var chest1 = SpawnWarehouseGlb(chestPrefab, "Warehouse_Chest_1", 2.2f);
+                        chest1.transform.SetParent(room.transform, false);
+                        chest1.transform.localPosition = pos;
+                        chest1.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+
+                        var chest2 = SpawnWarehouseGlb(chestPrefab, "Warehouse_Chest_2", 2.2f);
+                        chest2.transform.SetParent(room.transform, false);
+                        chest2.transform.localPosition = pos + new Vector3(0f, 0f, 2.5f);
+                        chest2.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+
+                        // UI 부착 + 건설 게이트 — 기존 계약 유지(2번 상자가 상호작용 앵커).
+                        AttachUiComponent(chest2, WarehouseTypeName, territoryKey);
+                        WarehouseSystem.MarkWarehouseBuilt(territoryKey);
+                        station = chest1;
+                        break;
+                    }
+
+                    // 폴백 — 기존 절차 선반 2개([122차 R1b] 원본 유지)
                     var shelf1 = IndoorFurnitureCatalog.CreateShelf(2.2f, 2.2f, 0.6f, _shelfMat, 3);
                     shelf1.name = "StorageShelf_1";
                     shelf1.transform.SetParent(room.transform, false);
@@ -205,6 +230,35 @@ namespace ProjectName.Systems
 
             if (!silent)
                 Debug.Log($"[InteriorStationPlacer] 시설 배치 — {def.displayName} @ {territoryKey} ({def.goldCost}G 지출)");
+        }
+
+        /// <summary>
+        /// [263차 B] 저장고 GLB 인스턴스 생성 — 콜라이더 제거(순수 시각 — InteriorPropCatalog.Place 선례)
+        ///   + 렌더러 bounds 수평 최장축 정규화(InteriorFurnishingPass.NormalizeMaxAxis 선례 준용)
+        ///   + 접지(밑면 y=0 — IndoorFurnitureCatalog.Spawn 선례, 부모 부착 전 씬 루트 원점 기준).
+        ///   prefab은 호출부에서 로드 성공이 보장된 값(null 금지).
+        /// </summary>
+        private static GameObject SpawnWarehouseGlb(GameObject prefab, string name, float maxAxisMeters)
+        {
+            var go = Object.Instantiate(prefab);
+            go.name = name;
+            var renderers = go.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length > 0)
+            {
+                Bounds b = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
+                float longest = Mathf.Max(b.size.x, b.size.z);
+                if (longest > 0.0001f)
+                    go.transform.localScale = go.transform.localScale * (maxAxisMeters / longest);
+                // 접지 — 스케일 반영 후 bounds 재산출(아직 씬 루트 — world==local, 부모 부착 시 local y 보존).
+                Bounds grounded = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) grounded.Encapsulate(renderers[i].bounds);
+                Vector3 p = go.transform.position;
+                go.transform.position = new Vector3(p.x, p.y - grounded.min.y, p.z);
+            }
+            foreach (var col in go.GetComponentsInChildren<Collider>(true))
+                Object.Destroy(col);
+            return go;
         }
 
         // ─────────────────────────────────────────────────────────────

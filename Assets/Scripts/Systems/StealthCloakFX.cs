@@ -31,6 +31,14 @@ namespace ProjectName.Systems
         const string RootName = "StealthCloakFX_Root";
         const float ReanchorSeconds = 60f;
 
+        // ===== 263차: 클로ak 파편 커버 수리 상수 — 프리팹 원본(Shape radius 0.0001=피벗점 스폰·
+        //  rate 22/s·size 0.28) 파편이 플레이어 피벗=캡슐 중심(몸통)에 불투명(M_VFX_Invisible_02 셰이더가
+        //  프래그먼트 알파 1 하드코딩, 배경색=하늘 렌더)으로 덮여 "플레이어가 하늘색 블롭" 실측.
+        //  → 몸 주변 쉘 스파클로 전환. 알파 페이드는 셰이더가 무시하므로 크기 페이드로 대체.
+        const float ShellRadius = 0.55f;   // 스폰 쉘 반경 — 몸통 커버 금지, 실루엣 외곽
+        const float SpawnRate = 10f;       // 초당 파편 22→10 — 밀도 절반(스파클화)
+        const float SpawnSize = 0.16f;     // 파편 크기 0.28→0.16 — 축소
+
         static bool _warnedOnce;
 
         /// <summary>플레이어에게 은신 클로ak VFX를 부착합니다. 실패해도 게임 로직에 영향 없음.</summary>
@@ -82,6 +90,7 @@ namespace ProjectName.Systems
                 fx.transform.localPosition = Vector3.zero;   // 위치 원점 (플레이어 기준)
                 fx.transform.localRotation = Quaternion.identity;
                 fx.transform.localScale = Vector3.one;
+                RetunePrefabParticles(fx);   // 263차: 피벗점 커버 파편 → 몸 주변 쉘 스파클 후보정
             }
             else
             {
@@ -99,6 +108,39 @@ namespace ProjectName.Systems
 
             // SFX: 은신 진입 루프 1개
             AttachLoopSfx(fx);
+        }
+
+        // === 263차: 프리팹 파티클 후보정 — 몸통 커버 → 실루엣 외곽 스파클 (실패 격리 규약 준용) ===
+
+        static void RetunePrefabParticles(GameObject fx)
+        {
+            try
+            {
+                var ps = fx.GetComponentInChildren<ParticleSystem>(true);
+                if (ps == null) return;
+
+                var shape = ps.shape;
+                shape.radius = ShellRadius;      // 0.0001(피벗점) → 몸 주변 쉘
+                shape.radiusSpeed = 0f;          // 프리팹 원본 0.45 성장 정지 — 쉘 유지
+
+                var emission = ps.emission;
+                emission.rateOverTime = SpawnRate;
+
+                var main = ps.main;
+                main.startSize = SpawnSize;
+
+                // 알파 페이드 대체 — 크기 페이드(셰이더가 파편 알파를 1로 고정하므로)
+                var sol = ps.sizeOverLifetime;
+                sol.enabled = true;
+                sol.size = new ParticleSystem.MinMaxCurve(
+                    1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
+
+                ps.Play(true);
+            }
+            catch (System.Exception e)
+            {
+                WarnOnce($"[StealthCloakFX] 파편 후보정 실패 (연출 유지, 은신 코어 무영향): {e.Message}");
+            }
         }
 
         // === SFX ===

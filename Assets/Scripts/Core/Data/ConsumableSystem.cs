@@ -58,6 +58,18 @@ namespace ProjectName.Core.Data
         /// </summary>
         private static void ConsumeFood(PlayerInventory.ItemData item)
         {
+            // [264차] 독 든 음식 섭취 가드 — 디시(DB) 조회 전 차단(PoisonFoodSystem 독파생 id 접미 규약).
+            // DishDatabase 효과 대신 Poisoning 상태이상을 직접 적용한다. 지속시간 12f 근거:
+            //   - PlayerStatusEffectSystem.PoisoningDuration = 12f(§2 정의치, DefaultDurationOf 폴백원)
+            //   - 기존 Poisoning 적용 선례 전부 명시 12f: GasCloudLauncher.cs:143 / CombatantStatusEffectSystem.cs:78
+            if (item.id != null && item.id.Contains(PoisonFoodSystem.PoisonedSuffix))
+            {
+                StatusInvoke("AddEffect", ParseStatusId("Poisoning"), 12f);   // [264차] 위 근거 행의 12f
+                Debug.Log("[PoisonFood] 독 든 음식 섭취 — Poisoning 적용");
+                PlayDrinkAnimation();   // 기존 ConsumeFood 섭취 발화(먹는 행위 연출)와 동일 유지
+                return;
+            }
+
             // Get dish info to retrieve effect
             var dish = DishDatabase.GetDishInfoByName(item.displayName);
             if (dish == null)

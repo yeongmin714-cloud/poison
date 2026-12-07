@@ -495,10 +495,12 @@ namespace ProjectName.UI.Toolkit
 
                 // [122차 R2] 채집/채광/사냥 행 — 저장고 선행 조건 표시(작은 접미 라벨, 피그마 신규 없음).
                 //   missionText가 flexGrow=1이므로 힌트는 카운트 배지 좌측에 유연 부착 — 레이아웃 파손 없음.
+                //   [263차 C①] 특사(Envoy)도 게이트 대상 — 카드 힌트 동기화(게이트 조건과 일치 유지).
                 var hintTask = _deployDefs[idx].Item2;
                 if (hintTask == GuardTaskSystem.GuardTask.Gather ||
                     hintTask == GuardTaskSystem.GuardTask.Mine ||
-                    hintTask == GuardTaskSystem.GuardTask.Hunt)
+                    hintTask == GuardTaskSystem.GuardTask.Hunt ||
+                    hintTask == GuardTaskSystem.GuardTask.Envoy)
                 {
                     var whHint = MkLabel("※저장고", UTKTheme.FontBadge, GitHubDark.StatusOrange);
                     whHint.style.flexShrink = 0f;
@@ -558,15 +560,20 @@ namespace ProjectName.UI.Toolkit
             if (gts == null) { Debug.LogWarning("[SoldierMgmt] GuardTaskSystem 없음"); return; }
 
             // [122차 R2] 채집/채광/사냥 배치 선행 게이트 — 해당 영지에 저장고(건설 완료)가 있어야 배치 가능.
+            // [263차 C①] 특사(Envoy)도 게이트 대상에 추가 — 특사 배치도 저장고 선행(TerritoryDeploymentUTK 신설 게이트와 UX 정합).
             if (_pendingTask == GuardTaskSystem.GuardTask.Gather ||
                 _pendingTask == GuardTaskSystem.GuardTask.Mine ||
-                _pendingTask == GuardTaskSystem.GuardTask.Hunt)
+                _pendingTask == GuardTaskSystem.GuardTask.Hunt ||
+                _pendingTask == GuardTaskSystem.GuardTask.Envoy)
             {
                 string territoryKey = ResolveSelectedTerritoryKey();
                 if (!WarehouseSystem.HasWarehouse(territoryKey))
                 {
                     // 배치 거부 — 토스트 + 상태 라벨 사유 표시, AssignTask 호출 스킵.
+                    // [263차 C②] 브리지 발화 — 개방 중인 병사 상호작용 창(SoldierInteractUTK) 상단 뱃지 표시 트리거.
+                    //   기존 토스트+_deployTip 유지(최소 변경 — 알림 추가만).
                     UTKToastService.Show("저장고를 먼저 건설하세요", 2.5f);
+                    SoldierInteractBridge.RaiseWarehouseGateRejected();
                     if (_deployTip != null)
                     {
                         _deployTip.text = $"저장고를 먼저 건설하세요 — [{(string.IsNullOrEmpty(territoryKey) ? "영지 미식별" : territoryKey)}]";

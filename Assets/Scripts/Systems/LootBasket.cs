@@ -13,7 +13,7 @@ namespace ProjectName.Systems
     /// 
     /// [동작 방식]
     /// 1. 몬스터 사망/약초 채집 시 LootBasket.Create()로 바구니 생성
-    /// 2. 바구니는 지면 위에 Sack/Bag 형상(구+실린더)으로 표시
+    /// 2. 바구니는 지면 위에 표시 — [263차 D] GLB(곡식 자루/상자) 우선, 로드 실패 시 구+실린더 프리미티브 폴백
     /// 3. 플레이어가 근접하면 "E 키로 획득" 프롬프트 표시
     /// 4. E 키 입력 → LootWindow 열기 → 개별 아이템 선택 또는 전부 획득
     /// 5. 30초 동안 획득하지 않으면 자동 소멸
@@ -376,45 +376,78 @@ namespace ProjectName.Systems
             GameObject basketGO = new GameObject("LootBasket");
             basketGO.transform.position = spawnPos;
 
-            // === 바구니 시각화 (Sack/Bag 형상: 구+실린더) ===
-
-            // 1) 메인 몸통 (구 -> 약간 납작한 형태)
-            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            body.name = "Bag_Body";
-            body.transform.SetParent(basketGO.transform);
-            body.transform.localPosition = new Vector3(0, 0.2f, 0);
-            body.transform.localScale = new Vector3(0.8f, 0.6f, 0.8f);
-
+            // === [263차 D] 바구니 시각화 — GLB 우선(1순위 Polyfork 곡식 자루, 폴백 Dungeon 상자 2종) ===
+            // 로드 성공 시에만 GLB로 교체 — 실패 시 기존 프리미티브(구+실린더) 비주얼 폴백 유지(크래시 금지).
+            // LootSpawnFX·스폰 로직 무변경 — 비주얼 교체만.
+            // 폴백 경로에서 생성한 Material 추적용 — 기존 _createdMaterials 정리 계약 유지(스코프 밖 선언).
             Material bodyMat = null;
-            Renderer bodyRenderer = body.GetComponent<Renderer>();
-            if (bodyRenderer != null)
-            {
-                bodyMat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                bodyMat.color = new Color(0.6f, 0.4f, 0.2f);
-                bodyRenderer.material = bodyMat;
-            }
-
-            Collider bodyCol = body.GetComponent<Collider>();
-            if (bodyCol != null) Destroy(bodyCol);
-
-            // 2) 개구부 (실린더 -> bag opening)
-            GameObject opening = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            opening.name = "Bag_Opening";
-            opening.transform.SetParent(basketGO.transform);
-            opening.transform.localPosition = new Vector3(0, 0.55f, 0);
-            opening.transform.localScale = new Vector3(0.85f, 0.1f, 0.85f);
-
             Material openingMat = null;
-            Renderer openingRenderer = opening.GetComponent<Renderer>();
-            if (openingRenderer != null)
-            {
-                openingMat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                openingMat.color = new Color(0.5f, 0.3f, 0.15f);
-                openingRenderer.material = openingMat;
-            }
 
-            Collider openingCol = opening.GetComponent<Collider>();
-            if (openingCol != null) Destroy(openingCol);
+            GameObject sackPrefab = InteriorPropCatalog.LoadFirst(
+                "Models/Polyfork/grain-sack-401d96", "Models/Dungeon/Chest_1", "Models/Dungeon/FloorCrateA");
+            if (sackPrefab != null)
+            {
+                GameObject glb = Object.Instantiate(sackPrefab);
+                glb.name = "Bag_GLB";
+                glb.transform.SetParent(basketGO.transform, false);
+                glb.transform.localPosition = Vector3.zero;
+                // 콜라이더 제거 — 기존 프리미티브 경로와 동일(시각 전용, 상호작용은 Distance 기반)
+                foreach (var glbCol in glb.GetComponentsInChildren<Collider>(true)) Destroy(glbCol);
+                // bounds 수평 최장축 정규화(InteriorFurnishingPass.NormalizeMaxAxis 선례) + 접지
+                //   (밑면 = 바구니 루트 y = 지면 — 기존 프리미티브 바구니 ~0.85m footprint 핏)
+                var glbRenderers = glb.GetComponentsInChildren<Renderer>(true);
+                if (glbRenderers.Length > 0)
+                {
+                    Bounds b = glbRenderers[0].bounds;
+                    for (int i = 1; i < glbRenderers.Length; i++) b.Encapsulate(glbRenderers[i].bounds);
+                    float longest = Mathf.Max(b.size.x, b.size.z);
+                    if (longest > 0.0001f)
+                        glb.transform.localScale = glb.transform.localScale * (0.85f / longest);
+                    Bounds gb = glbRenderers[0].bounds;
+                    for (int i = 1; i < glbRenderers.Length; i++) gb.Encapsulate(glbRenderers[i].bounds);
+                    Vector3 gp = glb.transform.position;
+                    glb.transform.position = new Vector3(gp.x, gp.y + (basketGO.transform.position.y - gb.min.y), gp.z);
+                }
+            }
+            else
+            {
+                // 폴백 — 기존 프리미티브 비주얼(Sack/Bag 형상: 구+실린더) 원본 유지
+                // 1) 메인 몸통 (구 -> 약간 납작한 형태)
+                GameObject body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                body.name = "Bag_Body";
+                body.transform.SetParent(basketGO.transform);
+                body.transform.localPosition = new Vector3(0, 0.2f, 0);
+                body.transform.localScale = new Vector3(0.8f, 0.6f, 0.8f);
+
+                Renderer bodyRenderer = body.GetComponent<Renderer>();
+                if (bodyRenderer != null)
+                {
+                    bodyMat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                    bodyMat.color = new Color(0.6f, 0.4f, 0.2f);
+                    bodyRenderer.material = bodyMat;
+                }
+
+                Collider bodyCol = body.GetComponent<Collider>();
+                if (bodyCol != null) Destroy(bodyCol);
+
+                // 2) 개구부 (실린더 -> bag opening)
+                GameObject opening = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                opening.name = "Bag_Opening";
+                opening.transform.SetParent(basketGO.transform);
+                opening.transform.localPosition = new Vector3(0, 0.55f, 0);
+                opening.transform.localScale = new Vector3(0.85f, 0.1f, 0.85f);
+
+                Renderer openingRenderer = opening.GetComponent<Renderer>();
+                if (openingRenderer != null)
+                {
+                    openingMat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                    openingMat.color = new Color(0.5f, 0.3f, 0.15f);
+                    openingRenderer.material = openingMat;
+                }
+
+                Collider openingCol = opening.GetComponent<Collider>();
+                if (openingCol != null) Destroy(openingCol);
+            }
 
             // 3) 트리거 Collider (상호작용 영역) — 추후 물리 기반 감지용 예비 코드
             // 현재는 Vector3.Distance 기반 Update() 감지를 사용 중이므로 실제로 동작하지 않음.
