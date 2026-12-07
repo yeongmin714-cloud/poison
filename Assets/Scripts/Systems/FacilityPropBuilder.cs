@@ -155,6 +155,17 @@ namespace ProjectName.Systems
             go.transform.position = new Vector3(pos.x, groundY, pos.z);
 
             Color nationTint = GetNationBuildingTint(nation);
+
+            // [266차] 시설 실물 GLB 우선 — 홀로그램 원장 동일 에셋(사용자 "크래프트 건물도 홀로그램과 같은 건물이
+            //   지어져야"). 구 절차 소품(모루+화덕 등 박스 조합 = 체감상 "기초적인 구조물") 대체.
+            //   E키 상호작용(FacilityStationInteractable)·BuildingPlaceholder는 루트 소유라 무영향.
+            //   로드 실패(매핑 부재/리소스 null) 시 하단 절차 소품 폴백(기존 계약 유지).
+            var facilityGlb = ConstructionHologram.LoadCompletedBlueprintGlb(def.id, go.transform.position, def.footprintRadius);
+            if (facilityGlb != null)
+            {
+                facilityGlb.transform.SetParent(go.transform, true);   // worldPositionStays — 접지 좌표 보존
+            }
+            else
             switch (def.effectId)
             {
                 case CookingEffectId:

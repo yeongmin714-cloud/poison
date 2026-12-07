@@ -1,0 +1,26 @@
+=== Probe260 플레이어 장비 부착 FitDump frameCount=900 ===
+① 플레이어 오브젝트 = Player
+   GuardPlaceholder 없음 — EquipmentManager/PlayerInventory 경로로 판정
+   EM[Helmet] = wood_helmet
+   EM[Armor] = wood_armor
+   EM[Weapon] = weapon_spear_wood
+   EM[Shoes] = wood_boot
+   EM[Gloves] = wood_glove
+   EM[Back] = wood_shield
+   EM[Mask] = <빈슬롯>
+   EM[Bag] = <빈슬롯>
+   EM[Ring] = <빈슬롯>
+   EM[Necklace] = <빈슬롯>
+② Animator = PlayerModel — 부착 visual 전수 측정
+[260차][FitDump] slot=Helmet bone=Head offset=(0.033,0.088,-0.002) |offset|=0.094m size=(0.633,0.675,0.713) parent=Head bonePos=(10.034,2.425,-10.113) visualPos=(10.067,2.513,-10.115) boneSrc=Humanoid:Head visualName=wood_helmet
+[260차][FitDump] slot=Armor bone=Spine offset=(0.043,-0.434,-0.072) |offset|=0.442m size=(0.916,0.956,0.598) parent=Spine bonePos=(10.087,1.951,-10.241) visualPos=(10.131,1.517,-10.313) boneSrc=Humanoid:Spine visualName=wood_armor
+[260차][FitDump] slot=Weapon bone=RightHand offset=(-0.197,0.432,0.094) |offset|=0.484m size=(0.766,1.468,0.456) parent=RightHand bonePos=(10.434,2.057,-10.290) visualPos=(10.237,2.489,-10.196) boneSrc=parent(부착본) visualName=wood_spear
+[260차][FitDump] slot=Shoes bone=LeftFoot offset=(0.025,-0.107,0.077) |offset|=0.134m size=(0.480,0.423,0.497) parent=LeftFoot bonePos=(9.997,1.638,-9.992) visualPos=(10.022,1.532,-9.915) boneSrc=parent(부착본) visualName=wood_boot
+[260차][FitDump] slot=Shoes bone=RightFoot offset=(0.029,-0.133,0.054) |offset|=0.147m size=(0.411,0.436,0.499) parent=RightFoot bonePos=(10.277,1.642,-10.082) visualPos=(10.307,1.509,-10.028) boneSrc=parent(부착본) visualName=wood_boot
+[260차][FitDump] slot=Gloves bone=LeftHand offset=(0.078,0.078,0.037) |offset|=0.116m size=(0.381,0.387,0.203) parent=LeftHand bonePos=(9.696,2.032,-10.336) visualPos=(9.774,2.110,-10.298) boneSrc=parent(부착본) visualName=wood_glove
+[260차][FitDump] slot=Gloves bone=RightHand offset=(-0.066,0.128,0.001) |offset|=0.144m size=(0.334,0.385,0.244) parent=RightHand bonePos=(10.434,2.057,-10.290) visualPos=(10.368,2.184,-10.289) boneSrc=parent(부착본) visualName=wood_glove
+[260차][FitDump] slot=Back bone=LeftHand offset=(-0.234,-0.297,0.008) |offset|=0.379m size=(0.584,0.905,0.899) parent=LeftHand bonePos=(9.696,2.032,-10.336) visualPos=(9.462,1.735,-10.327) boneSrc=parent(부착본) visualName=wood_shield
+[260차][FitDump] fullBody height=3.447m width=1.655m center=(10.075,1.457,-10.085) renderers=2 humanoidHeadY=2.425 (장비비주얼/이펙트 제외)
+[263차][Scale] rootScale=(1.000,1.000,1.000) headY=2.425 height=3.447
+[263차][Scale] 보조 lossyScale=(1.000,1.000,1.000) animGO=PlayerModel animLossy=1.557 headLossyX=1.557 hipsY=2.230 (루트=Tag Player Transform)
+=== 끝 — 편차 판정은 리포트 단계에서 |offset|>5cm 등 기준 적용 ===

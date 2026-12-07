@@ -77,11 +77,12 @@ namespace ProjectName.Tests.EditMode
         public void T3_RingRimWorldFX_And_ParryWhite_Source_Intact()
         {
             var combat = System.IO.File.ReadAllText(PlayerCombatPath);
-            // 지면 링 2겹 + 아우터 + 수렴-역전 링 + GOOD 미니링 + 트리플 링 — [176차] wave0 원형 계열 무손상.
+            // [267차 핀 진화] 지면 FX = 팩 에셋 단독(264차c 교체+267차 절차 원형 폐기) — 구 "원형 계열 무손상" 승계 폐기.
+            //   폴백 Spawn(groundP...)은 로드 실패 계약으로 잔존(264차c).
             Assert.That(combat, Does.Contain("ShockwaveRingFX.Spawn(groundP"),
-                "[205차] 지면 링 파동 무손상(링/림 FX 유지 계약).");
-            Assert.That(combat, Does.Contain("ShockwaveRingFX.SpawnParryConvergeRing(p, 1.6f, ringColor)"),
-                "[205차] 수렴-역전 링 무손상.");
+                "[264차c 승계] 지면 링 폴백 Spawn 잔존(로드 실패 계약).");
+            Assert.That(combat, Does.Not.Contain("ShockwaveRingFX.SpawnParryConvergeRing"),
+                "[267차] 수렴-역전 링 폐기 — 원형 파동 에셋 단독 위계.");
             Assert.That(combat, Does.Contain("ParryThirdRingRoutine"),
                 "[205차] 트리플 링 3박 무손상.");
             Assert.That(combat, Does.Contain("FxRimOverlay.AttachRimStatic"),

@@ -819,6 +819,14 @@ namespace ProjectName.Systems
             // 전용 실물(모닥불+솥/모루+화덕/막사+사면 지붕/탁자+플라스크)을 생성한다 — 음식점 동일 스킵 패턴.
             if (FacilityPropBuilder.IsFacilityBlueprintId(def.id)) return;
 
+            // [266차] 완성물 실물화 — 홀로그램과 동일 GLB(259차 원장) 우선, 로드 실패 시 기존 큐브 폴백.
+            //   시설 5종(위 스킵)은 기능 소품 유지 — 본 분기는 큐브 폴백이던 나머지 블루프린트 대상.
+            var glb = ConstructionHologram.LoadCompletedBlueprintGlb(def.id, s.pos, def.footprintRadius);
+            if (glb != null)
+            {
+                _visuals[s.structureId] = glb;
+                return;
+            }
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = $"Structure_{def.displayName}";
             float height = def.footprintRadius * 2f;

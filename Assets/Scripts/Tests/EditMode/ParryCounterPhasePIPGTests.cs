@@ -56,13 +56,12 @@ namespace ProjectName.Tests.EditMode
         public void Source_36PG1_GoodTone()
         {
             string src = Read("Assets/Scripts/Systems/PlayerCombat.cs");
-            Assert.That(src, Does.Contain("[무번호 36-PG1] GOOD 톤 보강 — 흰 미니 링([171차] 흰 단일 — 성공이지만 만점 아님)."),
-                "[36-PG1] 훅 마커.");
-            Assert.That(src, Does.Contain("if (grade != ParryGrade.Perfect)\n                        ShockwaveRingFX.Spawn(p, 0.9f, new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, 0.6f), 0.35f);"),
-                "[36-PG1] GOOD 전용 흰 미니 링.");
-            // [172c] Fluent 확산링 → 수렴-역전 링(SpawnParryConvergeRing) 교체 계약
-            Assert.That(src, Does.Contain("ShockwaveRingFX.SpawnParryConvergeRing(p, 1.6f, ringColor);"),
-                "[172c] 수렴-역전 링 승계(Fluent 확산링 폐기).");
+            // [267차 핀 진화] 구 PG1 미니 링 + 172c 수렴 링 폐기 — 사용자 지시 "패링시 완벽패링이 아니더라도
+            //   쇼크웨이브가 지금 현재의 원형 파동을 대체". 지면 FX = 팩 에셋(Big/Small, 264차c) 단독 위계.
+            Assert.That(src, Does.Not.Contain("ShockwaveRingFX.Spawn(p, 0.9f"),
+                "[267차] GOOD 미니 링 폐기 — GOOD 지면 FX = Small 에셋 단독.");
+            Assert.That(src, Does.Not.Contain("ShockwaveRingFX.SpawnParryConvergeRing"),
+                "[267차] 수렴-역전 링 폐기 — 원형 파동 이원화 해소(에셋 단독 위계).");
         }
 
         // ── 기각 기록 — 중복/전제 불성실 재유입 방지 ──

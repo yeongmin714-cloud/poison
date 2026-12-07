@@ -51,6 +51,13 @@ public static class Probe249SoldierGearAudit
         string report;
         try { report = BuildReport(); }
         catch (System.Exception e) { report = "=== 관측 예외 ===\n" + e; }
+        // [268차] 부착 상태 시각 증거 — vision 판독용(게임 뷰 + 첫 병사 근접 뷰)
+        try
+        {
+            var g0 = Object.FindAnyObjectByType<GuardPlaceholder>();
+            CaptureEvidence("Probe249_fit", g0 != null ? g0.transform : null);
+        }
+        catch { }
         File.WriteAllText(ResultPath, report);
         Debug.Log("[Probe249] 관측 완료\n" + report);
         EditorApplication.Exit(0);
@@ -116,4 +123,41 @@ public static class Probe249SoldierGearAudit
             CollectGearChildNames(c, names, ref collected);
         }
     }
+        /// <summary>[268차] 시각 증거 캡처 — vision 판독용(증거 수집 보조, 실패 무해).</summary>
+        static void CaptureEvidence(string baseName, Transform focus = null)
+        {
+            System.IO.Directory.CreateDirectory("C:/Unity/code/TestOutput");
+            var cam = Camera.main;
+            if (cam == null) return;
+            File.WriteAllBytes($"C:/Unity/code/TestOutput/{baseName}_game.png", CaptureCamPNG(cam));
+            if (focus != null)
+            {
+                var t = cam.transform;
+                var p0 = t.position; var r0 = t.rotation;
+                Vector3 fp = focus.position + Vector3.up * 1.2f;
+                t.position = fp + new Vector3(2.5f, 1.5f, -2.5f);
+                t.LookAt(fp);
+                File.WriteAllBytes($"C:/Unity/code/TestOutput/{baseName}_focus.png", CaptureCamPNG(cam));
+                t.position = p0; t.rotation = r0;
+            }
+        }
+
+        static byte[] CaptureCamPNG(Camera cam)
+        {
+            var rt = new RenderTexture(960, 720, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(960, 720, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, 960, 720), 0, 0);
+            tex.Apply();
+            cam.targetTexture = null;
+            RenderTexture.active = null;
+            var bytes = tex.EncodeToPNG();
+            Object.DestroyImmediate(tex);
+            rt.Release();
+            Object.DestroyImmediate(rt);
+            return bytes;
+        }
+
 }

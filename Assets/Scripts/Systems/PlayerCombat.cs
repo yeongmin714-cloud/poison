@@ -1465,8 +1465,7 @@ namespace ProjectName.Systems
                 //  [176차] 잔존 요소(수렴 링/SFX/보유 에셋) 전부 p 기반 — 이 1곳 수정으로 동기 이동. 폴백(kbDir 영벡터)=기존 전방 공식 동일 결과.
                 Vector3 p = transform.position + sparkDir * 1f + Vector3.up * 0.9f;
                 Vector3 groundP = new Vector3(p.x, 0.05f, p.z);
-                // [171차] 흰 단일 — 등급=강도(크기·지속 차등, 색 이원화 폐기).
-                Color ringColor = FXPalette.ParryWhite;
+                // [267차] ringColor 선언 철수 — 수렴 링 폐기로 무용화(색은 에셋 틴트가 소유).
 
                 if (wave(0))
                 {
@@ -1487,15 +1486,11 @@ namespace ProjectName.Systems
                         if (Application.isPlaying)
                             StartCoroutine(ParryThirdRingRoutine(groundP));
                     }
-                    // [172차 P3-L2] 수렴-역전 링 — 흡수점 단일 링(수렴 0.08s→역전 확산 0.25s ease-out).
-                    //   기존 Fluent 확산링(Spawn(p,1.6f))과 교체 판단: 보유 에셋 FX+코어글린트와 동점 배치 시
-                    //   확산 링 2겹 중첩 과포화 — 2페이즈 링 1겹으로 위계 정리(교체 보고 = 본 주석).
-                    ShockwaveRingFX.SpawnParryConvergeRing(p, 1.6f, ringColor);
+                    // [267차 폐기] 수렴-역전 링 철수 — 사용자 지시 "패링시 완벽패링이
+                    //   아니더라도 쇼크웨이브가 지금 현재의 원형 파동을 대체". 지면 FX = 팩 에셋(Big/Small,
+                    //   264차c) 단독 위계(구 172차 P3-L2 2페이즈 링 — 에셋 전환으로 원형 파동 이원화 해소).
 
-                    // [무번호 36-PG1] GOOD 톤 보강 — 흰 미니 링([171차] 흰 단일 — 성공이지만 만점 아님).
-                    //   PERFECT 위계(2겹+아우터+트리플 3박) 무손상 — GOOD 증분만.
-                    if (grade != ParryGrade.Perfect)
-                        ShockwaveRingFX.Spawn(p, 0.9f, new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, 0.6f), 0.35f);
+                    // [267차 폐기] GOOD 미니 링(36-PG1) 철수 — 수렴 링 폐기와 동일 지시. GOOD 지면 FX = Small 에셋 단독.
 
                     // [95차 후속 SFX] 패링 실오디오 — 등급별 금속 clang(Perfect 밝은 '딩!'/Good 무디어 clang).
                     if (Application.isPlaying)

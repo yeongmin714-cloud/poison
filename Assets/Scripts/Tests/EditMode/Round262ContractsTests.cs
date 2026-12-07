@@ -80,18 +80,15 @@ namespace ProjectName.Tests.EditMode
                 "폴백 — 로드 실패 시 기존 절차 링 존속(경고 1회).");
         }
 
-        // ===== Pin3 — 홀로그램: ConstructionHologram ApplyHologramToCompletedBuilding + [262차][HoloPersist] 마커 =====
+        // ===== Pin3 — [267차 핀 진화] 완성물 선명 계약: 구 262차 홀로그램 형태 유지 폐기(사용자 재정의) =====
         [Test]
-        public void Pin3_HologramPersistMarkerAndCompletedBuildingApply()
+        public void Pin3_CompletedBuildingCrispGlb_NoHologramTint()
         {
             string src = Read("Assets/Scripts/Systems/ConstructionHologram.cs");
-            int iDef = src.IndexOf("private void ApplyHologramToCompletedBuilding(ConfirmedRecord record, ConstructionManager.StructureEntry entry)");
-            Assert.That(iDef, Is.GreaterThanOrEqualTo(0),
-                "완성 건물 홀로그램 적용 메서드 정의 존재(배치 완성 건물이 홀로그램 형태로 잔존).");
-            Assert.That(src.IndexOf("[262차][HoloPersist]"), Is.GreaterThan(iDef),
-                "[262차][HoloPersist] 마커가 적용 메서드 본문 내부(적용 지점에서 발화 — 유지 렌더러 수 로그).");
-            Assert.That(src, Does.Contain("ApplyHologramToCompletedBuilding(record, entry);"),
-                "완성 이벤트 경로에서 홀로그램 유지 적용 호출 배선.");
+            Assert.That(src, Does.Not.Contain("ApplyHologramToCompletedBuilding"),
+                "[267차] 완성 실물 홀로그램 형태 유지 폐기 — 완성물은 선명한 GLB 원본 그대로(사용자 재정의).");
+            Assert.That(src, Does.Contain("if (record.Ghost != null) Destroy(record.Ghost);"),
+                "[166차A 승계] 완료 매칭 ghost 파괴 배선 유지 — 선명 실물이 단독 잔존.");
         }
 
         // ===== Pin4 — 그립: WeaponEquipManager desiredWorld = hand - elbow 근거 주석/식 + [262차][Grip] 마커 =====

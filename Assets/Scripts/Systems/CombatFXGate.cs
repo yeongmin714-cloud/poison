@@ -136,7 +136,11 @@ namespace ProjectName.Systems
 
             // [무번호 33-A1] [79-R20] 임팩트 실시간 라이트 — 히트 지점 포인트 라이트 펄스(색=FXPalette.AttackPrimary 단일 소스,
             //   공격 이펙트 통일색 — 크리 강도 상향, 동시 상한 3 예산 가드). 첫 동적 광원 계층(33 계획 A).
-            FxImpactLight.Spike(position, FXPalette.AttackPrimary, isCrit ? 4.2f : 2.2f, 3.8f, 0.18f);   // [무번호 83 복원] 히트 가독성 — 플래시 수명 0.11s라 임팩트 체감 부족(사용자 11-20 "hit impact 안 붙여졌고") → 라이트만 재활성(빛은 시각 클러터 아님)
+            // [266차] 실내 씬 가드 — 히트 임팩트 실광(강도 2.2~4.2·반경 3.8m)이 실내 소규모 룸에서 씬 전체를
+            //   과노출시키는 사용자 보고("실내씬에서 피격을 당할때 갑자기 실내씬이 밝아지는") → 실내에선 스킵.
+            //   피격 가독성은 PlayImpactMulti·플립북·실루엣 로컬 FX가 담당 — 실외 발화 불변(무번호 83 계약 유지).
+            if (!ConstructionManager.IsIndoorScene())
+                FxImpactLight.Spike(position, FXPalette.AttackPrimary, isCrit ? 4.2f : 2.2f, 3.8f, 0.18f);   // [무번호 83 복원] 히트 가독성 — 플래시 수명 0.11s라 임팩트 체감 부족(사용자 11-20 "hit impact 안 붙여졌고") → 라이트만 재활성(빛은 시각 클러터 아님)
 
             // [무번호 33-B1] 크리 블룸 펄스 — 크리티컬 한정 화면 발광 스파이크(별도 볼륨 — 종료 시 글로벌 회복).
             // [무번호 82 보류] if (isCrit) ScreenBloomFX.Spike(Camera.main, 2.8f, 0.12f);   // [무번호 39-T3] 블룸 앰프 2.2→2.8

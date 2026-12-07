@@ -1,3 +1,51 @@
+## 12-08 02:5x — 268차 후속 — 투구·몸통·신발 부정합 근원 수리(skinK 분자 본봉투 스팬 정정): 루프 3회차 전 슬롯 PASS
+
+- **체감 보고**: "투구·몸통·신발도 안맞는다" — Probe260 FitDump+vision 교차 확정(투구 세로 0.91m=본 머리의 3.9배, 신발 전후 0.67~0.86m, 갑옷 세로 1.23m — 전부 본 기준 과대).
+- **근원 특정**: skinK(스킨 스팬/1.8m, 무번호 29-P8)의 분자가 BakeMesh 정점 스팬(×S² 피부 스트레치 2.42m) 기반 → 본봉투(SMR bounds 1.88m ≈ 1.8m 캐릭터) 대비 ×1.287 과대 스팬 → **skinK=1.35가 전 슬롯 목표에 곱해져 본 기준 1.344배 과대 부착**([29-P6] 로그 타깃 0.98m로 재확인). 이전 턴의 방패 트림도 이 체인 위의 보정이었음.
+- **수리**: ①MeasureSkinLandmarksNow 분자를 SMR 본봉투 스팬으로 정정(BakeMesh 폴백 유지) → 투구 0.91→0.67m·갑옷 1.23→0.96m·신발 0.63→0.50m·장갑 0.57→0.39m(전 슬롯 목표 도달) ②방패 회귀 방지 — BackSizeTrim 0.55→0.71 비율 보정(목표 0.98m 유지, 실측 0.905m) ③신발 미세("부피감 약간 큼") — ShoesSizeTrim 0.85 신설 → 좌우 0.497/0.499m 정렬.
+- **vision 루프**: 2회차 투구·갑옷·방패 정상+신발 미세 → 3회차 **전 슬롯 PASS("제대로 됨")**.
+- **회귀 고정**: 핀 신설 2건(ArmorSkinLandmarkP8Tests.Source_SkinKBindSpan_268·ArmorTrimP11Tests.Source_ShoeSizeTrim_268) + 핀 진화 1건(Source_BackSizeTrim_268 0.55→0.71).
+- **검증**: 컴파일 CS=0 · Armor 집중 **68/68 GREEN**(qa268-armor) · 전수 EditMode **3334/3315/19 — baseline(3328/3309/19) 실패 19건 이름 1:1·NEW 실패 0·GONE 0**(qa268-full-results) — 신규 핀 +7 전부 GREEN.
+- **게이트**: 커밋(266·267·268차 동봉) 후 유저 Play 체감 최종 확인.
+
+---
+
+## 12-08 02:0x — 268차 — 장비 부착 자가검증 루프: 방패 과대 결함 루프 1회차 PASS(플레이어)
+
+- **진단(Probe260+vision)**: 전 슬롯 실측 — 투구 0.046m·갑옷(Spine 대비 0.569m이지만 메시 세로 1.45m 커버로 vision 정상)·창·신발·장갑 양호, **방패만 결함(2.015m 과대 — 상체 전체 가림 + 오프셋 0.651m 부유)**. 병사(TestGuard_1)는 빈슬롯 테스트 엔티티라 부착물 없음이 정상(기본 의상·소지품 렌더 정상).
+- **원인**: Back 슬롯 목표치 체인(0.85×BodyScale×skinK)이 탑승 거대화 보정(215차 역수보정 잔여)과 곱해져 과대 — 평판형 방패만 체감 노출.
+- **수리(루프 1회차)**: `BackSizeTrim = 0.55f` 읽기 배수 트림(헬멧 트림 선례 패턴 — 원값 0.85×BodyScale 잠금 무손상) → 재프로브 **2.015→0.794m**·오프셋 0.651→0.377m → **vision 재판정 PASS**(매우 자연스러움·밀착 양호·시야 가림 없음·타 슬롯 회귀 없음).
+- **회귀 고정**: ArmorTrimP11Tests.Source_BackSizeTrim_268 신설(상수·적용 경로·원값 잠금 3핀) + 통과 기준 스냅샷 박제(docs/268_ROUND_PLAN.md — 방패 최장축 ≈0.79m·오프셋 ≤0.4m).
+- **검증**: 컴파일 CS=0 · 장비 계열 집중 EditMode **49/49 GREEN**(editmode-268.xml).
+- **프로브 강화**: Probe260/249에 시각 증거 캡처 추가(게임 뷰+병사 근접 뷰 — vision 판독 자동화).
+- **게이트**: 유저 Play 확인(방패 체감) → 전수 baseline(266·267·268차 동봉) → 커밋. 병사 저장 데이터 이슈는 캡처 주시면 별도 진단.
+
+---
+
+## 12-08 01:0x — 267차 — 3항목 실행: C 수렴/미니링 폐기·B 262차 홀로그램 유지 계약 뒤집기 완료·A 캡처 대기
+
+- **C 완료**: 패링 지면 FX 절차 원형 폐기 — 수렴-역전 링(PlayerCombat L1493)·GOOD 미니 링(L1498) 철수 → 패링 지면 FX = 팩 에셋 단독(PERFECT=Big+3박/GOOD=Small). ringColor 무용 선언 철수. 핀 진화 3건(PIPG PG1+수렴·ParryWhite205 원형 계열 승계 폐기). [176차 함정 예방] 폐기 주석 패러프레이즈(핀 리터럴 충돌 방지).
+- **B 완료+원인 특정**: 유저 체감 "홀로그램 형태로 남는"의 근원 = **262차 Phase B "완성 실물에 홀로그램 형태 유지" 계약** — ApplyHologramToCompletedBuilding이 완성물 렌더러에 홀로그램 틴트 머티리얼을 일부러 적용(ghost bounds 1.5m 마진 스캔). 266차 GLB 실물화와 결합해 완성 GLB가 반투명화됐던 것. **폐기 적용**(ghost 매칭 파괴만 유지 → 선명 GLB 단독 잔존) + Round262 Pin3 진화(완성물 선명 계약: ApplyHologramToCompletedBuilding 부재 + ghost 파괴 배선 유지). 참고: HEAD 시점부터 파일 braceΔ1 = 문자열 리터럴 브레이스 나이브 카운트 오탐(O9) — 실결함 아님.
+- **A 미해결**: 유저 에디터 로그 실측 — 건설 창 루트 (177,13) 고정 안정(250차 요소감사 반복 동일값·FigmaV3 root=(1440,733.13) 일관) → 밀리는 UI가 건설 창 루트가 아닐 가능성. MainScene 실배치 프로브(리플렉션 ConfirmPlacement+ForceComplete)는 에디터 스톨 2회로 미완 — **다음 좌표 = 유저 캡처(어떤 UI가 밀리는지 1장)**.
+- **검증**: 컴파일 CS=0 · 집중 EditMode 12클래스 **116/116 GREEN**(editmode-267.xml) — 패링 핀 진화+262차 Pin3 폐기+건물 계열 전부.
+- **게이트**: 유저 Play 확인(B 선명 GLB·C 원형 파동 대체 체감) → 전수 baseline → 커밋. 266차(b) 미커밋분과 동봉 예정.
+
+---
+
+## 12-07 23:4x — 266차(b) — 6개 항목 진단+수리+검증(Play 프로브 실물 증거) · 유저 Play 확인 대기
+
+- **①아이콘 꽉 참**: IconFillMargin 1.12(92%)→1.0(100%) — IconQuality197 핀 진화(사용자 "셀 꽉차야").
+- **②독약 아이콘**: Play 프로브 실측 — CreateDrugItem(1)→GetOrCreateIcon = **GLB 베이크 약병 아이콘 256×256**(vision 실물 판정 — 절차 폴백 아님). AlchPanel 행은 무조건 SetIcon 배선 확인. 파이프라인 정상 — 유저 세션 표출은 다음 Play 확인(스테일 세션 의심 — ⑥과 동일 패턴).
+- **③크래프트 건물**: BuildVisual 큐브 폴백 분기 = 원인 확정(시설 5종 외 전부 큐브). ConstructionHologram.LoadCompletedBlueprintGlb 신설(홀로그램 원장 동일 GLB+3축 정규화+접지, 홀로그램 머티리얼 미적용) → BuildVisual GLB 우선. 프로브 SPAWNED+렌더 확인(로우폴리 건물 실물).
+- **④장비 제작 "알 수 없는 조합"**: 에디터 로그 실측 — FindCurrentRecipe 멀티셋 실패 다발(선택 레시피 무시). 수리: 선택/고스트 레시피 우선 안내+DescribeMatRequirement(필요 재료 표시) — 사망 메시지를 행동 가능 안내로.
+- **⑤실내 피격 밝아짐**: 원인 확정 — CombatFXGate 히트 임팩트 실광(강도 2.2~4.2·반경 3.8m)이 실내 소규모 룸 전체 과노출. 수리: !IsIndoorScene() 가드(실외 불변 — P71/P72 라이트 핀 리터럴 생존 확인).
+- **⑥패링 쇼크웨이브**: 에디터 로그 라인 대조 = 유저 세션 264차c 코드로 실행 확인(Spawn@107=SpawnCore 호출행·181=로그행 현재 파일 일치) + 로드 경고 0건. 복사본 3종 구조 동일성(작동 원본 Teal_1s와 같은 머티리얼/구조 — {fileID:0} 슬롯은 팩 자체 구조, 1차 프로브 과단정 정정). **Play 프로브 실물 증거: TrySpawnParryShockwave TRUE + 에셋 렌더 확인 — 절차 링과 확연히 구분되는 확산 파문**(vision). 유저 체감 미표출은 스테일 세션/장면 혼잡 추정 — 다음 Play에서 확인.
+- **부수**: HUDUTK 2s 주기 진단 로그 철수(프로브 실측 에디터 로그 289KB+ 범람원 — 20-2차 잔여, 핀 없음).
+- **검증**: 컴파일 CS=0 · 집중 EditMode 15클래스 **129/129 GREEN**(editmode-266b.xml). 전수 baseline·커밋 = 유저 Play 확인 후 게이트.
+- **함정 기록**: Play 프로브 도메인 리로드 static 소실(_cam 소실+조건부 구독 시점) → 무조건 구독+Tick 내부 가드+FindAnyObjectByType 재획득. 좀비 유니티(2.4GB)가 락 홀딩 → taskkill PID 후 lockfile 수리.
+
+---
+
 ## 12-07 22:5x — 266차 — 263~265차 통합 저장(커밋 게이트) + 6개 항목 계획 수립(docs/266_ROUND_PLAN.md)
 
 - **통합 저장**: 전수 재런 3328/3309/19 — baseline(TestResults263lru) 19건 1:1 · NEW 0 · GONE 0. 1차 전수에서 신규 실패 2건 발각 후 수리: ①ParryCounterPhasePIPG.Source_36PI3_TripleRing = 264차c 스왑으로 스테일 핀화 → 핀 진화(에셋 교체+폴백 강등+아우터 폐기 반영, 핀-코드 교차검증) ②StealthCloakRetune263 = shape.radiusSpeed MinMaxCurve 직접 비교 타입 착오 → .constant 비교 수리. 둘 다 테스트 측 결함(구현 무결).

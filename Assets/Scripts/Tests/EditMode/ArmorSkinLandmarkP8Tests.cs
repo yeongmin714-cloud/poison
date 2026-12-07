@@ -67,6 +67,22 @@ namespace ProjectName.Tests.EditMode
                 "[무번호 29-P8] GetSkinK 비정상 캐시 방어(0.05 이하=1 폴백).");
         }
 
+        // ── [268차] skinK 분자 정정 — BakeMesh 정점 스팬(×S² 스트레치 2.42m)은 본봉투(SMR bounds 1.88m)
+        //   대비 ×1.287 과대 → skinK=1.35가 투구 0.89m/갑옷 1.32m/신발 0.75m로 부착(FitDump+vision 실측,
+        //   사용자 체감 "투구·몸통·신발 안맞음"). 분자를 SMR 본봉투 스팬으로 전환(본 기준 1.8m 캐릭터 정합,
+        //   목표 ≈ 0.69/1.01/0.59m). 두상 필터·씬 캐시 등 나머지 P8 체계 무손상.
+        [Test]
+        public void Source_SkinKBindSpan_268()
+        {
+            string src = ReadSystem();
+            Assert.That(src, Does.Contain("var smrBounds = smr.bounds;"),
+                "[268차] 본봉투 bounds(SMR bounds) 측정이 존재해야 한다.");
+            Assert.That(src, Does.Contain("float bindSpan = smrBounds.max.y - smrBounds.min.y;"),
+                "[268차] 본봉투 스팬 산식이 존재해야 한다.");
+            Assert.That(src, Does.Contain("if (bindSpan > 0.05f) span = bindSpan;"),
+                "[268차] 본봉투 스팬 우선 적용 게이트가 존재해야 한다(측정 실패 시 BakeMesh 폴백 유지).");
+        }
+
         [Test]
         public void Source_Marker_And_Deterministic()
         {

@@ -882,7 +882,6 @@ namespace ProjectName.UI.Toolkit
 
         // ===== 폴링(직접 틱) =====
         private static bool _polledOnce;
-        private static float _diagTimer;
 
         /// <summary>[고스트 체력바 78차] 매 프레임 — 앞줄(실제) 즉시, 뒷줄(흔적) 지연 후 서서히 추격.
         ///   MonoKeeper.Update에서 호출. 250ms 폴링의 RefreshAll도 Fraction을 실제값으로 씀 — 앞줄과 동일값이라 무충돌.</summary>
@@ -911,7 +910,8 @@ namespace ProjectName.UI.Toolkit
 
         /// <summary>[17차 게이지 수리] MonoKeeper 직접 폴링 — 스케줄러(부착 전 생성) 미실행 환경 대비
         ///   이중 보험. 부착 상태에서만 RefreshAll을 수행하고, 첫 1회는 진단 로그를 남긴다.
-        ///   [19차] 2s마다 게이지 실측 진단(값/부착/데이터 원천) — 채움 공백 원인을 Play에서 즉시 판별.</summary>
+        ///   [266차] 2s 주기 게이지 진단 로그 철수 — 장세션 에디터 로그를 매 폴링 범람(프로브 실측 289KB+)하여
+        ///   철수. 첫 폴링 1회 로그는 유지(17차 계약). 값 판별이 필요하면 일시 재삽입.</summary>
         public void PollTick()
         {
             if (panel == null) return;
@@ -921,22 +921,6 @@ namespace ProjectName.UI.Toolkit
                 _polledOnce = true;
                 var ph = PlayerHealth.Instance ?? Object.FindAnyObjectByType<PlayerHealth>();
                 Debug.Log($"[HUDUTK] 첫 폴링 — PlayerHealth={(ph != null)}, hpRatio={(ph != null ? ph.HPRatio : 1f)}(부재 시 만원 기본)");
-            }
-            _diagTimer += 0.25f;
-            if (_diagTimer >= 2f)
-            {
-                _diagTimer = 0f;
-                var ph = PlayerHealth.Instance ?? Object.FindAnyObjectByType<PlayerHealth>();
-                float hpF = _hpGauge != null ? _hpGauge.Fraction : -1f;
-                float stF = _staminaGauge != null ? _staminaGauge.Fraction : -1f;
-                // [20-2차] 렌더 판정 보강 — 호스트 실제 화면 rect + 표시 상태. attached=True인데도
-                //   미표시 보고가 이어지면 오프스크린/None 표시/겹침을 한 줄로 판별한다.
-                var hb = _gaugeHost != null ? _gaugeHost.worldBound : Rect.zero;
-                var panelRect = panel.visualTree.worldBound;
-                bool onScreen = _gaugeHost != null && hb.width > 0f && panelRect.width > 0f
-                                && hb.yMin < panelRect.yMax && hb.yMax > panelRect.yMin
-                                && hb.xMin < panelRect.xMax && hb.xMax > panelRect.xMin;
-                Debug.Log($"[HUDUTK] 진단 — hpFraction={hpF:0.00} stFraction={stF:0.00} ph={(ph != null)} hpRatio={(ph != null ? ph.HPRatio : -1f)} attached={(parent != null)} hostRect=({hb.xMin:F0},{hb.yMin:F0})-({hb.xMax:F0},{hb.yMax:F0}) panel=({panelRect.width:F0}x{panelRect.height:F0}) onScreen={onScreen}");
             }
         }
 

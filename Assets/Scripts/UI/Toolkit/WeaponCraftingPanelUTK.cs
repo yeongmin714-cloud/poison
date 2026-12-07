@@ -1544,8 +1544,20 @@ namespace ProjectName.UI.Toolkit
             var row = FindCurrentRecipe();
             if (row == null)
             {
-                SetMessage("해당 조합의 레시피가 없습니다.", UTKColor.TextSecondary);
-                Debug.Log("[WpnPanel] 알 수 없는 재료 조합 — 제작 불가");
+                // [266차] 선택 레시피 우선 안내 — 멀티셋 미매칭 사망 메시지를 행동 가능 안내로 교체
+                //   (사용자 실측: 행 선택 후 수량 불일치 배치 시 "알 수 없는 재료 조합" 다발 — 필요 조합 제시 없음).
+                var sel = _selectedRecipe ?? _ghostRecipe;
+                if (sel != null && sel.MatIds != null && sel.MatIds.Length > 0)
+                {
+                    string need = DescribeMatRequirement(sel);
+                    SetMessage($"배치 재료가 '{sel.ResultName}' 레시피와 일치하지 않습니다. 필요: {need}", UTKColor.HealthRed);
+                    Debug.Log($"[WpnPanel] 선택 레시피({sel.ResultId})와 배치 불일치 — 필요 {need}");
+                }
+                else
+                {
+                    SetMessage("해당 조합의 레시피가 없습니다.", UTKColor.TextSecondary);
+                    Debug.Log("[WpnPanel] 알 수 없는 재료 조합 — 제작 불가");
+                }
                 return;
             }
 
@@ -1565,6 +1577,20 @@ namespace ProjectName.UI.Toolkit
 
             // [241차] 제작 성공 3페이즈 연출 — 로직(검증/소비/지급/토스트/슬롯 해제/RefreshAll) 전부 실행 후 순수 장식 시작.
             _craftFx.PlaySuccess(this, _slotCells, _craftPanel, _resultCell);
+        }
+
+        /// <summary>[266차] 배치 안내용 재료 요구 문자열 — 실데이터(MatIds×MatCounts) 기반(예: "mat_wood×2 + mat_stone×1").</summary>
+        private static string DescribeMatRequirement(WeaponRecipeRow row)
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < row.MatIds.Length; i++)
+            {
+                if (string.IsNullOrEmpty(row.MatIds[i])) continue;
+                int count = row.MatCounts != null && i < row.MatCounts.Length && row.MatCounts[i] > 0 ? row.MatCounts[i] : 1;
+                var item = PlayerInventory.GetItemById(row.MatIds[i]);
+                parts.Add($"{(item != null ? item.displayName : row.MatIds[i])}×{count}");
+            }
+            return string.Join(" + ", parts);
         }
 
         private void SetMessage(string message, Color color)

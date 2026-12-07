@@ -231,6 +231,43 @@ namespace ProjectName.Systems
         /// 스케일은 3축 max 기준 균일 정규화(수평축 단독 정규화는 종횡비 곱셈으로 높이 폭증 — 실측 함정 회피),
         /// 정규화 후 renderer bounds min.y를 루트 원점(지면)에 접지.
         /// </summary>
+        /// <summary>
+        /// [266차] 완성물 GLB 공용 로더 — 홀로그램 원장(블루프린트별 GLB)과 동일 에셋을 실물 완성물에 재사용.
+        ///  사용자 지시: "크래프트 건물 완성시 홀로그램과 같은 건물이 지어져야" — BuildVisual 큐브 폴백 승격.
+        ///  홀로그램 틴트/머티리얼 미적용(실물 렌더 — CreateHologramAssetMaterial 경로 비경유).
+        ///  정규화: 3축 max 균일(TryBuildHologramGlbShape 동일 수식) + min.y 접지(groundPos 기준).
+        ///  로드 실패(매핑 부재/리소스 null) 시 null 반환 — 호출부 기존 폴백 유지.
+        /// </summary>
+        public static GameObject LoadCompletedBlueprintGlb(string blueprintId, Vector3 groundPos, float footprintRadius)
+        {
+            if (string.IsNullOrEmpty(blueprintId)) return null;
+            if (!BlueprintHologramGlbIds.TryGetValue(blueprintId, out var glbId) || string.IsNullOrEmpty(glbId)) return null;
+            var prefab = Resources.Load<GameObject>($"Models/Polyfork/{glbId}");
+            if (prefab == null)
+            {
+                Debug.Log($"[266차] 완성물 GLB 로드 실패 — 폴백 위임: {blueprintId} → {glbId}");
+                return null;
+            }
+            var go = Object.Instantiate(prefab);
+            go.name = "Structure_GLB";
+            go.transform.position = groundPos;
+
+            var renderers = go.GetComponentsInChildren<Renderer>(true);
+            if (renderers == null || renderers.Length == 0) return go;
+            var bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+            float maxAxis = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
+            if (maxAxis > 0.0001f)
+                go.transform.localScale = go.transform.localScale * ((footprintRadius * 2f * 0.9f) / maxAxis);
+
+            var grounded = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) grounded.Encapsulate(renderers[i].bounds);
+            float dy = grounded.min.y - groundPos.y;
+            go.transform.position = new Vector3(groundPos.x, groundPos.y - dy, groundPos.z);
+            Debug.Log($"[266차] 완성물 GLB 스폰: {blueprintId} → {glbId} (bounds {grounded.size})");
+            return go;
+        }
+
         private GameObject TryBuildHologramGlbShape(BlueprintData.BlueprintDef def)
         {
             if (string.IsNullOrEmpty(def.id)) return null;   // BlueprintDef는 구조체 — null 비교 불가(CS0019)
@@ -525,36 +562,6 @@ namespace ProjectName.Systems
         /// CompleteStructure가 BuildVisual(실물)을 이벤트 발화 전 동기 생성하므로 핸들러 시점에 실물 존재.
         /// 런타임 전용 — EditMode는 실물 미생성 규약(FacilityPropBuilder 선례)에 따라 무동작.
         /// </summary>
-        private void ApplyHologramToCompletedBuilding(ConfirmedRecord record, ConstructionManager.StructureEntry entry)
-        {
-            if (!Application.isPlaying) return; // 런타임 전용 — EditMode 무동작(실물 빌더 동일 규약)
-
-            var ghostRends = record.Ghost != null
-                ? record.Ghost.GetComponentsInChildren<Renderer>(true)
-                : new Renderer[0];
-            var ghostSet = new HashSet<Renderer>();
-            var volume = new Bounds(entry.pos, Vector3.one * 2f); // 폴백 기준 부피 — ghost 렌더러 부재 시
-            bool hasGhostBounds = false;
-            foreach (var r in ghostRends)
-            {
-                if (r == null || r is ParticleSystemRenderer) continue;
-                ghostSet.Add(r);
-                if (!hasGhostBounds) { volume = r.bounds; hasGhostBounds = true; }
-                else volume.Encapsulate(r.bounds);
-            }
-            volume.Expand(1.5f); // 마진 — 실물이 ghost보다 살짝 클 수 있음(프리미티브 실물 등)
-
-            int applied = 0;
-            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
-            {
-                if (r == null || ghostSet.Contains(r) || r is ParticleSystemRenderer) continue;
-                if (!volume.Contains(r.bounds.center)) continue;
-                SetHologramMaterial(r); // 기존 홀로그램 계약색(ValidColor) 그대로 — 렌더러 전용 인스턴스
-                applied++;
-            }
-            Debug.Log($"[262차][HoloPersist] 완성 건물 홀로그램 유지 — blueprint={entry.blueprintId}, 적용 렌더러(슬롯)={applied} / 기준 부피={volume.size:F1}");
-        }
-
         /// <summary>
         /// 시공 완료 이벤트 수신 — [166차 A] 확정 기록 목록에서 매칭 건(blueprintId 일치 + pos ε0.5m)의
         /// ghost만 파괴한다(실물 시각으로 교체됨). 타 건·Following 고스트는 무손상.
@@ -570,8 +577,9 @@ namespace ProjectName.Systems
                     entry.blueprintId != record.BlueprintId ||
                     (entry.pos - record.Pos).magnitude > 0.5f) continue;
 
-                // [262차 Phase B] 완성 실물에 홀로그램 형태 유지 — ghost 파괴 전 ghost bounds를 기준 부피로 산출
-                ApplyHologramToCompletedBuilding(record, entry);
+                // [267차 폐기] 완성 실물 홀로그램 형태 유지(262차 Phase B) 철수 — 사용자 재정의 "다 지어지고
+                //   난 다음은 홀로그램 형태로 남는게 아니라 홀로그램이었던 glb가 선명한 glb 원본 그대로".
+                //   완성물은 266차 실물 GLB(무틴트) 그대로 — ghost만 파괴하고 선명 실물이 단독 잔존.
                 if (record.Ghost != null) Destroy(record.Ghost); // 매칭 건 ghost만 — 타 건 무손상
                 _confirmedRecords.RemoveAt(i);
                 Debug.Log($"[166차 A] 완료 이벤트 매칭 파괴 — entry={entry.blueprintId} @ ({entry.pos.x:F1},{entry.pos.z:F1}) / 잔여 확정 기록 {_confirmedRecords.Count}건");

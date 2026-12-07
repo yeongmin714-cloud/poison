@@ -240,6 +240,13 @@ namespace ProjectName.Systems
             float mn = float.PositiveInfinity, mx = float.NegativeInfinity;
             foreach (var p in pts) { if (p.y < mn) mn = p.y; if (p.y > mx) mx = p.y; }
             float span = mx - mn;
+            // [268차] skinK 정정 — BakeMesh 정점 스팬은 ×S² 피부 스트레치(Play renderSpan 2.42m)를 포함해
+            //   본봉투(SMR bounds 1.88m ≈ 1.8m 캐릭터) 대비 ×1.287 과대 스팬 → skinK=1.344가 전 슬롯 목표에
+            //   곱해져 투구/갑옷/신발이 본 기준 1.344배 과대 부착(268차 FitDump+vision 실측). 분자를 본봉투
+            //   스팬(SMR bounds, 본 기준)으로 전환 — 측정 실패 시 BakeMesh 스팬 폴백(기존 계약 유지).
+            var smrBounds = smr.bounds;
+            float bindSpan = smrBounds.max.y - smrBounds.min.y;
+            if (bindSpan > 0.05f) span = bindSpan;
             if (span < 0.05f) return lm;
             // [무번호 29-P9] 두상 필터 축소 — 0.28×span(≈0.68m)은 부착 시점 포즈의 팔/손(x ±0.3~0.5)을
             //   포함해 두상을 손끝으로 측정 → 투구 공중 부유(13:27 Play 실측: anchor 3.01, headTop 역산 3.22=스킨 최대).
@@ -908,9 +915,23 @@ namespace ProjectName.Systems
         ///   원값 잠금(ArmorVisualFitGuardTests: 0.34f×BodyScale) 무손상 — 트림은 읽기 배수 경로.
         ///   부착 정규화와 P6 재정규화가 동일 GetTargetSize를 쓰므로 양쪽 일관 적용.</summary>
         internal const float HelmetSizeTrim = 1.25f;   // [무번호 29-P12] +25% — "여전히 작다" 2차 트림(1차 1.15 승격)
+        // [268차] 방패 트림 — 사용자 보고 "장비가 제대로 부착이 안되어있다" + Probe260 실측(방패 2.015m = 캐릭터 상체 전체 가림)
+        //   + vision 판정("유독 크고 팔에서 떠 있는 느낌"). 0.85×BodyScale 체인이 탑승 거대화 보정과 곱해져
+        //   과대 착지 — 0.55 배수로 실착 크기 축소(Phase 2 루프: 재프로브→vision 재판정→미달 시 재트림).
+        //   [268차 후속] skinK 정정(1.35→1.049)으로 Back 목표가 0.98→0.76m 비례 축소 — 방패 PASS 실측(0.794m)
+        //   회귀 방지를 위해 트림을 비율 보정(0.55/0.777) → 새 목표 0.98m 유지.
+        internal const float BackSizeTrim = 0.71f;
+        // [268차 후속] 신발 트림 — skinK 정정 후 재프로브 실측(좌/우 최장축 0.508/0.631m, 목표 0.586m 도달) +
+        //   vision 재판정("접지 해결·부피감 약간 큼 — 미세 어긋남"). 0.36×BodyScale 원값 잠금 무손상, 읽기 배수 경로.
+        internal const float ShoesSizeTrim = 0.85f;
 
         static float ApplySlotSizeTrim(EquipmentManager.EquipmentSlot slot, float baseSize)
-            => slot == EquipmentManager.EquipmentSlot.Helmet ? baseSize * HelmetSizeTrim : baseSize;
+        {
+            if (slot == EquipmentManager.EquipmentSlot.Helmet) return baseSize * HelmetSizeTrim;
+            if (slot == EquipmentManager.EquipmentSlot.Shoes) return baseSize * ShoesSizeTrim; // [268차 후속] 신발 미세 트림
+            if (slot == EquipmentManager.EquipmentSlot.Back) return baseSize * BackSizeTrim;   // [268차] 방패 과대 트림
+            return baseSize;
+        }
 
         static float GetTargetSize(EquipmentManager.EquipmentSlot slot, string itemId)
             => _targetSize.TryGetValue(slot, out var t) ? ApplySlotSizeTrim(slot, t) : 0.5f;

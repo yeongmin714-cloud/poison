@@ -36,8 +36,9 @@ namespace ProjectName.Tests.EditMode
 
             // [197차] 충전률 ~89% 목표 마진 1.12(194차 1.25마진+퍼스펙티브 후퇴 대체,
             //   1.08→1.12 기울임 물체 모서리 여유 — Play 판정 후 트림 대상).
-            Assert.That(src.IndexOf("private const float IconFillMargin = 1.12f", System.StringComparison.Ordinal),
-                Is.GreaterThanOrEqualTo(0), "[197차] IconFillMargin 1.12 상수 핀.");
+            // [266차 핀 진화] 구 1.12(92% 충전) → 1.0(셀 꽉 참) — 사용자 지시 "중앙의 그림이 그리드에 전체적으로 꽉차야".
+            Assert.That(src.IndexOf("private const float IconFillMargin = 1.0f", System.StringComparison.Ordinal),
+                Is.GreaterThanOrEqualTo(0), "[266차] IconFillMargin 1.0 상수 핀 — 셀 꽉 참(구 197차 1.12 승계 폐기).");
 
             // [197차] 베이크 전용 3점 조명 릭 — 플랫 조명 해소(키/필/림).
             Assert.That(src.IndexOf("AttachIconLightRig(cam);", System.StringComparison.Ordinal),
