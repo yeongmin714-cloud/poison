@@ -514,6 +514,13 @@ namespace ProjectName.Systems
             var assigner = go.GetComponent<ProjectName.Systems.Animation.ModelAnimatorAssigner>();
             if (assigner == null) assigner = go.AddComponent<ProjectName.Systems.Animation.ModelAnimatorAssigner>();
 
+            // [6.13 클립 애니 스폰 연결] 정체 전달 — 상단 개명(go.name = "Monster_{id}_NNNNN")으로 이름 매칭이
+            // 깨지므로 클립 보유 종은 컨트롤러 정체를 Hint로 전달한다. AddComponent 시점 Awake는 Hint 없이
+            // 절차 경로로 붙었으므로 ApplyControllerHint가 절차 컴포넌트를 정리하고 클립 분기부터 재설정한다
+            // (Force* 재정렬과 동일 패턴). 클립 미보유 종(표 조회 실패)은 Hint 없이 기존 절차 경로 유지.
+            if (ProjectName.Systems.Animation.MonsterClipAnimator.TryGetControllerHint(def.id, out var controllerHint))
+                assigner.ApplyControllerHint(controllerHint);
+
             // AnimalAI 컴포넌트
             AnimalAI ai = go.GetComponent<AnimalAI>();
             if (ai == null) ai = go.AddComponent<AnimalAI>();
@@ -532,6 +539,9 @@ namespace ProjectName.Systems
                 var special = go.GetComponent<SpecialCreatureAnimator>();
                 if (special == null) special = go.AddComponent<SpecialCreatureAnimator>();
                 special.creatureType = GetSpecialCreatureType(def.id);
+                // [6.13 확장 — 기타 6종] 절차 이동 모듈 라우팅 — def.id로 신규 CreatureLocomotion
+                // 모듈(Crawl/Slither/Blob/Flap/Clam)을 지정한다. 미등록 id는 None(기존 creatureType 동작 유지).
+                special.ApplyCreatureModule(def.id);
             }
 
             // [5.3.5] 몬스터 레벨 적용
@@ -643,30 +653,34 @@ namespace ProjectName.Systems
 
         private string GetMonsterModelPath(string monsterId)
         {
+            // [6.13 클립 애니 스폰 연결] 클립 보유 13종 def.id → VARCO 원본 GLB(Resources/Models/UserProvided
+            // 등록, VARCO_ 프리픽스) 우선 조회 — 단일 소스는 MonsterClipAnimator.DefIdToSpawnModelPath.
+            // 구형 *_Rigged 스폰 GLB는 VARCO 원본과 골격 경로가 불일치(노드명 교집합 0% 실측,
+            // MonsterClipAnimator 상단 주석)하여 클립 바인딩이 성립하지 않으므로 클립 종은 VARCO 원본 필수.
+            // 클립 미보유 종(rabbit/griffin/manticore/swamp_croc 등)은 아래 기존 스위치 그대로 — 절차 애니 보호.
+            if (!string.IsNullOrEmpty(monsterId)
+                && ProjectName.Systems.Animation.MonsterClipAnimator.DefIdToSpawnModelPath.TryGetValue(monsterId, out var varcoPath))
+                return varcoPath;
+
+            // [6.13 확장 — 기타 6종] 절차 애니 유지 종(spider/poison_snake/slime/clam/bat/crow 계열)도
+            // VARCO 원본 GLB로 스폰한다 — 별도 표(ProceduralDefIdToSpawnModelPath) 조회.
+            // 이 종들은 {이름}_AC 컨트롤러가 없어 TryGetControllerHint가 false → 아래 Hint 전달 경로가
+            // 발동하지 않고 절차 애니 경로(SpecialCreatureAnimator/Quadruped 절차 시스템)가 그대로 보호된다.
+            if (!string.IsNullOrEmpty(monsterId)
+                && ProjectName.Systems.Animation.MonsterClipAnimator.TryGetProceduralSpawnModelPath(monsterId, out var varcoProcPath))
+                return varcoProcPath;
+
             return monsterId switch
             {
                 "rabbit" => "Rabbit_Rigged",
-                "wolf" => "Wolf_Rigged",
-                "boar" => "Boar_Rigged",
-                "deer" => "Deer_Rigged",
                 "poison_snake" => "Snake_Rigged",
                 "bat" => "Bat_Rigged",
                 "giant_rat" => "Big_Mouse_Rigged",
                 "crow" => "Crow_Rigged",
                 "slime" => "Slime_Rigged",
-                "stone_golem" => "Golem_Rigged",
-                "fire_lizard" => "Fire_Lizard_Rigged",
-                "electric_porcupine" => "Electric_Spine_Hedgehog_Rigged",
                 "swamp_croc" => "Swamp_Alligator_Rigged",
-                "forest_spirit" => "Wooden Forest Spirit",
-                "wild_troll" => "Wild_Troll_Rigged",
-                "ogre" => "Swamp_Ogre_Rigged",
-                "banshee" => "Banshee_Rigged",
                 "griffin" => "Griffon_Rigged",
-                "minotaur" => "Minotaur_Rigged",
                 "manticore" => "Manticore_Rigged",
-                "salamander" => "Salamander_Rigged",
-                "shadow_assassin" => "Shadow_Assassin_Rigged",
                 _ => ""
             };
         }

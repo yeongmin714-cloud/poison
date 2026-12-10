@@ -88,6 +88,16 @@ Assets/Vefects/Easy Shockwaves VFX URP/
 #   로컬 유지 + Drive 백업 소관. 에디터 AssetDatabase 직접 로드(빌드 불포함) — "새로운 glb/" 선행 규약 동일.
 Assets/Resources/Models/
 
+# [6.13] VARCO 몬스터 GLB — 위 Assets/Resources/Models/ 규칙으로 이미 전면 git 제외.
+#   VARCO_ 프리픽스 GLB(클립 보유 14종 스폰용, ~123MB)도 동일 §213 대형에셋 LFS 금지 계약 — 명시 등재(감사용).
+Assets/Resources/Models/UserProvided/VARCO_*.glb
+
+# [6.13] VARCO 몬스터 원본(GLB 176MB·애니 271MB) — LFS 금지 계약(§213·274차 선례), Drive 백업 소관
+Assets/VARCOMonsterAnims_Raw/
+Assets/VARCOMonsterModels_Raw/
+Assets/VARCOMonsterAnims_Raw.meta
+Assets/VARCOMonsterModels_Raw.meta
+
 # [262차] QA 런 잔재 락 — 재생성 파일
 .unity*qa.lock
 

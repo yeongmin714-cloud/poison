@@ -26,6 +26,14 @@ namespace ProjectName.Systems.Animation
         [SerializeField] bool _forceQuadruped = false;
         [SerializeField] bool _isSpecialCreature = false;
 
+        // ── [6.13 클립 애니 스폰 연결] 컨트롤러 정체 힌트 ──
+        // 스폰 경로는 CreateMonster가 부착 전에 GO명을 "Monster_{id}_{NNNNN}"으로 개명하므로 이름 매칭이
+        // 깨진다. 스폰러가 컨트롤러 조회용 몬스터명(예: "Baby_Wolf")을 여기에 설정하면 클립 분기가
+        // 이름 매칭 전에 Hint를 우선 조회한다. 빈 값이면 기존 이름 매칭만 사용 — 기존 계약 무변경.
+        [Header("Clip Identity — [6.13 스폰 연결]")]
+        [Tooltip("컨트롤러 조회용 몬스터 정체 힌트(예: Baby_Wolf). 이름 매칭 전 우선 조회. 빈 값이면 기존 이름 매칭.")]
+        public string ControllerHint;
+
         Animator _animator;
         ProceduralBoneMap _boneMap;
         Rigidbody _rigidbody;
@@ -42,13 +50,28 @@ namespace ProjectName.Systems.Animation
         public void SetupAnimationSystem()
         {
             _animator = GetComponent<Animator>();
-            _boneMap = GetComponent<ProceduralBoneMap>();
-            _rigidbody = GetComponent<Rigidbody>();
-
             if (_animator == null)
             {
                 _animator = gameObject.AddComponent<Animator>();
             }
+
+            // ── [클립 애니 몬스터 1단계 게임배선] 클립 분기 — 절차 분기 '앞'에 최우선 배치 ──
+            // GameObject 이름 정규화로 Resources/Animation/Controllers/{이름}_AC 컨트롤러가 존재하고
+            // Speed(float) 파라미터를 보유하면 MonsterClipAnimator를 부착하고 여기서 종료한다.
+            //  - ProceduralBoneMap은 RequireComponent에 의해 여전히 자동 부착되지만 Initialize와
+            //    절차 애니 컴포넌트(ProceduralAnimationController/QuadrupedProceduralLocomotion/
+            //    SpecialCreatureAnimator) 부착은 생략된다.
+            //  - 게이트 실패(컨트롤러 부재·Speed 파라미터 부재) 시 아래 기존 2족/4족/특수형 경로를
+            //    그대로 통과한다 — 기존 계약 무변경.
+            //  - 실측 주의: MonsterSpawner.CreateMonster(L510)는 부착 전 GO명을 "Monster_{id}_NNNNN"으로
+            //    개명하므로 스폰 몬스터는 이름 매칭에 실패한다(스폰 GLB *_Rigged는 VARCO 원본과 골격
+            //    불일치 — 클립 미바인딩 방지). VARCO 원본 GLB 직접 배치만 클립 경로로 진입한다.
+            //  - [6.13 스폰 연결] 스폰러가 ControllerHint를 설정해 전달하면 Hint 우선 조회로 클립 경로 진입.
+            if (MonsterClipAnimator.TryAttachTo(gameObject, ControllerHint)) return;
+
+            _boneMap = GetComponent<ProceduralBoneMap>();
+            _rigidbody = GetComponent<Rigidbody>();
+
             if (_boneMap == null)
             {
                 _boneMap = gameObject.AddComponent<ProceduralBoneMap>();
@@ -154,11 +177,28 @@ namespace ProjectName.Systems.Animation
             SetupAnimationSystem();
         }
 
+        /// <summary>
+        /// [6.13 스폰 연결] 스폰 정체 힌트 적용. AddComponent 시점 Awake는 개명된 스폰명("Monster_{id}_NNNNN")
+        /// 으로 이름 매칭에 실패해 절차 경로를 부착한 뒤이므로, Hint 수령 후 절차 애니 컴포넌트를 정리하고
+        /// 클립 분기부터 재설정한다(Force* 재정렬과 동일한 RemoveAll→Setup 패턴).
+        /// Hint가 비었거나 해당 컨트롤러가 부재하면 기존 절차 경로로 재수립 — 기존 계약 무변경.
+        /// </summary>
+        public void ApplyControllerHint(string hint)
+        {
+            ControllerHint = hint ?? string.Empty;
+            if (string.IsNullOrEmpty(ControllerHint)) return;
+            RemoveAllAnimationComponents();
+            SetupAnimationSystem();
+        }
+
         void RemoveAllAnimationComponents()
         {
             if (_proceduralAnim != null) DestroyImmediate(_proceduralAnim);
             if (_quadrupedLocomotion != null) DestroyImmediate(_quadrupedLocomotion);
             if (_specialCreatureAnim != null) DestroyImmediate(_specialCreatureAnim);
+            // [클립 애니 1단계] 클립 경로 컴포넌트도 Force* 재정렬 시 정리 대상에 포함.
+            foreach (var clipAnim in GetComponents<MonsterClipAnimator>())
+                DestroyImmediate(clipAnim);
             // 자동감지가 먼저 부착했다가 ForceBiped 재정렬 시 잔존하는 컴포넌트 정리.
             // (위 필드로 추적되지 않는 타입 — RequireComponent(Rigidbody) 의존 때문에 rb 제거도 막는다)
             // 네임스페이스가 다르므로(ProjectName.Systems) 정규화된 이름으로 참조.

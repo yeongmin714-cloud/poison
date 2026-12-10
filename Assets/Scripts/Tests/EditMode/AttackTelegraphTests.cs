@@ -54,10 +54,11 @@ namespace ProjectName.Tests.EditMode
         {
             var src = Read("Assets/Scripts/Systems/AnimalAI.cs");
             // 거리 재확인 — 사정거리 유지 시에만 타격
-            Assert.That(src, Does.Contain("if (playerDist <= _attackRange)"),
-                "[95차 F5] 예고 종료 후 플레이어 거리 재확인");
-            Assert.That(src, Does.Contain("if (aggroDist <= _attackRange)"),
-                "[95차 F5] 예고 종료 후 어그로 대상 거리 재확인");
+            // [169-P6] 부채꼴 판정 결합 — 재확인 조건이 "거리 && 정면 호"로 확장된 현재 소스 계약을 반영.
+            Assert.That(src, Does.Contain("if (playerDist <= _attackRange && TelegraphArcIndicator.IsInFrontArc"),
+                "[95차 F5] 예고 종료 후 플레이어 거리 재확인([169-P6] 부채꼴 판정 결합)");
+            Assert.That(src, Does.Contain("if (aggroDist <= _attackRange && TelegraphArcIndicator.IsInFrontArc"),
+                "[95차 F5] 예고 종료 후 어그로 대상 거리 재확인([169-P6] 부채꼴 판정 결합)");
             // 이탈 시 공격 공백(빈 스윙) — TakeDamage 미호출 경로
             Assert.That(src, Does.Contain("빈 스윙 — 예고 중 플레이어 이탈"),
                 "[95차 F5] 플레이어 이탈 시 빈 스윙(공격 공백)");

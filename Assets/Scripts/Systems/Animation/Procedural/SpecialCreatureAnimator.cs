@@ -3,6 +3,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using ProjectName.Systems.Animation.Procedural.Bones;
+using ProjectName.Systems.Animation.Procedural.Locomotion;
+using ProjectName.Systems.Animation.Procedural.Actions;
 
 namespace ProjectName.Systems.Animation.Procedural
 {
@@ -61,6 +63,28 @@ namespace ProjectName.Systems.Animation.Procedural
         // ── [49차] 파라미터 진행용 누적 위상 — Time.time/deltaTime 기반(프레임레이트 독립)
         float _phase;
 
+        // ── [6.13 확장] 절차 이동/공격 모듈 상태(기타 6종 — VARCO bone_N 신규 모델) ──
+        // _locoModule: CreatureLocomotionRouter.Resolve(def.id) — None이면 기존 creatureType 스위치 동작 유지.
+        // _lungeTimer: <0 비활성, 0..CreatureAttackMath.TotalDuration = 전신 러지 진행 중.
+        CreatureLocoModule _locoModule = CreatureLocoModule.None;
+        float _lungeTimer = -1f;
+
+        // ── [6.13 확장] 러지 구동부 상태 ──
+        // 마지막 발동 시각(Time.time) — 쿨다운 = 러지 총 진행 + 휴식 0.4s. 초기값 -999로 첫 발동 항상 허용.
+        float _lastLungeTime = -999f;
+
+        // ── [6.13 확장] 머리 스냅용 본 캐시(러지 공격) — 본 부재 시 null로 스냅 생략.
+        Transform _head;
+        Quaternion _headBaseRot;
+
+        /// <summary>[6.13 확장] 스폰러가 def.id를 전달 — CreatureLocomotionRouter로 절차 이동 모듈 라우팅.
+        /// None(표 미등록)이면 기존 creatureType 스위치 경로를 그대로 유지한다(계약 무변경).</summary>
+        public void ApplyCreatureModule(string monsterId)
+        {
+            _locoModule = CreatureLocomotionRouter.Resolve(monsterId);
+        }
+
+
         // ── 모션 적용 대상 바디 캐시 (루트본 → 렌더러 자식 → 자기 transform 순 폴백)
         Transform _body;
         bool _bodyIsSelf;                 // 폴백으로 자기 transform을 쓰는 경우(위치/회전 쓰기 금지 — AnimalAI 충돌 방지)
@@ -98,6 +122,7 @@ namespace ProjectName.Systems.Animation.Procedural
         {
             CacheBody();
             CacheLimbs();
+            CacheHead(); // [6.13 확장] 러지 머리 스냅용 — 본 부재 시 null로 스냅 생략
 
             // [49차] 숲정령만 발광 펄스용 머티리얼 인스턴스 준비(공유 머티리얼 보호)
             if (creatureType == CreatureType.Spirit) SetupGlowMaterials();
@@ -150,6 +175,15 @@ namespace ProjectName.Systems.Animation.Procedural
             _phase += Time.deltaTime * (1f + speed01 * 1.5f);
             _moveT = Mathf.MoveTowards(_moveT, (_isMoving || effSpeed > 0.01f) ? 1f : 0f, Time.deltaTime * 4f);
 
+            // [6.13 확장] 절차 모듈 디스패치 — 라우팅된 모듈이 있으면 모듈 경로로 가고 기존 스위치를 건너뛴다.
+            // None이면 아래 기존 49차 스위치가 100% 그대로 동작(계약 무변경).
+            if (_locoModule != CreatureLocoModule.None)
+            {
+                DispatchLocoModule(speed01);
+                UpdateLunge();   // 오버레이 — 러지 활성 시 몸 위치의 최종 소유자
+                return;
+            }
+
             switch (creatureType)
             {
                 case CreatureType.Slime: AnimateSlime(); break;
@@ -158,6 +192,9 @@ namespace ProjectName.Systems.Animation.Procedural
                 case CreatureType.Spider: AnimateSpider(); break;
                 case CreatureType.LargeMonster: AnimateLargeMonster(); break;
             }
+
+            // [6.13 확장] 러지 오버레이 — 모듈/기존 모션 적용 후 적용(기존 경로에도 동일 오버레이).
+            UpdateLunge();
         }
 
         // ════════════════════════ 종별 모션 (49차) ════════════════════════
@@ -359,6 +396,197 @@ namespace ProjectName.Systems.Animation.Procedural
             }
         }
 
+        // ════════════════════════ [6.13 확장] 절차 모듈 모션 본체 ════════════════════════
+        // 단일 소스 = CreatureLocomotionMath — 모든 위상/스케일/개방량 수식은 모듈 함수에서 직접 호출한다.
+        // (로컬 sin 재계산 금지 계약. 공용부 _phase/_moveT/speed01은 Update의 기존 진행부를 그대로 공유.)
+
+        /// <summary>[6.13 확장] 모듈 디스패처 — _locoModule != None일 때만 Update에서 호출된다.</summary>
+        void DispatchLocoModule(float speed01)
+        {
+            switch (_locoModule)
+            {
+                case CreatureLocoModule.Crawl: AnimateCrawlModule(); break;
+                case CreatureLocoModule.Slither: AnimateSlitherModule(speed01); break;
+                case CreatureLocoModule.Blob: AnimateBlobModule(); break;
+                case CreatureLocoModule.Flap: AnimateFlapModule(); break;
+                case CreatureLocoModule.Clam: AnimateClamModule(); break;
+            }
+        }
+
+        /// <summary>
+        /// [6.13 확장] Crawl 모듈 — 다리 보행. 단일 소스 = CreatureLocomotionMath.CrawlLegPhaseDeg.
+        /// 다리 본 2본 이상 캐시 시 각 다리 = base * Euler(모듈 각도, 0, 0), 몸통 미세 진동은
+        /// 기존 CrawlLegs()의 0.03m 패턴과 동일 규약. 본 부족 시 FallbackBob 폴백.
+        /// </summary>
+        void AnimateCrawlModule()
+        {
+            if (_legBones.Count >= 2)
+            {
+                for (int i = 0; i < _legBones.Count; i++)
+                {
+                    Transform leg = _legBones[i];
+                    if (leg == null) continue;
+
+                    // 단일 소스 = CreatureLocomotionMath — 좌우 교대 + 같은쪽 균등 간격 위상은 모듈이 소유
+                    float angleDeg = CreatureLocomotionMath.CrawlLegPhaseDeg(
+                        i, _legBones.Count, _phase, _crawlFreq, 14f);
+                    leg.localRotation = _legBaseRots[i] * Quaternion.Euler(angleDeg, 0f, 0f);
+                }
+
+                // 보행 리듬 몸통 미세 진동 — 기존 CrawlLegs()의 0.03m 패턴과 동일.
+                // 러지 활성 중에는 몸 위치의 최종 소유가 러지이므로 스킵(충돌 방지).
+                if (!_bodyIsSelf && _lungeTimer < 0f)
+                    _body.localPosition = _bodyBasePos + Vector3.up * (Mathf.Abs(Mathf.Sin(_phase * _crawlFreq * Mathf.PI)) * 0.03f);
+            }
+            else
+            {
+                FallbackBob(0.06f); // 다리 본 부족 폴백
+            }
+        }
+
+        /// <summary>
+        /// [6.13 확장] Slither 모듈 — 몸통 꿈틀. 단일 소스 = CreatureLocomotionMath.SlitherSwayDeg.
+        /// 본 세그먼트 매핑이 없으므로 단일 바디 요(0/1)의 y축 회전 스웨이. 진폭 기본 18°,
+        /// speed01로 강화(정지 시 25% 유지). 자기 transform 폴백 시 스케일 호흡(FallbackBob 계열).
+        /// </summary>
+        const float SlitherSwayAmpDeg = 18f;
+
+        void AnimateSlitherModule(float speed01)
+        {
+            if (!_bodyIsSelf)
+            {
+                // 단일 소스 = CreatureLocomotionMath — 단일 세그먼트(0/1)는 위상 지연 없음.
+                // 진폭 스케일은 max(0.25, speed01)로 정지 중에도 최소 꿈틀 유지(speed01 계수는 1 고정).
+                float swayDeg = CreatureLocomotionMath.SlitherSwayDeg(
+                    0, 1, _phase, _crawlFreq, SlitherSwayAmpDeg * Mathf.Max(0.25f, speed01), 1f);
+                _body.localRotation = _bodyBaseRot * Quaternion.Euler(0f, swayDeg, 0f);
+            }
+            else
+            {
+                FallbackBob(0.06f); // 폴백: 스케일 호흡(루트 위치/회전은 AnimalAI 소유)
+            }
+        }
+
+        /// <summary>
+        /// [6.13 확장] Blob 모듈 — 스케일 펄스 + 이동 홉. 단일 소스 = CreatureLocomotionMath.BlobScaleY/BlobXZScaleY.
+        /// 이동 홉은 기존 AnimateSlime의 hop 패턴과 동일 규약(실 이동 중 + 자식 바디만 위치 쓰기).
+        /// 러지 활성 중에는 홉 스킵(몸 위치 최종 소유 = 러지).
+        /// </summary>
+        void AnimateBlobModule()
+        {
+            // 단일 소스 = CreatureLocomotionMath — y 펄스 + 부피보존 XZ
+            float sy = CreatureLocomotionMath.BlobScaleY(_phase, _slimePulseFreq, 0.1f);
+            float sxz = CreatureLocomotionMath.BlobXZScaleY(sy);
+            ApplyBodyScale(new Vector3(sxz, sy, sxz));
+
+            // 이동 홉 — 기존 AnimateSlime과 동일 규약(펄스 위상 동기, y만, 자식 바디만).
+            if (_moveT > 0.01f && !_bodyIsSelf && _lungeTimer < 0f)
+            {
+                float hop = Mathf.Abs(Mathf.Sin(_phase * _slimePulseFreq * Mathf.PI)) * _slimeHopAmp * _moveT;
+                _body.localPosition = _bodyBasePos + Vector3.up * hop;
+            }
+            else if (!_bodyIsSelf && _moveT <= 0.01f && _lungeTimer < 0f)
+            {
+                _body.localPosition = _bodyBasePos; // 정지 완료 — 홉 잔존 방지(기존 AnimateSlime 동일 원복)
+            }
+        }
+
+        /// <summary>
+        /// [6.13 확장] Flap 모듈 — 날갯짓 + 호버 부유. 단일 소스 = CreatureLocomotionMath.FlapWingDeg/HoverBob.
+        /// 날개 축/부호는 기존 TryFlapWings와 동일(좌 +, 우 −, z축 Euler). 날개 없으면 FallbackBob 폴백.
+        /// 호버는 자식 바디 Y 오버레이 — 러지 활성 중 스킵(몸 위치 최종 소유 = 러지).
+        /// </summary>
+        void AnimateFlapModule()
+        {
+            if (_lWing != null && _rWing != null)
+            {
+                // 단일 소스 = CreatureLocomotionMath — 비대칭 사인 날갯짓(기존 TryFlapWings와 동일 축/부호)
+                float flapDeg = CreatureLocomotionMath.FlapWingDeg(_phase, _flapFreq, 32f);
+                _lWing.localRotation = _lWingBaseRot * Quaternion.Euler(0f, 0f, flapDeg);
+                _rWing.localRotation = _rWingBaseRot * Quaternion.Euler(0f, 0f, -flapDeg);
+
+                // 호버 부유 오버레이 — 공중 감각(자식 바디만, 러지 활성 중 스킵)
+                if (!_bodyIsSelf && _lungeTimer < 0f)
+                    _body.localPosition = _bodyBasePos + Vector3.up * CreatureLocomotionMath.HoverBob(_phase, _spiritFloatFreq, 0.08f);
+            }
+            else
+            {
+                FallbackBob(0.06f); // 날개 본 부재 폴백
+            }
+        }
+
+        /// <summary>
+        /// [6.13 확장] Clam 모듈 — 개폐. 단일 소스 = CreatureLocomotionMath.ClamOpenAmount.
+        /// 개방량 0..1 → 스케일 y 0.3..1.0(기존 AnimateClam의 닫힘/열림 배율과 동일 규약).
+        /// </summary>
+        void AnimateClamModule()
+        {
+            // 단일 소스 = CreatureLocomotionMath — 비대칭 개폐 주기(빠른 개방/유지/느린 폐쇄)
+            float open = CreatureLocomotionMath.ClamOpenAmount(_phase, _clamCycleFreq);
+            float sy = Mathf.Lerp(0.3f, 1.0f, open);
+            ApplyBodyScale(new Vector3(1f, sy, 1f));
+        }
+
+        // ════════════════════════ [6.13 확장] 러지 공격 구동부 ════════════════════════
+        // 단일 소스 = CreatureAttackMath — 기간/궤적/스냅 수식은 전부 모듈 함수에서 직접 호출.
+        // 루트 transform에는 절대 쓰지 않는다(AnimalAI 이동 충돌 규약) — 바디는 자식 본만.
+
+        /// <summary>러지 쿨다운(초) = 총 진행시간 + 휴식 0.4s = 1.2s(6.13 지시서 계약).</summary>
+        public static readonly float LungeCooldown = CreatureAttackMath.TotalDuration + 0.4f;
+
+        /// <summary>
+        /// [6.13 확장] 러지 공격 발동(public API — CreatureAttackModules.cs 헤더 지정 계약).
+        /// 러지 비활성 중 && 쿨다운 경과 시에만 발동. 연타로 이전 러지가 끊기지 않도록 비활성 조건 필수.
+        /// </summary>
+        public void TriggerLunge()
+        {
+            if (_lungeTimer < 0f && Time.time - _lastLungeTime > LungeCooldown)
+            {
+                _lungeTimer = 0f;
+                _lastLungeTime = Time.time;
+            }
+        }
+
+        /// <summary>
+        /// [6.13 확장] 러지 진행 오버레이 — 모듈/기존 모션 적용 '후' 호출(Update 흐름 계약).
+        /// 러지 활성 중 몸 위치의 최종 소유자로 _body.localPosition을 마지막에 쓴다.
+        /// 단일 소스 = CreatureAttackMath(LungeForward/Crouch/HeadSnapDeg/IsStrikeMoment/TotalDuration).
+        /// </summary>
+        void UpdateLunge()
+        {
+            if (_lungeTimer < 0f) return;
+
+            _lungeTimer += Time.deltaTime;
+            float phase01 = _lungeTimer / CreatureAttackMath.TotalDuration;
+
+            if (phase01 >= 1f)
+            {
+                // 종료 — 바디/머리 base 원복 + 비활성화
+                if (!_bodyIsSelf) _body.localPosition = _bodyBasePos;
+                if (_head != null) _head.localRotation = _headBaseRot;
+                _lungeTimer = -1f;
+                return;
+            }
+
+            // 전방 러지 — 자식 바디만(_bodyIsSelf면 위치 쓰기 금지 → 머리 스냅만 적용).
+            // 전방 벡터: 루트 forward를 바디 부모 로컬로 변환(루트 transform 쓰기 없음).
+            if (!_bodyIsSelf && _body.parent != null)
+            {
+                Vector3 fwdLocal = _body.parent.InverseTransformDirection(transform.forward);
+                _body.localPosition = _bodyBasePos
+                    + fwdLocal * CreatureAttackMath.LungeForward(phase01)
+                    + Vector3.up * CreatureAttackMath.Crouch(phase01);
+            }
+
+            // 머리 스냅 — 본 캐시 있을 때만(Charge +12° 젖힘 → Swing -28° 턱 스냅 → 복귀).
+            // 자기 transform 폴백이어도 머리 본은 매핑 본이므로 적용 가능.
+            if (_head != null)
+                _head.localRotation = _headBaseRot * Quaternion.Euler(CreatureAttackMath.HeadSnapDeg(phase01), 0f, 0f);
+
+            // [후속 훅 위치] IsStrikeMoment — phase01 ∈ [SwingEnd-0.06, SwingEnd) 프레임에서
+            // 히트 판정 콜백 연결 예정(이번 라운드는 훅 없음 — 마킹만).
+        }
+
         // ════════════════════════ 캐싱 / 정리 (49차) ════════════════════════
 
         /// <summary>[49차] 모션 적용 대상 바디 결정: 본 Root → 렌더러 자식 → 자기 transform(스케일 전용) 폴백.</summary>
@@ -402,6 +630,13 @@ namespace ProjectName.Systems.Animation.Procedural
             if (t == null) return;   // try 폴백: 해당 본 없으면 조용히 건너뜀
             _legBones.Add(t);
             _legBaseRots.Add(t.localRotation);
+        }
+
+        /// <summary>[6.13 확장] 러지 머리 스냅용 본 캐시 — 본 부재 시 null로 UpdateLunge가 스냅을 생략한다.</summary>
+        void CacheHead()
+        {
+            _head = (_boneMap != null) ? _boneMap.Get(BoneRole.Head) : null;
+            if (_head != null) _headBaseRot = _head.localRotation;
         }
 
         /// <summary>
