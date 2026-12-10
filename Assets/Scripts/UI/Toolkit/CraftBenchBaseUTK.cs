@@ -85,6 +85,98 @@ namespace ProjectName.UI.Toolkit
         /// <summary>셀 프레임 스트로크 두께 — 1.2px.</summary>
         public const float StorageCellStrokeWidth = 1.2f;
 
+        // ── [270차 Phase A1] StorageStats 분류 칩 진실원(스펙 §1 · 원장 365:5/8/11 2026-12-08 실측) — 3창(요리/장비/물약) 공용 ──
+        //    칩 2개(112×24.6 · r4.8 · 갭 9.6)가 StorageStats-로컬 (0,0) 컨테이너 233.6×24.6에 들어가고,
+        //    기존 '사용 슬롯' 텍스트는 우측(64:531 StorageStats-로컬 (316,2.8) 140×19)에 유지된다.
+        //    활성/비활성 변형은 원장 미인코딩 → 기존 패밀리 어휘 규약(스펙 §1 확정): 활성 채움 #58A6FF@0.12(음식 메뉴
+        //    '먹기 선택' 하이라이트 어휘 동일) + 텍스트 #F0F6FC · 비활성 채움 #FFFFFF@0.04 + 텍스트 #8B949E. 기본 활성 = 칩1 '재료'.
+        /// <summary>칩 폭 — 112.</summary>
+        public const float StorageChipWidth = 112f;
+        /// <summary>칩 높이 — 24.6(StorageStats 행과 동고).</summary>
+        public const float StorageChipHeight = 24.6f;
+        /// <summary>칩 코너 반경 — 4.8.</summary>
+        public const float StorageChipRadius = 4.8f;
+        /// <summary>칩 간격 — 9.6.</summary>
+        public const float StorageChipGap = 9.6f;
+        /// <summary>분류 컨테이너 폭 — 233.6(112×2+9.6 합동).</summary>
+        public const float StorageChipContainerWidth = 233.6f;
+        /// <summary>칩 텍스트 크기 — 13.2(BadgeText 어휘 · Geist Mono 600 매핑).</summary>
+        public const float StorageChipFontSize = 13.2f;
+        /// <summary>'사용 슬롯' 텍스트 StorageStats-로컬 x — 316(64:531 기록 진실원 · 패널-로컬은 +행 원점).</summary>
+        public const float StorageChipStatsCapacityLocalX = 316f;
+        /// <summary>'사용 슬롯' 텍스트 StorageStats-로컬 y — 2.8(64:531 기록 진실원).</summary>
+        public const float StorageChipStatsCapacityLocalY = 2.8f;
+        /// <summary>활성 칩 채움 — #58A6FF @ 0.12.</summary>
+        public static readonly Color StorageChipActiveFill = new Color(0x58 / 255f, 0xA6 / 255f, 0xFF / 255f, 0.12f);
+        /// <summary>비활성 칩 채움 — #FFFFFF @ 0.04.</summary>
+        public static readonly Color StorageChipInactiveFill = new Color(1f, 1f, 1f, 0.04f);
+        /// <summary>활성 칩 텍스트 — #F0F6FC(UTKColor.TextPrimary 합동 — 어휘 단일소스).</summary>
+        public static readonly Color StorageChipActiveText = UTKColor.TextPrimary;
+        /// <summary>비활성 칩 텍스트 — #8B949E(UTKColor.TextSecondary 합동 — UTK 보조색 어휘).</summary>
+        public static readonly Color StorageChipInactiveText = UTKColor.TextSecondary;
+
+        /// <summary>[270차 Phase A1] §1 분류 칩 행 생성 — 컨테이너 233.6×24.6 + 칩 2개(112×24.6 · r4.8 · 갭 9.6 · 텍스트 13.2 중앙).
+        /// 라벨은 호스트 창별 주입(요리='재료'/'음식' · 장비='재료'/'장비' · 물약='재료'/'물약' — 스펙 §1 표), 클릭 시 칩 인덱스
+        /// (0=재료/1=칩2) 콜백. 활성 스타일 토글은 ApplyStorageChipActive — 기본 활성(칩1) 적용은 호스트가 호출한다.
+        /// StorageStats-로컬 (0,0) 배치 전제 — 호스트는 행 프레임 내부에 이 컨테이너를 절대 (0,0)로 부착.</summary>
+        public static VisualElement BuildStorageChipRow(string primaryLabel, string secondaryLabel, System.Action<int> onChipClicked)
+        {
+            var container = new VisualElement { name = "craft-storage-chip-row" };
+            container.style.position = Position.Absolute;
+            container.style.left = 0f;
+            container.style.top = 0f;
+            container.style.width = StorageChipContainerWidth;
+            container.style.height = StorageChipHeight;
+            for (int i = 0; i < 2; i++)
+            {
+                var chip = new VisualElement { name = "craft-storage-chip-" + i, pickingMode = PickingMode.Position };
+                chip.style.position = Position.Absolute;
+                chip.style.left = i == 0 ? 0f : StorageChipWidth + StorageChipGap;
+                chip.style.top = 0f;
+                chip.style.width = StorageChipWidth;
+                chip.style.height = StorageChipHeight;
+                UTKTheme.ApplyRadius(chip, StorageChipRadius);
+                var text = new Label(i == 0 ? primaryLabel : secondaryLabel) { name = "craft-storage-chip-text-" + i };
+                text.style.position = Position.Absolute;
+                text.style.left = 0f;
+                text.style.right = 0f;
+                text.style.top = 0f;
+                text.style.bottom = 0f;
+                text.style.fontSize = StorageChipFontSize;
+                text.style.unityTextAlign = TextAnchor.MiddleCenter;
+                chip.Add(text);
+                int capturedIndex = i;
+                chip.RegisterCallback<PointerDownEvent>(evt =>
+                {
+                    if (evt.button == 0) onChipClicked?.Invoke(capturedIndex);
+                });
+                container.Add(chip);
+            }
+            return container;
+        }
+
+        /// <summary>[270차 Phase A1] 분류 칩 활성 토글 — 활성 = 채움 #58A6FF@0.12 + 텍스트 #F0F6FC /
+        /// 비활성 = 채움 #FFFFFF@0.04 + 텍스트 #8B949E(진실원 단일소스 — 호스트 창별 재정의 금지).</summary>
+        public static void ApplyStorageChipActive(VisualElement chip, bool active)
+        {
+            chip.style.backgroundColor = new StyleColor(active ? StorageChipActiveFill : StorageChipInactiveFill);
+            var text = chip.Q<Label>();
+            if (text != null)
+                text.style.color = new StyleColor(active ? StorageChipActiveText : StorageChipInactiveText);
+        }
+
+        /// <summary>[270차] 칩1 '재료' 필터 카테고리 — Herb+Meat+Material(InventoryWindowUTK 재료 어휘 동일 원장).</summary>
+        public static readonly PlayerInventory.ItemCategory[] StorageChipPrimaryCategories =
+            { PlayerInventory.ItemCategory.Herb, PlayerInventory.ItemCategory.Meat, PlayerInventory.ItemCategory.Material };
+
+        /// <summary>[270차] 칩1 '재료' 카테고리 매칭 — 3창 공용 단일소스.</summary>
+        public static bool IsStorageChipPrimaryCategory(PlayerInventory.ItemCategory category)
+        {
+            for (int i = 0; i < StorageChipPrimaryCategories.Length; i++)
+                if (StorageChipPrimaryCategories[i] == category) return true;
+            return false;
+        }
+
         // ── [241차 전 크래프트 물결 연출] 성공 3페이즈 연출과 실패 3변형 연출 본체는 공용 플레이어(CraftCompletionFxPlayer)로 이관 ──
         //    시간/색 상수(0.72/0.12/0.3/0.35/0.85/0.84/0.25·골드 #D4AF37)도 플레이어 public const 단일 진실원으로 이전.
         //    베이스는 연출 대상 배선(호스트·재료 슬롯·조합 컨테이너·결과 슬롯)만 담당 — 순수 장식 계약 동일.
@@ -99,6 +191,14 @@ namespace ProjectName.UI.Toolkit
         protected virtual string DetailDescriptionHeading => "레시피 및 아이템 정보";
         protected virtual string StorageHeading => "재료 보관함";
         protected virtual string StorageSource => "플레이어 인벤토리";
+        // [270차 Phase A1] §1 분류 칩 슬롯 — 파생별 칩2 라벨/카테고리 주입용(StorageHeading 선례).
+        // 칩1 '재료' = 기존 재료 필터 로직 그대로(무수정) · 칩2 = 창별 결과 카테고리(요리=Food · 장비=Weapon+Armor · 물약=Potion+Drug).
+        // 상속 계열(요리 화덕/연금술 벤치/무기 제작대)은 override 시 칩 행이 표출되는 확장점 — null(미 override)은 기존 단일 행 연속.
+        // 3 창(요리 테이블/무기 제작 패널/물약 제작 패널)은 본 베이스 비상속(UTKWindowBase 직계) → 각 창의 셀 필터 분기에
+        // 동일 규약을 파일-로컬로 적용하되 상수/빌더는 본 클래스 진실원(CraftBenchBaseUTK.StorageChip* / BuildStorageChipRow) 단일소스 사용.
+        protected virtual string StorageChipPrimaryLabel => "재료";
+        protected virtual string StorageChipSecondaryLabel => null;
+        protected virtual PlayerInventory.ItemCategory[] StorageChipSecondaryCategories => null;
         protected virtual string CraftActionText => "아이템 제작하기 (CRAFT)";
         // [144차 P2-CRAFT W23] 성공확률 좌측 라벨 슬롯 — 파생별 문구 주입용(v1 "제작 성공 확률"/v2 "조리 성공 확률"/v3 "제조 성공 확률" — 파생 태스크에서 override).
         protected virtual string SuccessRateLabel => "제작 성공 확률";

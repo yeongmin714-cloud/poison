@@ -38,6 +38,7 @@ namespace ProjectName.UI.Toolkit
     ///   FigmaCanvasLayout.ApplyDesignSpace 단일 경로(scale=k + transformOrigin(0,0)) — X/Y 독립 스케일 절대 금지.
     ///   배치 = 병사 옆 앵커(머리 투영점 우측 — 디스크 반경 160+40 오프셋 [252차]), 투영 불가(카메라 뒤/화면 밖
     ///   ±200px) 시 창 임시 숨김·복귀 시 재표시, GeometryChanged + Show 즉시 16/120/400ms 재적용
+    ///   ([270차 G] 200ms 폴링 틱 재배치 폐기 — 개방 시 확정 좌표 고정, 틱은 투영 유효성만 갱신)
     ///   (EscMenuUTK.ApplyEscapeFit/QuestChoiceUTK.ApplyWindowFit 선례) — 계약 유지(창 상수만 320×320).
     ///
     /// [메뉴] [P30-B] 2분기(RebuildMenuForGuard) — 육각 링 6슬롯(아군): 상태보기 / 대화하기 /
@@ -241,7 +242,7 @@ namespace ProjectName.UI.Toolkit
         private GuardPlaceholder _guard;
         private GameObject _playerCache;
         private IVisualElementScheduledItem _pollTask;
-        private Vector3 _anchorWorldPos;   // [252차] 개방 시 저장한 병사 앵커 월드좌표(투영 원점 폴백)
+        private Vector3 _anchorWorldPos;   // [252차] 개방 시 저장한 병사 앵커 월드좌표 — [270차 G] 실시간 재투영 폐기로 개방 시점 전용(zero 폴백 판독만 잔존, 폐기 아님)
         private bool _anchorSuppressed;    // [252차] 투영 불가로 창 임시 숨김 중(닫힘 아님 — 복귀 시 재표시)
         private VisualElement _warehouseBadge;                          // [263차 C] 상단 앵커 뱃지("저장고가 필요합니다") — 기본 숨김
         private IVisualElementScheduledItem _warehouseBadgeHideTask;    // [263차 C] 뱃지 자동 소멸 태스크(2.5s — 토스트 동일 시간)
@@ -652,8 +653,10 @@ namespace ProjectName.UI.Toolkit
             RefreshStatus();
             RefreshHeader();   // 315:146~147 칩 체력 실시간 — 런타임 바인딩
 
-            // [P16-1] 병사 이동 시 창 추적 — 등배수 피트 경유(단일 경로, 드래그 무시 단순 폴링 유지)
-            ApplyWindowFit();
+            // [270차 G] [P16-1 폐기] 병사 이동 시 창 추적(200ms 재투영/재배치) — 병사 애니·카메라 움직임마다
+            // 창이 이동한다는 사용자 보고의 근원 → 개방 순간 확정 화면좌표 고정(패러프레이즈: 틱 추적 폐기).
+            // 폴링 틱은 투영 유효성만 갱신(투영 불가 숨김/복귀 재표시 위계 유지) — 재배치 없음.
+            ApplyWindowFit(false);
         }
 
         // =====================================================================
@@ -848,11 +851,15 @@ namespace ProjectName.UI.Toolkit
         /// <summary>
         /// 창 박스 = 320×320 × k(k=min(rootW/1920, rootH/1080)), designSpace는 raw 유지 + scale=k.
         /// 적용은 FigmaCanvasLayout.ApplyDesignSpace 단일 경로 — X/Y 독립 스케일 절대 금지.
-        /// [252차] 배치 = 병사 옆 앵커 단일 경로 — 매 틱(PollTick 200ms/GeometryChanged/개방 지연 재적용)마다
-        /// 병사 머리 위치를 화면좌표로 투영해 창 중심을 투영점 우측 옆(디스크 반경 160+40 오프셋)×k에 둔다.
-        /// 투영 불가(카메라 뒤/투영점 화면 밖 ±200px) 시 창을 임시 숨김하고 재적용을 건너뛴다 — 복귀 시 재표시.
+        /// [252차] 배치 = 병사 옆 앵커 단일 경로 — 병사 머리 위치를 화면좌표로 투영해 창 중심을 투영점 우측 옆
+        /// (디스크 반경 160+40 오프셋)×k에 둔다. 투영 불가(카메라 뒤/투영점 화면 밖 ±200px) 시 창을 임시 숨김하고
+        /// 재적용을 건너뛴다 — 복귀 시 재표시.
+        /// [270차 G] 재배치 시점 축소(패러프레이즈: 매 틱 재투영 폐기) — 개방/대상 교체/GeometryChanged/개방 지연
+        /// 16/120/400ms에만 재배치한다. PollTick 200ms는 (false) 오버로드 — 투영 유효성만 갱신(창 흔들림 수리).
         /// </summary>
-        private void ApplyWindowFit()
+        private void ApplyWindowFit() => ApplyWindowFit(true);   // [314:19 핀 계약] schedule.Execute(ApplyWindowFit) 메서드그룹 원형 유지 래퍼
+
+        private void ApplyWindowFit(bool reposition)
         {
             var root = UIToolkitBootstrap.UIRoot;
             if (root == null) return;
@@ -868,6 +875,7 @@ namespace ProjectName.UI.Toolkit
                 return;
             }
             SetAnchorSuppressed(false);
+            if (!reposition) return;   // [270차 G] 좌표 고정 — 투영 유효성 갱신만(숨김/복귀 위계) 후 재배치 스킵
             // 화면 px → 캔버스 좌표 환산(x×k = 화면 px) — 창 박스=rect×k 균일 계약 유지.
             var placed = new Rect(leftPx / k, topPx / k, WinW, WinH);
             FigmaCanvasLayout.ApplyDesignSpace(this, _designSpace, placed, root);
@@ -899,7 +907,8 @@ namespace ProjectName.UI.Toolkit
             var cam = Camera.main;
             if (cam == null || _guard == null) return false;
 
-            // [252차] 개방 시 저장한 앵커 위치를 원점 폴백으로 두고, 살아있는 대상은 실시간 위치로 투영(이동 추적).
+            // [252차] 개방 시 저장한 앵커 위치를 원점 폴백으로 두고, 살아있는 대상은 실시간 위치로 투영.
+            //   [270차 G] "이동 추적" 목적 폐기(패러프레이즈) — 실시간 위치 투영은 개방/재개방·지연 재적용 시점 1회뿐.
             Vector3 anchorWorld = _guard.transform.position;
             if (anchorWorld == Vector3.zero) anchorWorld = _anchorWorldPos;
 

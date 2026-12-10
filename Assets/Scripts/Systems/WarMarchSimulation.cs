@@ -52,6 +52,7 @@ namespace ProjectName.Systems
         private int _linkedWarId = -1;              // [55차] 연동 AI 전쟁 ID(전투 판정 → SettleWarByBattle 반영)
         private bool _battleOutcomeResolved;        // ResolveBattleOutcome이 정상 완료된 경우에만 true(비정상 Release 경로에서는 결과 반영 안 함)
         private bool _rosterResultsSynced;          // 프록시 → 등록 원본 결과 반영은 1회만(멱등)
+        private bool _territoryEventStarted;        // [271차] 내 영지 방어 이벤트 카메라 트리거 1회 가드(멱등)
 
         /// <summary>
         /// 로스터 후보 stableId 중 이미 다른 행진에 배정된 것을 제외하고 앞에서부터 최대 force명 선택한다(순수 함수).
@@ -246,6 +247,7 @@ namespace ProjectName.Systems
                 }
                 catch {/* 이펙트 게이트 예산 등에 걸리면 무시 — 전쟁 흐름 무손상 */}
                 Debug.Log($"[WarMarchSimulation] 🏴 병사 도달! {finishedCount}/{_attackers.Count}명 목표 영지 도달·교전!");
+                TryBeginTerritoryDefenseEvent();   // [271차 Phase C] 첫 교전 시작 — 내 영지 방어 이벤트 카메라(내부 try-catch 격리 — 전투 흐름 무영향)
             }
 
             // ── 전원 도달/교전 종료 → 잠시 유지 후 정리 ──
@@ -267,6 +269,78 @@ namespace ProjectName.Systems
             {
                 _elapsedHold = 0f; // 일부 병사가 다시 싸우면 카운트 리셋은 하지 않음(단순 유지로 처리)
             }
+        }
+
+        /// <summary>
+        /// [271차 Phase C] 내 영지 방어 교전 시작 → 이벤트 카메라 1회 트리거(멱등 가드).
+        ///  - 내 영지 판별: TerritoryDatabase 소유(PlayerOwned — TestTerritoryCombatSetup L866 어휘 실측).
+        ///  - 단일 채널: 활성 이벤트/패널 개방 중이면 Begin 내부 가드가 무시(로그 1행).
+        ///  - try-catch 격리 — 전투 흐름 무영향(기존 계약).
+        /// </summary>
+        private void TryBeginTerritoryDefenseEvent()
+        {
+            if (_territoryEventStarted) return;   // 행진당 1회(멱등 가드)
+            _territoryEventStarted = true;
+            try
+            {
+                if (_defenderDef == null || TerritoryDatabase.Instance == null) return;
+                var def = _defenderDef.Value;
+                var state = TerritoryDatabase.Instance.GetState(def.id);
+                if (state == null || state.ownership != TerritoryOwnership.PlayerOwned) return;   // 내 영지 아님 — 무음
+
+                Transform follow = PickDefenseFollowTarget();
+                if (follow == null) return;   // 스폰된 방어 병사 부재 — 이벤트 미개시
+
+                int defenderAlive = 0;
+                foreach (var d in _defenders)
+                {
+                    if (d == null) continue;
+                    var ph = d.GetComponent<GuardPlaceholder>();
+                    if (ph == null || !ph.IsAlive) continue;
+                    defenderAlive++;
+                }
+
+                string locationLabel = TerritoryEventCameraSystem.BuildLocationLabel(def.territoryName);
+                TerritoryEventCameraSystem.Begin(
+                    follow,
+                    locationLabel,
+                    TerritoryEventCameraSystem.BuildTitle(locationLabel),
+                    TerritoryEventCameraSystem.BuildDescription(defenderAlive, _attackForce),
+                    EstimateEventDuration());
+            }
+            catch (System.Exception ex271)
+            {
+                Debug.LogWarning("[WarMarchSimulation] 271 이벤트 카메라 트리거 격리(전투 흐름 무영향) — " + ex271.Message);
+            }
+        }
+
+        /// <summary>[271차] 이벤트 카메라 추적 대상 — 살아있는 방어 병사(공격받는 병사) 1명.</summary>
+        private Transform PickDefenseFollowTarget()
+        {
+            foreach (var d in _defenders)
+            {
+                if (d == null) continue;
+                var ph = d.GetComponent<GuardPlaceholder>();
+                if (ph != null && ph.IsAlive) return d.transform;
+            }
+            foreach (var d in _defenders)
+                if (d != null) return d.transform;   // 생존 판정 불가 시에도 스폰된 병사 우선
+            return null;
+        }
+
+        /// <summary>[271차] 이벤트 지속 = 교전 + HOLD_DURATION(1.6s). 교전은 잔여 공격군의 목표 도달 추정치
+        ///   (최원거리 ÷ 기본 이동속도 3m/s — GuardPlaceholder._moveSpeed 실측 L1081)로 근사, 15s 상한.</summary>
+        private float EstimateEventDuration()
+        {
+            float farthest = 0f;
+            foreach (var s in _attackers)
+            {
+                if (s == null) continue;
+                float dist = Vector3.Distance(s.transform.position, _targetPos);
+                if (dist > farthest) farthest = dist;
+            }
+            float engage = Mathf.Clamp(farthest / 3f, 0f, 15f);
+            return HOLD_DURATION + engage;
         }
 
         /// <summary>[55차] 영지 전쟁 승패 판정(사용자 설계) — AI 공격군은 실내 전투까지 못 하므로,
@@ -425,6 +499,11 @@ namespace ProjectName.Systems
             _rosterStableIds.Clear();
             _rosterProxyById.Clear();
             _activeMarches = Mathf.Max(0, _activeMarches - 1);
+            try
+            {
+                TerritoryEventCameraSystem.End();   // [271차 Phase C] 이벤트 카메라/패널 정리(멱등 — 활성 없으면 무연산)
+            }
+            catch (System.Exception ex271) { Debug.LogWarning("[WarMarchSimulation] 271 이벤트 카메라 End 격리 — " + ex271.Message); }
             Debug.Log($"[WarMarchSimulation] ✔ 행진 정리 완료 (활성 {_activeMarches}/{MAX_CONCURRENT})");
             Destroy(gameObject);
         }

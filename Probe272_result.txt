@@ -1,0 +1,92 @@
+=== [272차 Phase B] 장비 부착 오프셋 실측 — 2026-12-09 00:17:51 frameCount=900 ===
+① 플레이어 오브젝트 = Player
+[272차][GearFit] 플레이어루트 name=Player pos=(10.131,1.503,-10.185) rotEuler=(0.0,0.0,0.0) fwd=(0.000,0.000,1.000) right=(1.000,0.000,0.000) up=(0.000,1.000,0.000) lossyScale=(1.000,1.000,1.000)
+[272차][GearFit] EM[Helmet] = wood_helmet
+[272차][GearFit] EM[Armor] = wood_armor
+[272차][GearFit] EM[Weapon] = wood
+[272차][GearFit] EM[Shoes] = wood_boot
+[272차][GearFit] EM[Gloves] = wood_glove
+[272차][GearFit] EM[Back] = wood_shield
+[272차][GearFit] EM[Mask] = <빈슬롯>
+[272차][GearFit] EM[Bag] = <빈슬롯>
+[272차][GearFit] EM[Ring] = <빈슬롯>
+[272차][GearFit] EM[Necklace] = <빈슬롯>
+[272차][GearFit] WEM CurrentId=wood CurrentType=Sword IsEquipped=True CurrentVisual=wood_sword
+[272차][GearFit] 대상비주얼 수집 n=3 (AVAS getter + 이름검색 + WEM CurrentVisual)
+[272차][GearFit] AVAS 부착전수 n=7: wood_helmet, wood_armor, wood_boot, wood_boot, wood_glove, wood_glove, wood_shield
+② Animator = PlayerModel — 대상 비주얼 전수 측정
+[272차][GearFit] slot=Helmet visual=wood_helmet bone=Head boneSrc=parent(부착본) localPos=(0.016,0.090,-0.035) localEuler=(74.8,357.3,356.4) worldPos=(10.118,2.571,-10.143) lossyScale=(0.410,0.410,0.410)
+[272차][GearFit] slot=Helmet visual=wood_helmet boundsCenter=(10.150,2.765,-10.086) boundsSize=(0.478,0.498,0.524) min=(9.911,2.516,-10.348) max=(10.389,3.014,-9.824) renderers=1
+[272차][GearFit] slot=Helmet visual=wood_helmet 축오프셋(플레이어루트기준 pos=(10.131,1.503,-10.185)) fwd=+98.7mm right=+19.5mm up=+1262.0mm |offset|=+1266.0mm raw=(0.019,1.262,0.099)m
+[272차][GearFit] slot=Helmet visual=wood_helmet 본대비 bone=Head bonePos=(10.078,2.425,-10.161) offset=(0.039,0.146,0.018) |offset|=0.153m (AVAS 정렬 로그 형식 준용)
+[272차][GearFit] slot=Armor visual=wood_armor bone=Spine boneSrc=parent(부착본) localPos=(0.000,-0.245,0.155) localEuler=(69.2,359.9,359.6) worldPos=(10.171,1.501,-10.262) lossyScale=(0.770,0.770,0.770)
+[272차][GearFit] slot=Armor visual=wood_armor boundsCenter=(10.137,1.874,-10.204) boundsSize=(0.849,0.881,0.557) min=(9.713,1.433,-10.483) max=(10.562,2.314,-9.926) renderers=1
+[272차][GearFit] slot=Armor visual=wood_armor 축오프셋(플레이어루트기준 pos=(10.131,1.503,-10.185)) fwd=-19.3mm right=+6.6mm up=+370.9mm |offset|=+371.4mm raw=(0.007,0.371,-0.019)m
+[272차][GearFit] slot=Armor visual=wood_armor 본대비 bone=Spine bonePos=(10.128,1.949,-10.283) offset=(0.043,-0.448,0.022) |offset|=0.451m (AVAS 정렬 로그 형식 준용)
+[272차][GearFit] slot=Weapon visual=wood_sword bone=RightHand boneSrc=parent(부착본) localPos=(-0.125,0.131,0.175) localEuler=(1.7,0.0,90.8) worldPos=(10.729,1.912,-10.060) lossyScale=(0.613,0.613,0.613)
+[272차][GearFit] slot=Weapon visual=wood_sword boundsCenter=(10.742,1.939,-10.230) boundsSize=(0.832,0.857,0.489) min=(10.326,1.511,-10.474) max=(11.158,2.367,-9.986) renderers=1
+[272차][GearFit] slot=Weapon visual=wood_sword 축오프셋(플레이어루트기준 pos=(10.131,1.503,-10.185)) fwd=-45.3mm right=+611.0mm up=+436.3mm |offset|=+752.1mm raw=(0.611,0.436,-0.045)m
+[272차][GearFit] slot=Weapon visual=wood_sword 본대비 bone=RightHand bonePos=(10.482,2.062,-10.325) offset=(0.247,-0.150,0.264) |offset|=0.392m (AVAS 정렬 로그 형식 준용)
+[272차][GearFit] 참조 fullBody=3.443m(height) x1.662 renderers=2 headY=2.425 hipsY=2.229 rootScale=(1.000,1.000,1.000) (장비비주얼/이펙트 제외)
+=== 끝 — 수리 없음(측정만). 편차 판정은 리포트 단계에서 적용 ===
+--- 수집 부착 로그(프레임 순) ---
+f3 [Weapon] 인스턴스: wood_spear 렌더러=1 rb제거=0 colliderOff=0 hand=RightHand
+f3 [Weapon] 그립 정렬(DATA): bone=RightHand, type=Spear, gripT=0.67, blade=(-0.40, 0.44, -0.80)→desired=(0.40, -0.44, 0.80) — 손잡이=손 원점·칼날=팔뚝 방향
+f3 [Weapon] 팁-끝 진단: 손 거리 min=1.08m / max=0.49m, 팁=1.07m/중심=0.29m → 칼끝 = 손에서 먼 쪽(정상), tipWorld=(1.08, 1.02, 0.91)
+f3 [Weapon] 그립 실측: wood_spear 손(RightHand)↔bounds중심 0.294m, bounds=(0.79, 0.86, 1.34)
+f3 [Weapon] 스윙 트레일 부착: 타입=Spear, 팁=(1.08, 1.02, 0.91), width=0.063, time=0.264s, emitting=False
+f4 [ArmorVisual] EquipmentManager.OnEquipmentChanged 구독 완료
+f4 [256차][AVAS] 내구도연결 수신 slot=Helmet itemId=wood_helmet 이유=OnEquipmentChanged(유일경로 — DurabilitySystem 이벤트 없음)
+f4 [ArmorVisual] OnEquipmentChanged 수신 (Helmet) item=wood_helmet — 부착 시작
+f4 [ArmorVisual] [29-P5] SMR 매핑 정합 — input: transformSpan=2.43m rootBoneSpan=1.32m scaleBakeSpan=1.00m refBounds=1.88m 채택=A(rootBone=Hips)
+f4 [ArmorVisual] 바디 측정 오염 의심 — fullBody 높이 2.43m > 계약 1.80m ×1.2 — 렌더러별 정점 샘플: input y[0.79~3.22] n=1871
+f4 [ArmorVisual] [29-P5] 정점 측정 무효 — vertexSpan=2.43m vs refBounds=1.88m 괴차 29% > 10% → 폴백 상수+본 앵커 경로 강제
+f4 [ArmorVisual] 바디 측정 진단(Test_10_TerritoryCombat): anim=PlayerModel, avatar=OK, Head본=1.01m Spine본=0.52m LeftFoot본=0.22m RightHand본=0.70m, fullBody=(1.60, 2.43, 1.17), parts h=invalid t=invalid fl=invalid fr=invalid hl=invalid hr=invalid, 제외 렌더러=3, 제외 목록=[wood_spear(장비/무기 루트), WeaponSwingTrail(장비/무기 루트), BlobShadow_Quad(placeholder 프리미티브)], 오염 원인=테스트 씬 placeholder 프리미티브
+f4 [ArmorVisual] 동기 즉시 부착 예외(Helmet, wood_helmet): The Object you want to instantiate is null. — 폴링 코루틴으로 폴백
+f4 [256차][AVAS] AttachRoutine 진입 slot=Helmet itemId=wood_helmet 이유=코루틴폴백(즉시부착실패)
+f4 [ArmorVisual] [29-P7] 리그 정합 — headScale=(1.557, 1.557, 1.557) spineScaleY=1.557 footScaleY=1.557, headY=1.81, bodyBounds=[0.65~2.53], renderSpan=2.42m
+f4 [ArmorVisual] 정렬 Helmet: 자작프레임(up=-Z,front=-Y) 매핑 → worldEuler=(90, 0, 0) (bone=Head)
+f4 [ArmorVisual] [29-P10] 투구 앵커 = 105차 공식(본 기준) — headTop(참고, 비사용)=3.19 helmetH=0.47 anchorY=2.21 (boneY=1.81)
+f4 [ArmorVisual] ✅ Helmet 비주얼 부착: wood_helmet → Head (스케일 x0.30, anchor=(0.29, 2.21, -0.04), 본↔중심 0.38m, 실측최장축 0.47m)
+f4 [256차][AVAS] AttachRoutine 완료 slot=Helmet itemId=wood_helmet 이유=부착성공
+f4 [256차][AVAS] 내구도연결 수신 slot=Armor itemId=wood_armor 이유=OnEquipmentChanged(유일경로 — DurabilitySystem 이벤트 없음)
+f4 [ArmorVisual] OnEquipmentChanged 수신 (Armor) item=wood_armor — 부착 시작
+f4 [ArmorVisual] 동기 즉시 부착 예외(Armor, wood_armor): The Object you want to instantiate is null. — 폴링 코루틴으로 폴백
+f4 [256차][AVAS] AttachRoutine 진입 slot=Armor itemId=wood_armor 이유=코루틴폴백(즉시부착실패)
+f4 [ArmorVisual] 정렬 Armor: 자작프레임(up=-Z,front=-Y) 매핑 → worldEuler=(90, 0, 0) (bone=Spine)
+f4 [261차][ArmorAlign] slot=armor before=(0.040,0.128,0.201) |offset|=0.241m after=(0.000,0.000,0.000) |offset|=0.000m (bone=Spine)
+f4 [ArmorVisual] ✅ Armor 비주얼 부착: wood_armor → Spine (스케일 x0.58, anchor=(0.29, 1.55, 0.05), 본↔중심 0.09m, 실측최장축 0.89m)
+f4 [256차][AVAS] AttachRoutine 완료 slot=Armor itemId=wood_armor 이유=부착성공
+f4 [256차][AVAS] 내구도연결 수신 slot=Shoes itemId=wood_boot 이유=OnEquipmentChanged(유일경로 — DurabilitySystem 이벤트 없음)
+f4 [ArmorVisual] OnEquipmentChanged 수신 (Shoes) item=wood_boot — 부착 시작
+f4 [ArmorVisual] 정렬 Shoes: 자작프레임(up=-Z,front=-Y) 매핑 → worldEuler=(90, 0, 0) (bone=LeftFoot)
+f4 [ArmorVisual] 정렬 Shoes: 자작프레임(up=-Z,front=-Y) 매핑 → worldEuler=(90, 0, 0) (bone=RightFoot)
+f4 [ArmorVisual] ✅ Shoes 비주얼 부착: wood_boot → LeftFoot, RightFoot (스케일 x0.23, anchor=(0.50, 0.93, 0.09), 본↔중심 0.10m (최대 LeftFoot), 실측최장축 0.36m)
+f4 [256차][AVAS] 내구도연결 수신 slot=Gloves itemId=wood_glove 이유=OnEquipmentChanged(유일경로 — DurabilitySystem 이벤트 없음)
+f4 [ArmorVisual] OnEquipmentChanged 수신 (Gloves) item=wood_glove — 부착 시작
+f4 [ArmorVisual] 정렬 Gloves: 자작프레임(up=-Z,front=-Y) 매핑 → worldEuler=(307, 74, 282) (bone=LeftHand)
+f4 [ArmorVisual] 정렬 Gloves: 자작프레임(up=-Z,front=-Y) 매핑 → worldEuler=(332, 208, 132) (bone=RightHand)
+f4 [ArmorVisual] ✅ Gloves 비주얼 부착: wood_glove → LeftHand, RightHand (스케일 x0.21, anchor=(0.65, 1.46, 0.04), 본↔중심 0.06m (최대 LeftHand), 실측최장축 0.39m)
+f4 [256차][AVAS] 내구도연결 수신 slot=Back itemId=wood_shield 이유=OnEquipmentChanged(유일경로 — DurabilitySystem 이벤트 없음)
+f4 [ArmorVisual] OnEquipmentChanged 수신 (Back) item=wood_shield — 부착 시작
+f4 [ArmorVisual] 동기 즉시 부착 예외(Back, wood_shield): The Object you want to instantiate is null. — 폴링 코루틴으로 폴백
+f4 [256차][AVAS] AttachRoutine 진입 slot=Back itemId=wood_shield 이유=코루틴폴백(즉시부착실패)
+f4 [ArmorVisual] 정렬 Back: 자작프레임(up=-Z,front=-Y) 매핑 → worldEuler=(90, 270, 0) (bone=LeftHand)
+f4 [ArmorVisual] ✅ Back 비주얼 부착: wood_shield → LeftHand (스케일 x0.47, anchor=(-0.26, 1.46, -0.19), 본↔중심 0.20m, 실측최장축 0.72m)
+f4 [256차][AVAS] AttachRoutine 완료 slot=Back itemId=wood_shield 이유=부착성공
+f41 [ArmorVisual] [29-P6] 장비 크기 재정규화(Helmet) — 월드 최장축 0.43m → 타깃 0.55m (스케일 ×1.11 — 부착 시점 본 스케일 괴차 보정)
+f41 [ArmorVisual] [29-P6] 장비 크기 재정규화(Armor) — 월드 최장축 0.83m → 타깃 1.01m (스케일 ×1.03 — 부착 시점 본 스케일 괴차 보정)
+f41 [ArmorVisual] [29-P6] 장비 크기 재정규화(Shoes) — 월드 최장축 0.35m → 타깃 0.50m (스케일 ×1.00 — 부착 시점 본 스케일 괴차 보정)
+f41 [ArmorVisual] [29-P6] 장비 크기 재정규화(Gloves) — 월드 최장축 0.23m → 타깃 0.39m (스케일 ×1.04 — 부착 시점 본 스케일 괴차 보정)
+f41 [ArmorVisual] [29-P6] 장비 크기 재정규화(Back) — 월드 최장축 0.65m → 타깃 0.98m (스케일 ×1.00 — 부착 시점 본 스케일 괴차 보정)
+f44 [ArmorVisual] [29-P6] 장비 크기 재정규화(Shoes) — 월드 최장축 0.37m → 타깃 0.50m (스케일 ×1.01 — 부착 시점 본 스케일 괴차 보정)
+f44 [ArmorVisual] [29-P6] 장비 크기 재정규화(Gloves) — 월드 최장축 0.27m → 타깃 0.39m (스케일 ×0.99 — 부착 시점 본 스케일 괴차 보정)
+f600 [Weapon] 인스턴스: wood_sword 렌더러=1 rb제거=0 colliderOff=0 hand=RightHand
+f600 [Weapon] DATA 스케일 정규화: 실측 최장축 2.28m → ×0.394 (목표 0.90m, 허용 밴드 0.4~2.2배)
+f600 [Weapon] 그립 정렬(DATA): bone=RightHand, type=Sword, gripT=0.15, blade=(0.56, -0.82, -0.06)→desired=(0.58, -0.81, -0.03) — 손잡이=손 원점·칼날=팔뚝 방향
+f600 [Weapon] 팁-끝 진단: 손 거리 min=0.16m / max=0.76m, 팁=0.75m/중심=0.30m → 칼끝 = 손에서 먼 쪽(정상), tipWorld=(7.49, 1.35, -6.35)
+f600 [Weapon] 그립 실측: wood_sword 손(RightHand)↔bounds중심 0.302m, bounds=(0.90, 0.88, 0.50)
+f600 [Weapon] 스윙 트레일 부착: 타입=Sword, 팁=(7.49, 1.35, -6.35), width=0.09, time=0.22s, emitting=False
+f791 [ArmorVisual] [28-P4b2] 재피팅 — fullBody 2.34m(계약 2.16m 초과) → 1.0s 후 슬롯 전체 재피팅(1회 한정)
+f791 [256차][AVAS] TransientRefitRoutine 예약 slot=전체 itemId=전슬롯 이유=fullBody 2.34m 초과(세션 1회)
+f853 [256차][AVAS] TransientRefitRoutine 발화 slot=전체 itemId=전슬롯 이유=1.0s유예경과 — 포즈 안정 대기 진입

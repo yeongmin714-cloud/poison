@@ -46,23 +46,14 @@ namespace ProjectName.Core.Data
         }
 
         /// <summary>
-        /// 지정 슬롯의 음식을 독 파생으로 교체하고 독약 1개를 소모한다.
+        /// 지정 슬롯의 음식을 독 파생으로 교체하고 독약 1개를 소모한다(첫 독약 자동 선택 — [264차] 기존 경로 유지).
         /// 성공 true / 실패 false + error 사유(호출측 UI 표시용).
+        /// [270차] 독약 지정이 필요하면 오버로드 ApplyPoisonToSlot(slotIndex, poisonSlotIndex, out error) 사용.
         /// </summary>
         public static bool ApplyPoisonToSlot(int slotIndex, out string error)
         {
             error = null;
-            var inv = PlayerInventory.Instance;
-            if (inv == null) { error = "PlayerInventory.Instance 없음"; return false; }
-            var slots = inv.GetAllSlots();
-            if (slots == null) { error = "인벤 슬롯 미초기화"; return false; }
-            if (slotIndex < 0 || slotIndex >= slots.Length) { error = $"슬롯 인덱스 범위 초과({slotIndex})"; return false; }
-
-            var slot = slots[slotIndex];
-            if (slot == null || slot.item == null) { error = "빈 슬롯"; return false; }
-            if (string.IsNullOrEmpty(slot.item.id)) { error = "id 없는 아이템"; return false; }
-            if (slot.item.id.Contains(PoisonedSuffix)) { error = "이미 독 든 음식"; return false; }   // 재독 방지
-            if (slot.item.category != PlayerInventory.ItemCategory.Food) { error = "음식이 아닌 슬롯"; return false; }
+            if (!TryResolveFoodSlot(slotIndex, out var inv, out var slots, out var slot, out error)) return false;
 
             // 독약 소모 대상 — 첫 번째 독약 슬롯(판정은 IsPoisonPotion 단일 소스)
             PlayerInventory.ItemSlot poisonSlot = null;
@@ -72,8 +63,65 @@ namespace ProjectName.Core.Data
             }
             if (poisonSlot == null) { error = "독약 보유 없음"; return false; }
 
+            return ApplyPoisonCore(inv, slots, slotIndex, poisonSlot, out error);
+        }
+
+        /// <summary>
+        /// [270차] 독약 지정 오버로드 — poisonSlotIndex로 소모할 독약 슬롯을 직접 지정한다(독약 선택 창 경유).
+        /// 가드: 범위 + IsPoisonPotion + count > 0 → 기존 본체 로직(ApplyPoisonCore) 재사용.
+        /// 성공 true / 실패 false + error 사유(호출측 UI 표시용).
+        /// </summary>
+        public static bool ApplyPoisonToSlot(int slotIndex, int poisonSlotIndex, out string error)
+        {
+            error = null;
+            if (!TryResolveFoodSlot(slotIndex, out var inv, out var slots, out var slot, out error)) return false;
+
+            if (poisonSlotIndex < 0 || poisonSlotIndex >= slots.Length)
+            {
+                error = $"독약 슬롯 인덱스 범위 초과({poisonSlotIndex})";
+                return false;
+            }
+            var poisonSlot = slots[poisonSlotIndex];
+            if (poisonSlot == null || poisonSlot.item == null || poisonSlot.count <= 0 || !IsPoisonPotion(poisonSlot.item))
+            {
+                error = $"지정 슬롯({poisonSlotIndex}) 독약 아님";
+                return false;
+            }
+
+            return ApplyPoisonCore(inv, slots, slotIndex, poisonSlot, out error);
+        }
+
+        /// <summary>[270차] 공용 전단 가드 — 인벤/슬롯/음식 대상 유효성(기존 2-arg 본체 L54~65 검사 이관, 문자열 계약 동일).</summary>
+        private static bool TryResolveFoodSlot(int slotIndex, out PlayerInventory inv,
+            out PlayerInventory.ItemSlot[] slots, out PlayerInventory.ItemSlot slot, out string error)
+        {
+            inv = null;
+            slots = null;
+            slot = null;
+            error = null;
+            inv = PlayerInventory.Instance;
+            if (inv == null) { error = "PlayerInventory.Instance 없음"; return false; }
+            slots = inv.GetAllSlots();
+            if (slots == null) { error = "인벤 슬롯 미초기화"; return false; }
+            if (slotIndex < 0 || slotIndex >= slots.Length) { error = $"슬롯 인덱스 범위 초과({slotIndex})"; return false; }
+
+            slot = slots[slotIndex];
+            if (slot == null || slot.item == null) { error = "빈 슬롯"; return false; }
+            if (string.IsNullOrEmpty(slot.item.id)) { error = "id 없는 아이템"; return false; }
+            if (slot.item.id.Contains(PoisonedSuffix)) { error = "이미 독 든 음식"; return false; }   // 재독 방지
+            if (slot.item.category != PlayerInventory.ItemCategory.Food) { error = "음식이 아닌 슬롯"; return false; }
+            return true;
+        }
+
+        /// <summary>[270차] 공용 본체 — 독 파생 교체 + 지정 독약 슬롯 1개 소모(기존 L75~108 로직 불변 이관).</summary>
+        private static bool ApplyPoisonCore(PlayerInventory inv, PlayerInventory.ItemSlot[] slots,
+            int slotIndex, PlayerInventory.ItemSlot poisonSlot, out string error)
+        {
+            error = null;
+
             // 독 파생 ItemData — 계약 4필드(id/displayName/category/maxStack) 교체, 나머지는 원본 승계
             // (아이콘/설명/rarity 유지 → UI 표시 연속성. 재독 방지 가드가 파생 id 중복을 차단한다)
+            var slot = slots[slotIndex];
             var original = slot.item;
             var poisoned = new PlayerInventory.ItemData
             {

@@ -44,10 +44,13 @@ namespace ProjectName.Tests.EditMode
                 "우 '건설 정보' 패널 968×882.");
             Assert.That(src, Does.Contain("RightX = 568f").Or.Contain("RightY = 78f"),
                 "우 패널 @(568,78).");
-            Assert.That(src, Does.Contain("HeaderY = 36f"), "헤더 @(64,36) — HeaderY 진실치.");
-            Assert.That(src, Does.Contain("HeaderX = 64f").Or.Contain("HeaderW = 1472f"),
-                "헤더 1472×18 @(64,36).");
-            Assert.That(src, Does.Contain("HelpY = 984f"), "도움말 @(64,984) — HelpY 진실치.");
+            // [274차 B] 프레임리스 2독립창 재구조화로 승계 — 헤더바/도움말바 소멸로 Header/Help 상수 소멸 계약.
+            Assert.That(src, Does.Not.Contain("HeaderY = 36f"),
+                "[274차 B] 프레임리스 2독립창 재구조화로 승계 — HeaderY 상수 소멸(헤더바 소멸).");
+            Assert.That(src, Does.Not.Contain("HeaderX = 64f").And.Not.Contain("HeaderW = 1472f"),
+                "[274차 B] 프레임리스 2독립창 재구조화로 승계 — HeaderX/HeaderW 상수 소멸(헤더바 소멸).");
+            Assert.That(src, Does.Not.Contain("HelpY = 984f"),
+                "[274차 B] 프레임리스 2독립창 재구조화로 승계 — HelpY 상수 소멸(도움말바 소멸).");
             Assert.That(src, Does.Contain("ApplyCanvasFit"), "ApplyCanvasFit 84차 등배수 창박스 계약.");
             Assert.That(src, Does.Contain("FigmaCanvasLayout.CanvasWidth").Or.Contain("FigmaCanvasLayout.CanvasHeight"),
                 "k=min(rootW/1920, rootH/1080) — FigmaCanvasLayout 캔버스 기준 스케일.");
@@ -403,9 +406,11 @@ namespace ProjectName.Tests.EditMode
 
             Assert.That(src, Does.Contain("[100차 F-4]"), "[100차 F-4] 마커 주석.");
 
-            // ① 재실측 확정치 — 도움말 @(64,984) 1472×20(구 14 재실측 20).
-            Assert.That(src, Does.Contain("HelpH = 20f"), "[100차 F-4] 도움말 높이 14→20 재실측치.");
-            Assert.That(src, Does.Contain("14→20 재실측치"), "[100차 F-4] 재실측 근거 주석 유지.");
+            // ① [274차 B] 프레임리스 2독립창 재구조화로 승계 — 도움말바 소멸로 HelpH 재실측 핀 소멸(2블록 축소 계약).
+            Assert.That(src, Does.Not.Contain("HelpH = 20f"),
+                "[274차 B] 프레임리스 2독립창 재구조화로 승계 — HelpH 상수 소멸(도움말바 소멸).");
+            Assert.That(src, Does.Contain("4블록→2블록 축소"),
+                "[274차 B] 프레임리스 2독립창 재구조화로 승계 — 4블록→2블록 축소 근거 주석 유지.");
 
             // ② 채움률 실측 호출 — MeasureGeometryAndDefend 사이클(개방 즉시+16/120/400ms+폴링)마다 기록.
             Assert.That(src, Does.Contain("LogContentFillRate(k);   // [100차 F-4]"),
@@ -413,19 +418,19 @@ namespace ProjectName.Tests.EditMode
             Assert.That(src, Does.Contain("private void LogContentFillRate(float k)"),
                 "[100차 F-4] 콘텐츠-창박스 정렬 검증 메서드 존재.");
 
-            // ③ 4블록 실측 — HeaderBar/LeftPanel/RightPanel/HelpBar worldBound → 창박스 대비 채움률.
-            Assert.That(src, Does.Contain("string[] blockNames = { \"HeaderBar\", \"LeftPanel\", \"RightPanel\", \"HelpBar\" };"),
-                "[100차 F-4] 4블록 명칭 — HeaderBar/LeftPanel/RightPanel/HelpBar.");
-            Assert.That(src, Does.Contain("float[] bw = { HeaderW, LeftW, RightW, HelpW };"),
-                "[100차 F-4] 설계 rect — figma 재실측 로컬 좌표(프레임 원점 차감)×k 환산.");
+            // ③ [274차 B] 2블록 실측 — LeftPanel/RightPanel worldBound → 창박스 대비 채움률(헤더/도움말 소멸 승계).
+            Assert.That(src, Does.Contain("string[] blockNames = { \"LeftPanel\", \"RightPanel\" };"),
+                "[274차 B] 프레임리스 2독립창 재구조화로 승계 — 2블록 명칭 LeftPanel/RightPanel.");
+            Assert.That(src, Does.Contain("float[] bw = { LeftW, RightW };"),
+                "[274차 B] 프레임리스 2독립창 재구조화로 승계 — 설계 rect Left/Right(figma 재실측 로컬 좌표×k 환산 유지).");
             Assert.That(src, Does.Contain("Rect designed = new Rect(box.x + bx[i] * k, box.y + by[i] * k, bw[i] * k, bh[i] * k);"),
                 "[100차 F-4] 설계 rect 산식 — 창박스 원점 + figma 좌표×k(등배수 계약 환산).");
 
             // ④ 로그 형식 — 블록별 면적 채움 % + 유니온(가로x세로 %) + 이탈 판정.
-            Assert.That(src, Does.Contain("[100차 F-4] 채움 — {fills[0]} {fills[1]} {fills[2]} {fills[3]}"),
-                "[100차 F-4] 채움 로그 — 4블록 worldBound 면적/창박스 %.");
+            Assert.That(src, Does.Contain("[100차 F-4] 채움 — {fills[0]} {fills[1]} (worldBound 면적/창박스"),
+                "[274차 B] 프레임리스 2독립창 재구조화로 승계 — 채움 로그 2블록 worldBound 면적/창박스 %.");
             Assert.That(src, Does.Contain("유니온 {(ux1 - ux0) / box.width * 100f:F0}%x{(uy1 - uy0) / box.height * 100f:F0}%"),
-                "[100차 F-4] 유니온(4블록 bbox) 선형 채움(가로x세로 %) — 영상 눈대실 직접 대비 판정값.");
+                "[100차 F-4] 유니온(2블록 bbox) 선형 채움(가로x세로 %) — 영상 눈대실 직접 대비 판정값.");
             Assert.That(src, Does.Contain("string verdict = mismatched.Count == 0 ? \"정렬\" : $\"이탈({string.Join(\",\", mismatched)})\";"),
                 "[100차 F-4] 판정 — 정렬/이탈(1.5px 초과 블록 나열 — TolPx 1.5 허용차).");
         }

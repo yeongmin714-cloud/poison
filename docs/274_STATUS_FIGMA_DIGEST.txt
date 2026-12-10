@@ -1,0 +1,379 @@
+### 83:4 character-status-panel (1920.0x1080.0) 원점(27546.0,3.0)
+  FRAME character-status-panel (0.0,0.0) 1920.0x1080.0 · fill=IMAGE,#0B0E14@1.00
+    FRAME TelemetryOverlay (240.0,48.0) 1440.0x19.0
+      TEXT SYSTEM_STATUS: ONLINE (259.2,48.0) 182.0x19.0 · fill=#484F58@1.00 · txt='SYSTEM_STATUS: ONLINE' fs14.40000057220459/400 
+      TEXT SECTOR: DEEP_GRID_ALPHA (1461.8,48.0) 199.0x19.0 · fill=#484F58@1.00 · txt='SECTOR: DEEP_GRID_ALPHA' fs14.40000057220459/400 
+    FRAME CharacterStatusPanel (672.0,72.0) 576.0x936.0 · fill=#161B22@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r14.40000057220459
+      FRAME DecalTL (672.0,72.0) 14.4x14.4
+        LINE Line (672.0,72.0) 14.4x0.0 · stroke=#58A6FF@1.00/w1.8000000715255737
+        LINE Line (672.0,72.0) 0.0x14.4 · stroke=#58A6FF@1.00/w1.8000000715255737
+      FRAME DecalTR (1233.6,72.0) 14.4x14.4
+        LINE Line (1233.6,72.0) 14.4x0.0 · stroke=#58A6FF@1.00/w1.8000000715255737
+        LINE Line (1233.6,72.0) 0.0x14.4 · stroke=#58A6FF@1.00/w1.8000000715255737
+      FRAME DecalBL (672.0,993.6) 14.4x14.4
+        LINE Line (672.0,993.6) 14.4x0.0 · stroke=#58A6FF@1.00/w1.8000000715255737
+        LINE Line (672.0,993.6) 0.0x14.4 · stroke=#58A6FF@1.00/w1.8000000715255737
+      FRAME DecalBR (1233.6,993.6) 14.4x14.4
+        LINE Line (1233.6,993.6) 14.4x0.0 · stroke=#58A6FF@1.00/w1.8000000715255737
+        LINE Line (1233.6,993.6) 0.0x14.4 · stroke=#58A6FF@1.00/w1.8000000715255737
+      FRAME PanelHeader (696.0,96.0) 528.0x52.8 · stroke=#30363D@1.00/w1.2000000476837158
+        FRAME TitleGroup (696.0,101.2) 234.0x28.0
+          TEXT Title (696.0,101.2) 95.0x28.0 · fill=#F0F6FC@1.00 · txt='상태 정보' fs24.0/700 
+          TEXT Subtitle (803.0,110.2) 127.0x17.0 · fill=#8B949E@1.00 · txt='CHARACTER STATUS' fs13.200000762939453/500 
+        FRAME CloseBtn (1192.8,99.6) 31.2x31.2 · fill=#FFFFFF@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r7.200000286102295
+          FRAME x-circle (1200.0,106.8) 16.8x16.8
+            FRAME x-circle (1201.4,108.2) 14.0x14.0
+              VECTOR Vector (1202.6,109.4) 11.7x11.7 · stroke=#8B949E@1.00/w2.4000000953674316
+      FRAME CharacterIdentitySection (696.0,168.0) 528.0x84.0 · fill=#FFFFFF@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+        FRAME RarityRow (710.4,182.4) 499.2x17.0
+          TEXT RarityText (710.4,182.4) 205.0x17.0 · fill=#BC8CFF@1.00 · txt='전설적인 에이전트 (LEGENDARY)' fs14.40000057220459/700 
+          TEXT ClassType (1122.6,182.4) 87.0x17.0 · fill=#8B949E@1.00 · txt='클래스: 뱅가드' fs14.40000057220459/400 
+        TEXT CharacterName (710.4,206.6) 499.2x31.0 · fill=#F0F6FC@1.00 · txt='코드네임: 아르테미스' fs26.400001525878906/700 
+      FRAME PortraitSection (696.0,271.2) 528.0x312.0 · fill=#0B0E14@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+        RECTANGLE CharacterPortrait (696.0,271.2) 528.0x312.0 · fill=IMAGE
+        FRAME HudOvelay (696.0,271.2) 528.0x44.8
+          TEXT SYS_SCAN_ACTIVE (710.4,285.6) 108.0x16.0 · fill=#58A6FF@1.00 · txt='SYS_SCAN_ACTIVE' fs12.0/400 
+          TEXT HP 100% (1158.6,285.6) 51.0x16.0 · fill=#58A6FF@1.00 · txt='HP 100%' fs12.0/400 
+      FRAME StatsSection (696.0,602.4) 528.0x174.4 · fill=#FFFFFF@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+        FRAME LevelBlock (710.4,616.8) 120.0x145.6 · fill=#FFFFFF@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r7.200000286102295
+          TEXT LEVEL (751.4,644.3) 38.0x15.0 · fill=#8B949E@1.00 · txt='LEVEL' fs13.200000762939453/500 
+          TEXT 85 (746.9,664.1) 47.0x50.0 · fill=#58A6FF@1.00 · txt='85' fs38.400001525878906/800 
+          TEXT EXP 94.2% (737.9,718.9) 65.0x16.0 · fill=#56E39F@1.00 · txt='EXP 94.2%' fs12.0/400 
+        FRAME CoreStatsGrid (849.6,616.8) 360.0x145.6
+          FRAME StatRow (849.6,616.8) 360.0x22.0
+            TEXT 공격력 (ATK) (849.6,618.8) 87.0x18.0 · fill=#8B949E@1.00 · txt='공격력 (ATK)' fs15.600000381469727/500 
+            TEXT +1,845 (1148.6,616.8) 61.0x22.0 · fill=#58A6FF@1.00 · txt='+1,845' fs16.80000114440918/700 
+          LINE Line (849.6,648.4) 360.0x0.0 · stroke=#30363D@1.00/w1.2000000476837158
+          FRAME StatRow (849.6,658.0) 360.0x22.0
+            TEXT 방어력 (DEF) (849.6,660.0) 86.0x18.0 · fill=#8B949E@1.00 · txt='방어력 (DEF)' fs15.600000381469727/500 
+            TEXT +1,230 (1148.6,658.0) 61.0x22.0 · fill=#F0F6FC@1.00 · txt='+1,230' fs16.80000114440918/700 
+          LINE Line (849.6,689.6) 360.0x0.0 · stroke=#30363D@1.00/w1.2000000476837158
+          FRAME StatRow (849.6,699.2) 360.0x22.0
+            TEXT 최대 체력 (HP) (849.6,701.2) 98.0x18.0 · fill=#8B949E@1.00 · txt='최대 체력 (HP)' fs15.600000381469727/500 
+            TEXT 15,400 (1148.6,699.2) 61.0x22.0 · fill=#FF7B72@1.00 · txt='15,400' fs16.80000114440918/700 
+          LINE Line (849.6,730.8) 360.0x0.0 · stroke=#30363D@1.00/w1.2000000476837158
+          FRAME StatRow (849.6,740.4) 360.0x22.0
+            TEXT 민첩성 (AGI) (849.6,742.4) 84.0x18.0 · fill=#8B949E@1.00 · txt='민첩성 (AGI)' fs15.600000381469727/500 
+            TEXT +420 (1168.6,740.4) 41.0x22.0 · fill=#F2C94C@1.00 · txt='+420' fs16.80000114440918/700 
+      FRAME SpecialStatsSection (696.0,796.0) 528.0x157.0 · fill=#FFFFFF@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+        FRAME Frame (712.8,812.8) 494.4x17.0
+          TEXT 특수 상태 게이지 (712.8,812.8) 100.0x17.0 · fill=#8B949E@1.00 · txt='특수 상태 게이지' fs14.40000057220459/700 
+          TEXT SPECIAL VITALS (1106.2,813.3) 101.0x16.0 · fill=#484F58@1.00 · txt='SPECIAL VITALS' fs12.0/400 
+        FRAME GaugeContainer (712.8,846.6) 494.4x36.4
+          FRAME Frame (712.8,846.6) 494.4x22.0
+            FRAME Frame (712.8,848.6) 139.8x18.0
+              ELLIPSE Ellipse (712.8,854.0) 7.2x7.2 · fill=#BC8CFF@1.00
+              TEXT 호감도 (Affection) (729.6,848.6) 123.0x18.0 · fill=#F0F6FC@1.00 · txt='호감도 (Affection)' fs15.600000381469727/700 
+            FRAME Frame (1088.0,846.6) 119.2x22.0
+              TEXT Lv. 4 (1088.0,846.6) 51.0x22.0 · fill=#BC8CFF@1.00 · txt='Lv. 4' fs16.80000114440918/700 
+              TEXT (신뢰 단계) (1146.2,851.6) 61.0x15.0 · fill=#8B949E@1.00 · txt='(신뢰 단계)' fs13.200000762939453/400 
+          FRAME BarBg (712.8,875.8) 494.4x7.2 · fill=#FFFFFF@1.00 · r3.6000001430511475
+            RECTANGLE BarFill (712.8,875.8) 307.2x7.2 · fill=#BC8CFF@1.00 · r3.6000001430511475
+        FRAME GaugeContainer (712.8,899.8) 494.4x36.4
+          FRAME Frame (712.8,899.8) 494.4x22.0
+            FRAME Frame (712.8,901.8) 129.8x18.0
+              ELLIPSE Ellipse (712.8,907.2) 7.2x7.2 · fill=#F2C94C@1.00
+              TEXT 중독도 (Toxicity) (729.6,901.8) 113.0x18.0 · fill=#F0F6FC@1.00 · txt='중독도 (Toxicity)' fs15.600000381469727/700 
+            FRAME Frame (1108.0,899.8) 99.2x22.0
+              TEXT 24% (1108.0,899.8) 31.0x22.0 · fill=#F2C94C@1.00 · txt='24%' fs16.80000114440918/700 
+              TEXT (안정 상태) (1146.2,904.8) 61.0x15.0 · fill=#8B949E@1.00 · txt='(안정 상태)' fs13.200000762939453/400 
+          FRAME BarBg (712.8,929.0) 494.4x7.2 · fill=#FFFFFF@1.00 · r3.6000001430511475
+            RECTANGLE BarFill (712.8,929.0) 92.4x7.2 · fill=#F2C94C@1.00 · r3.6000001430511475
+
+### 84:4 equipment-inventory-panel (1920.0x1080.0) 원점(29618.0,3.0)
+  FRAME equipment-inventory-panel (0.0,0.0) 1920.0x1080.0 · fill=IMAGE,#0B0E14@1.00
+    FRAME TelemetryOverlay (240.0,48.0) 1440.0x19.0
+      TEXT SYSTEM_STATUS: ONLINE // LOADOUT_ENGAGED: TRUE (259.2,48.0) 398.0x19.0 · fill=#484F58@1.00 · txt='SYSTEM_STATUS: ONLINE // LOADOUT_ENGAGED: TR' fs14.40000057220459/400 
+      TEXT SECTOR: DEEP_GRID_ALPHA // PORT: 0x9F4C (1323.8,48.0) 337.0x19.0 · fill=#484F58@1.00 · txt='SECTOR: DEEP_GRID_ALPHA // PORT: 0x9F4C' fs14.40000057220459/400 
+    FRAME CharacterStatusPanel (391.8,72.0) 576.0x936.0 · fill=#161B22@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r14.40000057220459
+      FRAME DecalTL (391.8,72.0) 14.4x14.4
+        LINE Line (391.8,72.0) 14.4x0.0 · stroke=#58A6FF@1.00/w1.8000000715255737
+        LINE Line (391.8,72.0) 0.0x14.4 · stroke=#58A6FF@1.00/w1.8000000715255737
+      FRAME DecalTR (953.4,72.0) 14.4x14.4
+        LINE Line (953.4,72.0) 14.4x0.0 · stroke=#58A6FF@1.00/w1.8000000715255737
+        LINE Line (953.4,72.0) 0.0x14.4 · stroke=#58A6FF@1.00/w1.8000000715255737
+      FRAME DecalBL (391.8,993.6) 14.4x14.4
+        LINE Line (391.8,993.6) 14.4x0.0 · stroke=#58A6FF@1.00/w1.8000000715255737
+        LINE Line (391.8,993.6) 0.0x14.4 · stroke=#58A6FF@1.00/w1.8000000715255737
+      FRAME DecalBR (953.4,993.6) 14.4x14.4
+        LINE Line (953.4,993.6) 14.4x0.0 · stroke=#58A6FF@1.00/w1.8000000715255737
+        LINE Line (953.4,993.6) 0.0x14.4 · stroke=#58A6FF@1.00/w1.8000000715255737
+      FRAME PanelHeader (415.8,96.0) 528.0x52.8 · stroke=#30363D@1.00/w1.2000000476837158
+        FRAME TitleGroup (415.8,101.2) 234.0x28.0
+          TEXT 상태 정보 (415.8,101.2) 95.0x28.0 · fill=#F0F6FC@1.00 · txt='상태 정보' fs24.0/700 
+          TEXT CHARACTER STATUS (522.8,110.2) 127.0x17.0 · fill=#8B949E@1.00 · txt='CHARACTER STATUS' fs13.200000762939453/500 
+        FRAME CloseBtn (912.6,99.6) 31.2x31.2 · fill=#FFFFFF@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r7.200000286102295
+          FRAME x-circle (919.8,106.8) 16.8x16.8
+            VECTOR Vector (919.8,106.8) 16.8x16.8 · stroke=#8B949E@1.00/w2.4000000953674316
+      FRAME Identity (415.8,168.0) 528.0x85.0 · fill=#FFFFFF@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+        FRAME Frame (430.2,182.4) 499.2x18.0
+          TEXT 전설적인 에이전트 (LEGENDARY) (430.2,182.4) 222.0x18.0 · fill=#BC8CFF@1.00 · txt='전설적인 에이전트 (LEGENDARY)' fs15.600000381469727/700 
+          TEXT 클래스: 뱅가드 (835.4,182.4) 94.0x18.0 · fill=#8B949E@1.00 · txt='클래스: 뱅가드' fs15.600000381469727/400 
+        TEXT 코드네임: 아르테미스 (430.2,207.6) 499.2x31.0 · fill=#F0F6FC@1.00 · txt='코드네임: 아르테미스' fs26.400001525878906/700 
+      FRAME Portrait (415.8,272.2) 528.0x312.0 · fill=#0B0E14@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+        RECTANGLE Rectangle (415.8,272.2) 528.0x312.0 · fill=IMAGE
+        FRAME HudOverlay (415.8,272.2) 528.0x44.8
+          TEXT SYS_SCAN_ACTIVE (430.2,286.6) 108.0x16.0 · fill=#58A6FF@1.00 · txt='SYS_SCAN_ACTIVE' fs12.0/400 
+          TEXT HP 100% (878.4,286.6) 51.0x16.0 · fill=#58A6FF@1.00 · txt='HP 100%' fs12.0/400 
+      FRAME Stats (415.8,603.4) 528.0x157.8 · fill=#FFFFFF@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+        FRAME Frame (430.2,617.8) 120.0x129.0 · fill=#FFFFFF@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r7.200000286102295
+          TEXT LEVEL (471.2,637.0) 38.0x15.0 · fill=#8B949E@1.00 · txt='LEVEL' fs13.200000762939453/500 
+          TEXT 85 (466.7,656.8) 47.0x50.0 · fill=#58A6FF@1.00 · txt='85' fs38.400001525878906/800 
+          TEXT EXP 94.2% (457.7,711.6) 65.0x16.0 · fill=#56E39F@1.00 · txt='EXP 94.2%' fs12.0/400 
+        FRAME StatsGrid (569.4,617.8) 360.0x104.4
+          FRAME Frame (569.4,617.8) 360.0x22.0
+            TEXT 공격력 (ATK) (569.4,619.8) 87.0x18.0 · fill=#8B949E@1.00 · txt='공격력 (ATK)' fs15.600000381469727/500 
+            TEXT +1,845 (868.4,617.8) 61.0x22.0 · fill=#58A6FF@1.00 · txt='+1,845' fs16.80000114440918/700 
+          LINE Line (569.4,649.4) 360.0x0.0 · stroke=#30363D@1.00/w1.2000000476837158
+          FRAME Frame (569.4,659.0) 360.0x22.0
+            TEXT 방어력 (DEF) (569.4,661.0) 86.0x18.0 · fill=#8B949E@1.00 · txt='방어력 (DEF)' fs15.600000381469727/500 
+            TEXT +1,230 (868.4,659.0) 61.0x22.0 · fill=#F0F6FC@1.00 · txt='+1,230' fs16.80000114440918/700 
+          LINE Line (569.4,690.6) 360.0x0.0 · stroke=#30363D@1.00/w1.2000000476837158
+          FRAME Frame (569.4,700.2) 360.0x22.0
+            TEXT 최대 체력 (HP) (569.4,702.2) 98.0x18.0 · fill=#8B949E@1.00 · txt='최대 체력 (HP)' fs15.600000381469727/500 
+            TEXT 15,400 (868.4,700.2) 61.0x22.0 · fill=#FF7B72@1.00 · txt='15,400' fs16.80000114440918/700 
+      FRAME SpecialStatsSection (415.8,780.4) 528.0x157.0 · fill=#FFFFFF@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+        FRAME Frame (432.6,797.2) 494.4x17.0
+          TEXT 특수 상태 게이지 (432.6,797.2) 100.0x17.0 · fill=#8B949E@1.00 · txt='특수 상태 게이지' fs14.40000057220459/700 
+          TEXT SPECIAL VITALS (826.0,797.7) 101.0x16.0 · fill=#484F58@1.00 · txt='SPECIAL VITALS' fs12.0/400 
+        FRAME GaugeContainer (432.6,831.0) 494.4x36.4
+          FRAME Frame (432.6,831.0) 494.4x22.0
+            FRAME Frame (432.6,833.0) 139.8x18.0
+              ELLIPSE Ellipse (432.6,838.4) 7.2x7.2 · fill=#BC8CFF@1.00
+              TEXT 호감도 (Affection) (449.4,833.0) 123.0x18.0 · fill=#F0F6FC@1.00 · txt='호감도 (Affection)' fs15.600000381469727/700 
+            FRAME Frame (807.8,831.0) 119.2x22.0
+              TEXT Lv. 4 (807.8,831.0) 51.0x22.0 · fill=#BC8CFF@1.00 · txt='Lv. 4' fs16.80000114440918/700 
+              TEXT (신뢰 단계) (866.0,836.0) 61.0x15.0 · fill=#8B949E@1.00 · txt='(신뢰 단계)' fs13.200000762939453/400 
+          FRAME BarBg (432.6,860.2) 494.4x7.2 · fill=#FFFFFF@1.00 · r3.6000001430511475
+            RECTANGLE BarFill (432.6,860.2) 307.2x7.2 · fill=#BC8CFF@1.00 · r3.6000001430511475
+        FRAME GaugeContainer (432.6,884.2) 494.4x36.4
+          FRAME Frame (432.6,884.2) 494.4x22.0
+            FRAME Frame (432.6,886.2) 129.8x18.0
+              ELLIPSE Ellipse (432.6,891.6) 7.2x7.2 · fill=#F2C94C@1.00
+              TEXT 중독도 (Toxicity) (449.4,886.2) 113.0x18.0 · fill=#F0F6FC@1.00 · txt='중독도 (Toxicity)' fs15.600000381469727/700 
+            FRAME Frame (827.8,884.2) 99.2x22.0
+              TEXT 24% (827.8,884.2) 31.0x22.0 · fill=#F2C94C@1.00 · txt='24%' fs16.80000114440918/700 
+              TEXT (안정 상태) (866.0,889.2) 61.0x15.0 · fill=#8B949E@1.00 · txt='(안정 상태)' fs13.200000762939453/400 
+          FRAME BarBg (432.6,913.4) 494.4x7.2 · fill=#FFFFFF@1.00 · r3.6000001430511475
+            RECTANGLE BarFill (432.6,913.4) 92.4x7.2 · fill=#F2C94C@1.00 · r3.6000001430511475
+    FRAME EquipmentPanel (996.6,72.0) 531.6x936.0 · fill=#161B22@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r14.40000057220459
+      FRAME DecalTL (996.6,72.0) 14.4x14.4
+        LINE Line (996.6,72.0) 14.4x0.0 · stroke=#58A6FF@1.00/w1.8000000715255737
+        LINE Line (996.6,72.0) 0.0x14.4 · stroke=#58A6FF@1.00/w1.8000000715255737
+      FRAME DecalTR (1513.8,72.0) 14.4x14.4
+        LINE Line (1513.8,72.0) 14.4x0.0 · stroke=#58A6FF@1.00/w1.8000000715255737
+        LINE Line (1513.8,72.0) 0.0x14.4 · stroke=#58A6FF@1.00/w1.8000000715255737
+      FRAME DecalBL (996.6,993.6) 14.4x14.4
+        LINE Line (996.6,993.6) 14.4x0.0 · stroke=#58A6FF@1.00/w1.8000000715255737
+        LINE Line (996.6,993.6) 0.0x14.4 · stroke=#58A6FF@1.00/w1.8000000715255737
+      FRAME DecalBR (1513.8,993.6) 14.4x14.4
+        LINE Line (1513.8,993.6) 14.4x0.0 · stroke=#58A6FF@1.00/w1.8000000715255737
+        LINE Line (1513.8,993.6) 0.0x14.4 · stroke=#58A6FF@1.00/w1.8000000715255737
+      FRAME EquipmentLoadout (996.6,72.0) 531.6x936.0
+        FRAME SectionHeader (1020.6,96.0) 483.6x52.8 · stroke=#30363D@1.00/w1.2000000476837158
+          FRAME TitleGroup (1020.6,101.2) 218.0x28.0
+            TEXT 장착 장비 (1020.6,101.2) 95.0x28.0 · fill=#F0F6FC@1.00 · txt='장착 장비' fs24.0/700 
+            TEXT LOADOUT MATRIX (1127.6,110.2) 111.0x17.0 · fill=#8B949E@1.00 · txt='LOADOUT MATRIX' fs13.200000762939453/500 
+          TEXT SYS_EQ_STABLE (1410.2,107.2) 94.0x16.0 · fill=#56E39F@1.00 · txt='SYS_EQ_STABLE' fs12.0/400 
+        FRAME EquippedSection (1020.6,168.0) 483.6x230.4 · fill=#FFFFFF@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+          TEXT 장착 중인 장비 (1035.0,182.4) 116.0x23.0 · fill=#58A6FF@1.00 · txt='장착 중인 장비' fs19.200000762939453/700 
+          FRAME EquipGrid (1048.8,217.2) 427.2x172.8
+            FRAME ItemSlot (1048.8,217.2) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+              FRAME EquipBadge (1053.6,222.0) 22.6x15.8 · fill=#58A6FF@1.00 · r3.6000001430511475
+                TEXT EQ (1058.4,224.4) 13.0x11.0 · fill=#0B0E14@1.00 · txt='EQ' fs9.600000381469727/700 
+              RECTANGLE TierStrip (1048.8,217.2) 81.6x3.6 · fill=#BC8CFF@1.00
+              FRAME helmet (1070.4,238.8) 38.4x38.4
+                FRAME hard-hat (1070.4,238.8) 38.4x38.4
+                  VECTOR Vector (1073.6,245.2) 32.0x24.0 · stroke=#8B949E@1.00/w2.4000000953674316
+              TEXT 투구 (1076.8,283.2) 18.0x11.0 · fill=#8B949E@1.00 · txt='투구' fs9.600000381469727/500 
+            FRAME ItemSlot (1135.2,217.2) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+              FRAME EquipBadge (1140.0,222.0) 22.6x15.8 · fill=#58A6FF@1.00 · r3.6000001430511475
+                TEXT EQ (1144.8,224.4) 13.0x11.0 · fill=#0B0E14@1.00 · txt='EQ' fs9.600000381469727/700 
+              RECTANGLE TierStrip (1135.2,217.2) 81.6x3.6 · fill=#1F6FEB@1.00
+              FRAME chest-armor (1156.8,238.8) 38.4x38.4
+                FRAME shirt (1156.8,238.8) 38.4x38.4
+                  VECTOR Vector (1160.4,242.0) 31.2x32.0 · stroke=#8B949E@1.00/w2.4000000953674316
+              TEXT 갑옷 (1162.6,283.2) 18.0x11.0 · fill=#8B949E@1.00 · txt='갑옷' fs9.600000381469727/500 
+            FRAME ItemSlot (1221.6,217.2) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+              FRAME EquipBadge (1226.4,222.0) 22.6x15.8 · fill=#58A6FF@1.00 · r3.6000001430511475
+                TEXT EQ (1231.2,224.4) 13.0x11.0 · fill=#0B0E14@1.00 · txt='EQ' fs9.600000381469727/700 
+              RECTANGLE TierStrip (1221.6,217.2) 81.6x3.6 · fill=#BC8CFF@1.00
+              FRAME boot (1243.2,238.8) 38.4x38.4
+                RECTANGLE Boot shaft (1251.6,244.8) 10.8x18.0 · stroke=#8B949E@1.00/w2.4000000953674316 · r3.6000001430511475
+                RECTANGLE Boot foot (1251.6,260.4) 26.4x10.8 · stroke=#8B949E@1.00/w2.4000000953674316 · r4.800000190734863
+                RECTANGLE Boot sole (1251.6,271.2) 26.4x2.4 · fill=#8B949E@1.00 · r1.2000000476837158
+              TEXT 신발 (1249.0,283.2) 18.0x11.0 · fill=#8B949E@1.00 · txt='신발' fs9.600000381469727/500 
+            FRAME ItemSlot (1308.0,217.2) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+              FRAME EquipBadge (1312.8,222.0) 22.6x15.8 · fill=#58A6FF@1.00 · r3.6000001430511475
+                TEXT EQ (1317.6,224.4) 13.0x11.0 · fill=#0B0E14@1.00 · txt='EQ' fs9.600000381469727/700 
+              RECTANGLE TierStrip (1308.0,217.2) 81.6x3.6 · fill=#8B949E@1.00
+              FRAME shield (1329.6,238.8) 38.4x38.4
+                FRAME shield (1329.6,238.8) 38.4x38.4
+                  VECTOR Vector (1336.0,242.0) 25.6x32.0 · stroke=#8B949E@1.00/w2.4000000953674316
+              TEXT 방패 (1335.4,283.2) 18.0x11.0 · fill=#8B949E@1.00 · txt='방패' fs9.600000381469727/500 
+            FRAME ItemSlot (1394.4,217.2) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+              FRAME EquipBadge (1399.2,222.0) 22.6x15.8 · fill=#58A6FF@1.00 · r3.6000001430511475
+                TEXT EQ (1404.0,224.4) 13.0x11.0 · fill=#0B0E14@1.00 · txt='EQ' fs9.600000381469727/700 
+              RECTANGLE TierStrip (1394.4,217.2) 81.6x3.6 · fill=#8B949E@1.00
+              FRAME sword (1416.0,238.8) 38.4x38.4
+                FRAME sword (1416.0,238.8) 38.4x38.4
+                  VECTOR Vector (1420.8,243.6) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+              TEXT 무기 (1421.8,283.2) 18.0x11.0 · fill=#8B949E@1.00 · txt='무기' fs9.600000381469727/500 
+            FRAME ItemSlot (1048.8,308.4) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+              FRAME EquipBadge (1053.6,313.2) 22.6x15.8 · fill=#58A6FF@1.00 · r3.6000001430511475
+                TEXT EQ (1058.4,315.6) 13.0x11.0 · fill=#0B0E14@1.00 · txt='EQ' fs9.600000381469727/700 
+              RECTANGLE TierStrip (1048.8,308.4) 81.6x3.6 · fill=#BC8CFF@1.00
+              FRAME gas-mask (1070.4,330.0) 38.4x38.4
+                ELLIPSE Mask face (1080.0,338.4) 19.2x18.0 · stroke=#8B949E@1.00/w2.4000000953674316
+                ELLIPSE Left filter (1074.0,351.6) 8.4x8.4 · stroke=#8B949E@1.00/w2.4000000953674316
+                ELLIPSE Right filter (1096.8,351.6) 8.4x8.4 · stroke=#8B949E@1.00/w2.4000000953674316
+                RECTANGLE Mask center (1088.4,348.0) 2.4x10.8 · fill=#8B949E@1.00 · r1.2000000476837158
+                RECTANGLE Left strap (1070.4,343.2) 9.6x2.4 · fill=#8B949E@1.00 · r1.2000000476837158
+                RECTANGLE Right strap (1099.2,343.2) 9.6x2.4 · fill=#8B949E@1.00 · r1.2000000476837158
+              TEXT 방독면 (1068.8,374.4) 27.0x11.0 · fill=#8B949E@1.00 · txt='방독면' fs9.600000381469727/500 
+            FRAME ItemSlot (1135.2,308.4) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+              FRAME EquipBadge (1140.0,313.2) 22.6x15.8 · fill=#58A6FF@1.00 · r3.6000001430511475
+                TEXT EQ (1144.8,315.6) 13.0x11.0 · fill=#0B0E14@1.00 · txt='EQ' fs9.600000381469727/700 
+              RECTANGLE TierStrip (1135.2,308.4) 81.6x3.6 · fill=#1F6FEB@1.00
+              FRAME syringe (1156.8,330.0) 38.4x38.4
+                FRAME briefcase (1156.8,330.0) 38.4x38.4
+                  VECTOR Vector (1160.0,333.2) 32.0x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+              TEXT 분사기 (1155.2,374.4) 27.0x11.0 · fill=#8B949E@1.00 · txt='분사기' fs9.600000381469727/500 
+            FRAME ItemSlot (1221.6,308.4) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+              FRAME EquipBadge (1226.4,313.2) 22.6x15.8 · fill=#58A6FF@1.00 · r3.6000001430511475
+                TEXT EQ (1231.2,315.6) 13.0x11.0 · fill=#0B0E14@1.00 · txt='EQ' fs9.600000381469727/700 
+              RECTANGLE TierStrip (1221.6,308.4) 81.6x3.6 · fill=#BC8CFF@1.00
+              FRAME gas-tank (1243.2,330.0) 38.4x38.4
+                FRAME atom (1243.2,330.0) 38.4x38.4
+                  VECTOR Vector (1248.0,334.8) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+              TEXT 물약 (1249.0,374.4) 18.0x11.0 · fill=#8B949E@1.00 · txt='물약' fs9.600000381469727/500 
+            FRAME ItemSlot (1308.0,308.4) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+              RECTANGLE TierStrip (1308.0,308.4) 81.6x3.6 · fill=#8B949E@1.00
+              FRAME ring (1329.6,330.0) 38.4x38.4
+                ELLIPSE Ellipse (1341.6,342.0) 14.4x14.4 · stroke=#8B949E@1.00/w2.4000000953674316
+                ELLIPSE Ellipse (1341.6,342.0) 7.2x7.2 · fill=#8B949E@1.00
+              TEXT 반지 (1335.4,374.4) 18.0x11.0 · fill=#8B949E@1.00 · txt='반지' fs9.600000381469727/500 
+            FRAME ItemSlot (1394.4,308.4) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+              RECTANGLE TierStrip (1394.4,308.4) 81.6x3.6 · fill=#8B949E@1.00
+              FRAME necklace (1416.0,330.0) 38.4x38.4
+                ELLIPSE Ellipse (1428.0,342.0) 14.4x14.4 · stroke=#8B949E@1.00/w2.4000000953674316
+                RECTANGLE Rectangle (1434.0,356.4) 2.4x7.2 · fill=#8B949E@1.00 · r1.2000000476837158
+              TEXT 목걸이 (1414.4,374.4) 27.0x11.0 · fill=#8B949E@1.00 · txt='목걸이' fs9.600000381469727/500 
+        FRAME TacticalPackSection (1020.6,417.6) 483.6x567.0 · fill=#FFFFFF@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+          FRAME SidebarHeader (1039.8,432.0) 445.2x58.2 · stroke=#30363D@1.00/w1.2000000476837158
+            TEXT 전술 배낭 (1039.8,432.0) 76.0x23.0 · fill=#F0F6FC@1.00 · txt='전술 배낭' fs19.200000762939453/700 
+            TEXT TACTICAL PACK (1039.8,459.8) 94.0x16.0 · fill=#8B949E@1.00 · txt='TACTICAL PACK' fs12.0/400 
+          FRAME InventoryGrid (1039.8,504.6) 445.2x465.6
+            FRAME InventoryRow1 (1039.8,504.6) 445.2x81.6
+              FRAME ItemSlot (1039.8,504.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1039.8,504.6) 81.6x3.6 · fill=#BC8CFF@1.00
+                FRAME zap-off (1061.4,526.2) 38.4x38.4
+                  VECTOR Vector (1064.6,529.4) 32.0x32.0 · stroke=#F0F6FC@1.00/w2.4000000953674316
+                TEXT 1 (1105.8,564.6) 8.0x17.0 · fill=#8B949E@1.00 · txt='1' fs13.200000762939453/500 
+              FRAME ItemSlot (1131.0,504.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1131.0,504.6) 81.6x3.6 · fill=#1F6FEB@1.00
+                FRAME battery (1152.6,526.2) 38.4x38.4
+                  VECTOR Vector (1155.8,535.8) 32.0x19.2 · stroke=#8B949E@1.00/w2.4000000953674316
+                TEXT 5 (1197.0,564.6) 8.0x17.0 · fill=#8B949E@1.00 · txt='5' fs13.200000762939453/500 
+              FRAME ItemSlot (1222.2,504.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1222.2,504.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME syringe (1243.8,526.2) 38.4x38.4
+                  VECTOR Vector (1247.0,529.4) 32.0x32.0 · stroke=#8B949E@1.00/w2.4000000953674316
+                TEXT 12 (1279.8,564.6) 16.0x17.0 · fill=#8B949E@1.00 · txt='12' fs13.200000762939453/500 
+              FRAME ItemSlot (1313.4,504.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1313.4,504.6) 81.6x3.6 · fill=#1F6FEB@1.00
+                FRAME atom (1335.0,526.2) 38.4x38.4
+                  VECTOR Vector (1339.8,531.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+                TEXT 2 (1379.4,564.6) 8.0x17.0 · fill=#8B949E@1.00 · txt='2' fs13.200000762939453/500 
+              FRAME ItemSlot (1404.6,504.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1404.6,504.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME shield (1426.2,526.2) 38.4x38.4
+                  VECTOR Vector (1432.6,529.4) 25.6x32.0 · stroke=#8B949E@1.00/w2.4000000953674316
+                TEXT 18 (1462.2,564.6) 16.0x17.0 · fill=#8B949E@1.00 · txt='18' fs13.200000762939453/500 
+            FRAME InventoryRow2 (1039.8,600.6) 445.2x81.6
+              FRAME ItemSlot (1039.8,600.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1039.8,600.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME backpack (1061.4,622.2) 38.4x38.4
+                  VECTOR Vector (1067.8,625.4) 25.6x32.0 · stroke=#8B949E@1.00/w2.4000000953674316
+                TEXT 7 (1105.8,660.6) 8.0x17.0 · fill=#8B949E@1.00 · txt='7' fs13.200000762939453/500 
+              FRAME ItemSlot (1131.0,600.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1131.0,600.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME droplet (1152.6,622.2) 38.4x38.4
+                  VECTOR Vector (1160.6,627.0) 22.4x30.4 · stroke=#8B949E@1.00/w2.4000000953674316
+                TEXT 9 (1197.0,660.6) 8.0x17.0 · fill=#8B949E@1.00 · txt='9' fs13.200000762939453/500 
+              FRAME ItemSlot (1222.2,600.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1222.2,600.6) 81.6x3.6 · fill=#1F6FEB@1.00
+                FRAME microchip (1243.8,622.2) 38.4x38.4
+                  VECTOR Vector (1250.2,625.4) 25.6x32.0 · stroke=#8B949E@1.00/w2.4000000953674316
+                TEXT 42 (1279.8,660.6) 16.0x17.0 · fill=#8B949E@1.00 · txt='42' fs13.200000762939453/500 
+              FRAME ItemSlot (1313.4,600.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1313.4,600.6) 81.6x3.6 · fill=#BC8CFF@1.00
+                FRAME terminal (1335.0,622.2) 38.4x38.4
+                  VECTOR Vector (1341.4,630.2) 25.6x22.4 · stroke=#8B949E@1.00/w2.4000000953674316
+              FRAME ItemSlot (1404.6,600.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1404.6,600.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME square-dashed (1426.2,622.2) 38.4x38.4
+                  VECTOR Vector (1431.0,627.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+            FRAME InventoryRow3 (1039.8,696.6) 445.2x81.6
+              FRAME ItemSlot (1039.8,696.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1039.8,696.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME square-dashed (1061.4,718.2) 38.4x38.4
+                  VECTOR Vector (1066.2,723.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+              FRAME ItemSlot (1131.0,696.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1131.0,696.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME square-dashed (1152.6,718.2) 38.4x38.4
+                  VECTOR Vector (1157.4,723.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+              FRAME ItemSlot (1222.2,696.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1222.2,696.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME square-dashed (1243.8,718.2) 38.4x38.4
+                  VECTOR Vector (1248.6,723.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+              FRAME ItemSlot (1313.4,696.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1313.4,696.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME square-dashed (1335.0,718.2) 38.4x38.4
+                  VECTOR Vector (1339.8,723.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+              FRAME ItemSlot (1404.6,696.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1404.6,696.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME square-dashed (1426.2,718.2) 38.4x38.4
+                  VECTOR Vector (1431.0,723.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+            FRAME InventoryRow4 (1039.8,792.6) 445.2x81.6
+              FRAME ItemSlot (1039.8,792.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1039.8,792.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME square-dashed (1061.4,814.2) 38.4x38.4
+                  VECTOR Vector (1066.2,819.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+              FRAME ItemSlot (1131.0,792.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1131.0,792.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME square-dashed (1152.6,814.2) 38.4x38.4
+                  VECTOR Vector (1157.4,819.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+              FRAME ItemSlot (1222.2,792.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1222.2,792.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME square-dashed (1243.8,814.2) 38.4x38.4
+                  VECTOR Vector (1248.6,819.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+              FRAME ItemSlot (1313.4,792.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1313.4,792.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME square-dashed (1335.0,814.2) 38.4x38.4
+                  VECTOR Vector (1339.8,819.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+              FRAME ItemSlot (1404.6,792.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1404.6,792.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME square-dashed (1426.2,814.2) 38.4x38.4
+                  VECTOR Vector (1431.0,819.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+            FRAME InventoryRow5 (1039.8,888.6) 445.2x81.6
+              FRAME ItemSlot (1039.8,888.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1039.8,888.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME square-dashed (1061.4,910.2) 38.4x38.4
+                  VECTOR Vector (1066.2,915.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+              FRAME ItemSlot (1131.0,888.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1131.0,888.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME square-dashed (1152.6,910.2) 38.4x38.4
+                  VECTOR Vector (1157.4,915.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+              FRAME ItemSlot (1222.2,888.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1222.2,888.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME square-dashed (1243.8,910.2) 38.4x38.4
+                  VECTOR Vector (1248.6,915.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+              FRAME ItemSlot (1313.4,888.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1313.4,888.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME square-dashed (1335.0,910.2) 38.4x38.4
+                  VECTOR Vector (1339.8,915.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316
+              FRAME ItemSlot (1404.6,888.6) 81.6x81.6 · fill=#21262D@1.00 · stroke=#30363D@1.00/w1.2000000476837158 · r9.600000381469727
+                RECTANGLE TierStrip (1404.6,888.6) 81.6x3.6 · fill=#8B949E@1.00
+                FRAME square-dashed (1426.2,910.2) 38.4x38.4
+                  VECTOR Vector (1431.0,915.0) 28.8x28.8 · stroke=#8B949E@1.00/w2.4000000953674316

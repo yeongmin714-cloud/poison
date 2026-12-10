@@ -144,7 +144,7 @@ public class GameSetup : MonoBehaviour
     ///       (AmbianceBrightener/MoodProfileSetup/LightShaftBillboard).
     /// 생략: SetupPlayerComponents / 동적 잔디(IdyllicGrassCover) / 낚시(FishingSystem) /
     ///       영지(TerritoryBuilder) / 게임플레이 시스템 생성(MonsterSpawner·HUD·BuffManager·
-    ///       EventSystem·MinimapUI·LoadingManager).
+    ///       EventSystem·LoadingManager).
     /// 비활성화: 씬에 실존하는 MonsterSpawner(생성하지 않고 찾아서만 SetActive(false)).
     /// 카메라/조명/GlobalVolume/지형/물/환경 오브젝트는 전혀 건드리지 않는다.
     /// </summary>
@@ -190,7 +190,7 @@ public class GameSetup : MonoBehaviour
 
     /// <summary>
     /// SetupWorldComponents의 지형 비주얼 부분만 추출한 것 (TerrainOnly 모드 전용).
-    /// MonsterSpawner/HUD/BuffManager/EventSystem/MinimapUI/LoadingManager 생성은 포함하지 않는다.
+    /// MonsterSpawner/HUD/BuffManager/EventSystem/LoadingManager 생성은 포함하지 않는다.
     /// </summary>
     private void SetupTerrainVisualComponents()
     {
@@ -1116,13 +1116,7 @@ public class GameSetup : MonoBehaviour
             Debug.Log("[GameSetup] ✅ EventSystem 생성 (InputSystemUIInputModule)");
         }
 
-        // MinimapUI
-        if (FindAnyObjectByType<MinimapUI>() == null)
-        {
-            var mmGO = new GameObject("MinimapUI");
-            mmGO.AddComponent<MinimapUI>();
-            Debug.Log("[GameSetup] ✅ MinimapUI 생성");
-        }
+        // [273차 후속] 구식 uGUI 미니맵(MinimapUI — 온도/소음 게이지·날씨 아이콘 포함) 은퇴 — MinimapUTK(272차 리스킨) 단일 소스화, 이중 렌더 해소. GuardSquadHotbarUTK 은퇴 선례 준용.
 
         // TerrainTextureApplier (Ground에 자동 부착)
         if (FindAnyObjectByType<TerrainTextureApplier>() == null)

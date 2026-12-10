@@ -54,10 +54,13 @@ namespace ProjectName.Tests.EditMode
 
             string guardBody = src.Substring(guardIdx, monsterIdx - guardIdx);
             string monsterBody = src.Substring(monsterIdx, duelistIdx - monsterIdx);
-            Assert.That(guardBody, Does.Contain("slot.estHeight = NameH + BarH + 4f;"),
-                "병사 2행 기준 수식 존재");
-            Assert.That(monsterBody, Does.Contain("slot.estHeight = NameH + BarH + 4f;"),
-                "몬스터 estHeight = 병사 2행 기준 동일");
+            // [273차 B1 핀 진화] 병사도 몬스터 명판(원장 371:2) 승계 — estHeight가 병사 2행(NameH 기준)에서
+            //   명판 기준(MonsterPlateH + BarH + 4f)으로 승계. BindGuard/BindMonster가 동일 수식 공유.
+            //   구 [80차] 병사 2행 기준 수식(NameH + BarH + 4f)은 제거계약으로 승계(근거: 스펙 docs/273_ROUND_SPEC.md §3).
+            Assert.That(guardBody, Does.Contain("slot.estHeight = MonsterPlateH + BarH + 4f;"),
+                "[273차 B1] 병사 estHeight = 몬스터 명판 기준 승계(구 NameH 2행 기준 폐지)");
+            Assert.That(monsterBody, Does.Contain("slot.estHeight = MonsterPlateH + BarH + 4f;"),
+                "몬스터 estHeight = 명판 기준(기존 핀 승계)");
             Assert.That(monsterBody, Does.Not.Contain("+ 60f"),
                 "부가 스탯 행 확장 여유 잔존 금지");
         }

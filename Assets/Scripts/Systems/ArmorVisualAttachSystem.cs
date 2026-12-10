@@ -31,6 +31,11 @@ namespace ProjectName.Systems
         const float BonePollTimeoutSec = 5f;                      // 본 도착 폴링 최대 대기
         const float BonePollIntervalSec = 0.5f;                   // 폴링 간격
         const float SubscribeWaitTimeoutSec = 10f;                // EquipmentManager 부트 대기 상한
+        // [272차] Armor 전방 보정량 — [261차] 정렬이 갑옷 경계중심을 Spine 본 원점(등줄기 — Probe272 실측
+        //   플레이어루트 기준 fwd=-91.7mm)에 0오프셋 스냅하므로, 정렬 직후 플레이어 전방축으로 밀어준다.
+        //   §218 FitBodyGearPosition Armor 전방 0.10 선례(가드 GuardVisualAttachSystem ArmorAnchorFwdRatio
+        //   — "갑옷 전방 당깨기(캐릭터 전방)")의 플레이어 판 수치(실측 91.7mm 상쇄 목표 0.09m).
+        const float ArmorForwardOffset = 0.09f;
 
         // ── 슬롯별 부착 포즈 튜닝 테이블 (초기 대략값 — Play 판정 후 로그 보고 튜닝) ──
         //   LocalPos  : 본 기준 부착 로컬 좌표 / LocalEuler: 부착 회전(Euler) / Scale: 균등 스케일.
@@ -69,6 +74,20 @@ namespace ProjectName.Systems
         EquipmentManager _subscribedTo;
         /// <summary>[TEST26-67차] 싱글턴 — Watchdog 파괴 감지용.</summary>
         public static ArmorVisualAttachSystem Instance { get; private set; }
+
+        /// <summary>[272차 D] 은신 장비 완전 은닉(StealthSystem)용 부착 비주얼 루트 스냅샷 —
+        /// 슬롯별 부착 GLB 루트(_slotVisuals)를 null 필터해 스냅샷 반환(Weapon 슬롯은 WeaponEquipManager
+        /// 소유라 여기 미포함 — 기존 스킵 계약 무손상). 같은 어셈블리 내부 추적의 읽기 전용 노출 —
+        /// 272차 지시서 D "public getter 부재 시 신설" 계약.</summary>
+        public System.Collections.Generic.List<GameObject> GetAttachedVisualRoots()
+        {
+            var roots = new System.Collections.Generic.List<GameObject>();
+            foreach (var kv in _slotVisuals)
+                if (kv.Value != null)
+                    foreach (var v in kv.Value)
+                        if (v != null) roots.Add(v);
+            return roots;
+        }
 
         // ===== 초기화 =====
 
@@ -833,6 +852,9 @@ namespace ProjectName.Systems
                 //   (260차 FitDump Armor y=−0.505m 하방 편차 — 안장 정렬 선례 적용). Armor 분기 1점(타 슬롯 무변경).
                 if (slot == EquipmentManager.EquipmentSlot.Armor)
                     AlignArmorVisualToBone(visual, bone);
+                // [272차] Armor 전방 보정(1회) — 위 [261차] 0오프셋 스냅 직후에만 적용(Armor 분기 한정, 타 슬롯 무변경).
+                if (slot == EquipmentManager.EquipmentSlot.Armor)
+                    ApplyArmorForwardOffset(visual, bone);
                 if (worldAnchor.HasValue) { lastAnchorWorld = worldAnchor.Value; hasAnchor = true; }
 
                 AddVisual(slot, visual);
@@ -914,7 +936,7 @@ namespace ProjectName.Systems
         /// <summary>[무번호 29-P11] 슬롯 크기 트림 — 사용자 Play 피드백(14:41 "헬멧 조금 더 크게").
         ///   원값 잠금(ArmorVisualFitGuardTests: 0.34f×BodyScale) 무손상 — 트림은 읽기 배수 경로.
         ///   부착 정규화와 P6 재정규화가 동일 GetTargetSize를 쓰므로 양쪽 일관 적용.</summary>
-        internal const float HelmetSizeTrim = 1.25f;   // [무번호 29-P12] +25% — "여전히 작다" 2차 트림(1차 1.15 승격)
+        internal const float HelmetSizeTrim = 1.0f;   // [269차] 29-P12 +25% 트림 승계 폐기 — 268차 skinK 본봉투 정정과 이중 곱됨(실측 0.841m=목표 0.67×1.255). Probe260+vision 2/5 근거.
         // [268차] 방패 트림 — 사용자 보고 "장비가 제대로 부착이 안되어있다" + Probe260 실측(방패 2.015m = 캐릭터 상체 전체 가림)
         //   + vision 판정("유독 크고 팔에서 떠 있는 느낌"). 0.85×BodyScale 체인이 탑승 거대화 보정과 곱해져
         //   과대 착지 — 0.55 배수로 실착 크기 축소(Phase 2 루프: 재프로브→vision 재판정→미달 시 재트림).
@@ -1117,6 +1139,28 @@ namespace ProjectName.Systems
             Vector3 after = AggregateVisualBounds(visual) is Bounds afterB ? afterB.center - bone.position : before;
             Debug.Log($"[261차][ArmorAlign] slot=armor before=({before.x:F3},{before.y:F3},{before.z:F3}) |offset|={before.magnitude:F3}m"
                 + $" after=({after.x:F3},{after.y:F3},{after.z:F3}) |offset|={after.magnitude:F3}m (bone={bone.name})");
+        }
+
+        /// <summary>
+        /// [272차] Armor 전방 보정 — [261차] ArmorAlign(경계중심=Spine 본 원점 0오프셋 스냅) 직후 1회.
+        /// 근거: Probe272 실측 — Spine 본 원점이 등줄기(플레이어루트 기준 fwd=-91.7mm)라 0오프셋 스냅만으로는
+        /// 갑옷이 몸통 중심보다 등 쪽에 안착(Probe272_gear.png 시각 확인). §218 FitBodyGearPosition Armor
+        /// 전방 0.10 선례(GuardVisualAttachSystem ArmorAnchorFwdRatio — "갑옷 전방 당깨기(캐릭터 전방)")를
+        /// 플레이어 판으로 이식: 부착 시점 플레이어 월드 전방(+Y 평탄화 — TryGetPlayerPlacement 규약)에
+        /// ArmorForwardOffset을 곱해 부착 본(부모) 로컬 벡터로 역변환 후 localPosition에 가산 —
+        /// 플레이어 회전과 무관하게 '전방' 성립. 호출부: InstantiateAttached Armor 분기 1곳뿐(멱등). 타 슬롯 무변경.
+        /// </summary>
+        static void ApplyArmorForwardOffset(GameObject visual, Transform bone)
+        {
+            if (visual == null || bone == null) return;
+            if (!TryGetPlayerPlacement(out _, out Vector3 fwd, out _))
+                fwd = bone.root != null ? bone.root.forward : Vector3.forward; // 태그 미발견 폴백 — 아바타 루트 전방
+            Vector3 deltaWorld = fwd * ArmorForwardOffset;
+            var parent = visual.transform.parent; // 부착 경로상 부모=부착 본(bone) — [261차] AlignArmorVisualToBone과 동일 역변환 기준
+            Vector3 deltaLocal = parent != null ? parent.InverseTransformVector(deltaWorld) : deltaWorld; // 부모 부재(월드 루트)면 localPosition==worldPosition
+            visual.transform.localPosition += deltaLocal;
+            Debug.Log($"[272차][ArmorFwd] slot=armor 전방 +{ArmorForwardOffset:F2}m 보정 — fwd=({fwd.x:F2},{fwd.y:F2},{fwd.z:F2})"
+                + $" localDelta=({deltaLocal.x:F3},{deltaLocal.y:F3},{deltaLocal.z:F3}) (bone={bone.name})");
         }
 
         /// <summary>

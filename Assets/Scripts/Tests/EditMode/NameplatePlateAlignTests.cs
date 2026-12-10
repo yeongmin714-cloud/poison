@@ -72,22 +72,24 @@ namespace ProjectName.Tests.EditMode
         [Test]
         public void Monster_HpFill_Uses_Soldier_Gradient_Contract_179()
         {
-            // [무번호 179] 몬스터 체력바 = 병사 체력바 동일 계약 — RefreshMonster의 fill 배경이
-            // RefreshGuard와 동일한 병사 그라디언트(청록·초록 + HP<30% 주황·적 경고)를 사용한다.
+            // [272차 핀 진화] [271차]에서 몬스터 fill이 그라디언트에서 #FF0000 단일(원장 101:5)로 전환 —
+            //   구 [무번호 179] 그라디언트 공용 계약(ratio<0.3f 경고 스위치·_gradGuardWarn/_gradGuard)은 제거계약으로 승계.
             var src = S();
             Assert.That(src, Does.Contain(
-                    "// [무번호 179] 몬스터 체력바 = 병사 체력바 동일 계약 — 청록·초록 그라디언트 + HP<30% 주황·적 경고"),
-                "[179] 몬스터 체력바 병사 동일 계약 마커 주석");
+                    "// [271차] 몬스터=병사 공통 원장 101:5 fill #FF0000 단일 — [무번호 179] 그라디언트 경고 대체"),
+                "[271차] 몬스터 체력바 #FF0000 단일 전환 마커 주석(NameplateOverlayUTK.cs:565 실측)");
             int monsterIdx = src.IndexOf("private void RefreshMonster", System.StringComparison.Ordinal);
             int refreshNpcIdx = src.IndexOf("private void RefreshNpc", System.StringComparison.Ordinal);
             Assert.That(monsterIdx, Is.GreaterThanOrEqualTo(0), "RefreshMonster 존재");
             Assert.That(refreshNpcIdx, Is.GreaterThan(monsterIdx), "RefreshNpc 순서 확인용");
             string monsterBody = src.Substring(monsterIdx, refreshNpcIdx - monsterIdx);
-            // 병사와 동일한 경고 전환 이원화(_gradGuardWarn / _gradGuard)
-            Assert.That(monsterBody, Does.Contain("ratio < 0.3f"), "[179] 몬스터 경고 임계 동일(HP<30%)");
-            Assert.That(monsterBody, Does.Contain("UTKTextureSafe.ToBackground(_gradGuardWarn)"), "[179] 경고 그라디언트 = 병사 Warn 공용");
-            Assert.That(monsterBody, Does.Contain("UTKTextureSafe.ToBackground(_gradGuard)"), "[179] 정상 그라디언트 = 병사 Guard 공용");
-            // 구 플랫 적색 잔존 금지
+            // 구 그라디언트 경고 계약 3건 제거계약 — 선언부/문 형태 접두 매칭(주석 내 토큰 오탐 방지)
+            Assert.That(monsterBody, Does.Not.Contain("style.backgroundImage = ratio < 0.3f"),
+                "[271차] 몬스터 경고 임계 삼항 조건 제거(#FF0000 단일 — 생성 시 지정, 프레임 갱신 불필요)");
+            Assert.That(monsterBody, Does.Not.Contain("Texture2D _gradGuardWarn"),
+                "[271차] 구 경고 그라디언트 필드 선언 부재(구 [179] Warn 공용 폐기)");
+            Assert.That(monsterBody, Does.Not.Contain("Texture2D _gradGuard"),
+                "[271차] 구 정상 그라디언트 필드 선언 부재(구 [179] Guard 공용 폐기)");
             Assert.That(monsterBody, Does.Not.Contain("0xE5 / 255f"), "[179] 구 플랫 #E53E3E 잔존 금지");
             Assert.That(src, Does.Not.Contain("_gradMonster"), "[179] 소비처 없는 몬스터 적색 그라디언트 사자산 제거");
         }

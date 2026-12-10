@@ -10,7 +10,9 @@ namespace ProjectName.Tests.EditMode
     /// <summary>
     /// [255차 P5-STATUS] StatusWindowUTK — Figma 83:4/84:4 섹션 기하 정합 + 가독성 수리 계약.
     /// 진실원: docs/figma_gap_255/truth-values.md §5 (83:4 CharacterStatusPanel 576×936 · 84:4 조합 + EquipmentPanel 531.6×936).
-    /// 가독성 기준: 251차 플루언트 토큰(제목 22/부제 14.4/버튼 15.6/푸터 12) + §5 텍스트 높이 역산(21px≈fs14 · 31px≈fs22 · 17px≈fs12).
+    /// [274차 D] 진실원 갱신 — docs/274_STATUS_FIGMA_DIGEST.txt(단일 진실): 제목 fs24/700(83:21·103·84:175)·
+    /// 부제 fs13.2/500(83:22·104·84:176) 원장 복원(255차 22/14.4 편차는 사용자 근거 부재로 원장 복원).
+    /// 가독성 기준: 플루언트 토큰(제목 24/부제 13.2/버튼 15.6[면제 — 원장 텍스트 fs 부재]/푸터 12) + §5 텍스트 높이 역산.
     /// 표시 로직 무손상 계약(20행) 하 — 본 테스트는 스타일 수치 핀 전용이며 P키 토글·route 전환 로직을 건드리지 않는다.
     /// </summary>
     public class StatusFigma255Tests
@@ -44,11 +46,11 @@ namespace ProjectName.Tests.EditMode
             Assert.AreEqual(157.8f, StatusWindowUTK.Figma255.CompStatsHeight);    // 84:4 Stats 528×157.8
             Assert.AreEqual(104.4f, StatusWindowUTK.Figma255.CompStatsGridHeight);// StatsGrid 360×104.4
             Assert.AreEqual(26.1f, StatusWindowUTK.Figma255.CompStatsRowHeight);  // 104.4/4 — 구분선 없음
-            // 가독성 플루언트 토큰(251차)
-            Assert.AreEqual(22f, StatusWindowUTK.Figma255.FontTitleFluent);
-            Assert.AreEqual(14.4f, StatusWindowUTK.Figma255.FontSubtitleFluent);
-            Assert.AreEqual(15.6f, StatusWindowUTK.Figma255.FontButtonFluent);
-            Assert.AreEqual(12f, StatusWindowUTK.Figma255.FontFooterFluent);
+            // 가독성 플루언트 토큰 — [274차 D] 원장 복원(제목 24/부제 13.2 = digest fs24.0/700·fs13.2/500)
+            Assert.AreEqual(24f, StatusWindowUTK.Figma255.FontTitleFluent);       // [274차 D] 22→24 원장 복원 — digest 83:21·103·84:175
+            Assert.AreEqual(13.2f, StatusWindowUTK.Figma255.FontSubtitleFluent);  // [274차 D] 14.4→13.2 원장 복원 — digest 83:22·104·84:176
+            Assert.AreEqual(15.6f, StatusWindowUTK.Figma255.FontButtonFluent);    // [274차 D] 면제 — 원장 CloseBtn 벡터 아이콘, 텍스트 fs 진실치 부재
+            Assert.AreEqual(12f, StatusWindowUTK.Figma255.FontFooterFluent);      // digest 83:61·84:138·84:177 fs12.0/400 정합
         }
 
         // ── ② 기하 파생 정합 — 카드/그리드 합이 Figma 진실치와 닫히는가 ────────
@@ -144,12 +146,15 @@ namespace ProjectName.Tests.EditMode
                 VisualElement status = host.Q<VisualElement>("CharacterStatusPanel");
                 Assert.That(status, Is.Not.Null);
 
-                // 제목 22 — "상태 정보"(패널 헤더+컴포지션 타이틀)·"장착 장비"(EP 헤더 — 형제 패널 포함 루트 조회)
+                // 제목 24 — [274차 D] 원장 복원(digest fs24.0/700) — "상태 정보"(패널 헤더+컴포지션 타이틀)·"장착 장비"(EP 헤더 — 형제 패널 포함 루트 조회)
                 AssertLabels(host, "상태 정보", StatusWindowUTK.Figma255.FontTitleFluent);
                 AssertLabels(host, "장착 장비", StatusWindowUTK.Figma255.FontTitleFluent);
-                // 부제 14.4 — 영문 서브타이틀(구 13.2 이탈 수리)
+                // 부제 13.2 — [274차 D] 원장 복원(digest fs13.2/500)
                 AssertLabels(host, "CHARACTER STATUS", StatusWindowUTK.Figma255.FontSubtitleFluent);
                 AssertLabels(host, "LOADOUT MATRIX", StatusWindowUTK.Figma255.FontSubtitleFluent);
+                // [274차 D] 특수헤더 색 핀 — 좌 #8B949E / 우 #484F58(digest 84:137/138 — statusOnly route [144차 #41]과 정합, comp route 이탈 수리)
+                AssertLabelColors(host, "특수 상태 게이지", new Color32(0x8B, 0x94, 0x9E, 0xFF));
+                AssertLabelColors(host, "SPECIAL VITALS", new Color32(0x48, 0x4F, 0x58, 0xFF));
                 // 버튼 15.6 — 닫기 버튼 전부(구 미지정≈12 이탈 수리)
                 var closeButtons = new List<Button>();
                 host.Query<Button>("StatusCloseButton").ForEach(closeButtons.Add);
@@ -181,7 +186,7 @@ namespace ProjectName.Tests.EditMode
             // 84:4 조합 route 분기 핀
             StringAssert.Contains("compStats.style.height = Figma255.CompStatsHeight;", src);
             StringAssert.Contains("compGrid.style.height = Figma255.CompStatsGridHeight;", src);
-            // 가독성 토큰 소비 — FontTitleLarge/FontSubtitle 잔존 금지(24/13.2 이탈 수리)
+            // 가독성 토큰 소비 — [274차 D] Figma255 상수 경유 계약(원장 24/13.2 복원 후에도 리터럴 인라인 금지)
             StringAssert.Contains("Figma255.FontTitleFluent", src);
             StringAssert.Contains("Figma255.FontSubtitleFluent", src);
             StringAssert.DoesNotContain("MkLabel(\"상태 정보\", 24f,", src);
@@ -211,6 +216,16 @@ namespace ProjectName.Tests.EditMode
             Assert.That(labels.Count, Is.GreaterThanOrEqualTo(1), $"'{text}' 라벨 부재 — 트리 계약 훼손.");
             foreach (Label label in labels)
                 Assert.AreEqual(expectedFontSize, label.style.fontSize.value.value, $"'{text}' 폰트 크기");
+        }
+
+        /// <summary>[274차 D] 라벨 전경색 핀 — digest fill 진실치 1:1 대조용 헬퍼.</summary>
+        private static void AssertLabelColors(VisualElement root, string text, Color32 expectedColor)
+        {
+            var labels = new List<Label>();
+            root.Query<Label>().ForEach(l => { if (l.text == text) labels.Add(l); });
+            Assert.That(labels.Count, Is.GreaterThanOrEqualTo(1), $"'{text}' 라벨 부재 — 트리 계약 훼손.");
+            foreach (Label label in labels)
+                Assert.AreEqual((Color)expectedColor, label.style.color.value, $"'{text}' 폰트 색");
         }
 
         private static float RelativeLuminance(Color32 c)

@@ -196,7 +196,7 @@ namespace ProjectName.Systems
         private const float ExhaustionDuration = 20f;
         private const float FractureDuration = 90f;
         private const float DazeDuration = 8f;
-        private const float HungerDuration = 600f;       // 갱신형 — 24h 미식 동안 remaining 600 유지
+        private const float HungerDuration = 600f;       // 갱신형 — 6h 미식 초과 구간 동안 remaining 600 유지 [270차]
         private const float BurnDuration = 4f;
         private const float HypothermiaDuration = 15f;
         private const float TerrorDuration = 6f;
@@ -232,7 +232,8 @@ namespace ProjectName.Systems
         private const float DrunkennessMissChance = 0.1f;
         private const float ComboMissClamp = 0.8f;
         private const float HungerStaminaMaxMultiplier = 0.7f; // 스태 최대 −30%
-        private const float HungerGameSeconds = 86400f;        // 24h(게임초) — TimeManager.GameTime 스케일
+        private const float GameDaySeconds = 86400f;        // 게임 하루(초) — TimeManager.GameTime 랩 주기 [270차]
+        private const float HungerGameSeconds = 21600f;     // 6 게임시간 미식 한계 — 사용자 확정 [270차]
         private const float HungerSleepReliefFactor = 0.6f;    // 수면 시 Hunger remaining 60%(§1 "remaining 60%로 절반")
         private const float InfectionDelaySeconds = 30f;       // 출혈/골절 미치료 경과 임계
 
@@ -385,7 +386,7 @@ namespace ProjectName.Systems
             }
             float step = gameNow - _prevGameTime;
             _prevGameTime = gameNow;
-            if (step < 0f) step += HungerGameSeconds; // GameTime [0,86400) 자정 랩 정규화
+            if (step < 0f) step += GameDaySeconds; // GameTime [0,86400) 자정 랩 정규화 [270차]
             _gameSecondsSinceMeal += Mathf.Max(0f, step);
             if (_gameSecondsSinceMeal >= HungerGameSeconds)
                 AddEffect(StatusEffectId.Hunger, HungerDuration); // 갱신형 — 미식 지속 중 remaining 600 리셋(§1/§2)

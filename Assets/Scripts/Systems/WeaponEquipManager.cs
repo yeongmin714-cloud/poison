@@ -47,6 +47,7 @@ namespace ProjectName.Systems
             //   mesh 정점을 직접 슬라이스 분석한다. 0=off(기존 경로), 1=중앙 그립(활), 2=가드/창날 기준(검/창).
             public byte GripStrategy;
             public float GripGuardFactor;   // 전략 2: 최대 단면(가드/창날)→손잡이 끝 진행 계수(검 0.5, 창 0.75)
+            public float GripTrimT;         // [270차 H-2/H-3] DATA 경로 gripT 폼멸 방향 트림(스팬 fraction) — 0=off, wood_sword 0.30(전장 30%≈0.27m, 루프 1+2회차 합산)
         }
 
         /// <summary>bounds 지정축 성분 추출 헬퍼 (그립부/피벗 위치 판정용).</summary>
@@ -138,7 +139,11 @@ namespace ProjectName.Systems
             // [TEST26-67차] GripStrategy 2 = 정점 슬라이스 분석(최대 단면=가드/창날 → 손잡이 방향 factor 진행 지점의
             //   정점 무게중심을 그립점). GLB 정점 파싱 실측: 검은 x≈0 가드(단면 0.46), x>0.3 손잡이(0.14~0.2),
             //   x<-0.3 칼날(0.33, 끝 테이퍼) / 창은 z≈-0.9 창날(0.09), 나머지 샤프트(0.03~0.05).
-            { "wood_sword", new GripPose { LocalPos = Vector3.zero, LocalEuler = new Vector3(0f, 0f, 90f),    TargetLen = 0.9f, GripClampMax = 0.5f, IdOverride = true, GripStrategy = 3, GripGuardFactor = 0.5f } },
+            // [270차 H-2/H-3] 사용자 지시 — 그립 접점을 손잡이 중앙으로: H-1 근접 캡처 판정(손=손잡이 상단~칼날 뿌리)에 따라
+            //   전장 15~20% 폼멸 방향 이동 → GripTrimT=0.175(스팬 17.5%≈0.157m/전장 0.9m). wood_sword id 전용(타 검 회귀 방지).
+            //   [270차] 루프 2회차 — 1회차(0.175, gripT 0.45→0.28) 후 근접 캡처에서 손이 여전히 손잡이 상단~가드 경계 잔존,
+            //   폼멸 방향 추가 10~15% 이동 필요(손잡이 하단 여유 과다) → 0.175+0.13 합산치 0.30(전장 30%) 적용.
+            { "wood_sword", new GripPose { LocalPos = Vector3.zero, LocalEuler = new Vector3(0f, 0f, 90f),    TargetLen = 0.9f, GripClampMax = 0.5f, IdOverride = true, GripStrategy = 3, GripGuardFactor = 0.5f, GripTrimT = 0.30f } },
             { "wood_bow",   new GripPose { LocalPos = Vector3.zero, LocalEuler = new Vector3(0f, 90f, 0f),    TargetLen = 1.0f, GripClampMax = 1.0f, IdOverride = true, GripStrategy = 3 } },
             // [TEST28-69차] 단검 — id 테이블 미등록으로 구 bounds 경로(손↔중심 0.206m 실측)를 탔던 것 수리
             { "wood_dagger", new GripPose { LocalPos = Vector3.zero, LocalEuler = new Vector3(0f, 0f, 90f),   TargetLen = 0.45f, GripClampMax = 0.5f, IdOverride = true, GripStrategy = 3, GripGuardFactor = 0.6f } },
@@ -156,6 +161,10 @@ namespace ProjectName.Systems
         // 최장축=그립축 판정이 노이즈에 지배됨(목검 GLB bounds (1.41,1.43,1.29) 실측 사례).
         // 미달 시 bounds 기반 오프셋/스케일 보정을 스킵하고 타입별 GripPose 테이블 포즈를 그대로 사용.
         const float BoundsTrustMinRatio = 1.15f;
+        // [272차] 그립 갭 자가진단 문턱 — Sword DATA 정렬 완료 후 손 원점↔메시 최근접점(정점 실측)이 이 값 이상이면
+        //   그립 앵커 보정 1회. Probe272 f600 wood_sword 팁-끝 진단 min=0.18m는 AABB 코너 프록시라 실측 최근접점
+        //   기준으로 재판정 — 정상 그립(스냅 폐곡관계)은 표면 근접 <0.05m로 미발화(과보정 방지).
+        const float GripGapFixThreshold = 0.05f;
 
         // ── 신규 full-id(weapon_{type}_{tier}) → Resources GLB명 결정 테이블 ──
         // GblItemIconRenderer._itemToModel과 동일 규칙(2026-09-11). dagger 등 suffix 분기가
@@ -461,6 +470,40 @@ namespace ProjectName.Systems
                             }
                         }
                     }
+                    // [272차] 그립 갭 자가진단(GripGapFix) — Sword DATA 정렬+뒤집힘 재판정 완료 '후' 최종 상태를
+                    //   장착 1회당 1회 측정한다. 손 원점↔메시 최근접점(대표 메시 정점 실측 — 팁-끝 진단의
+                    //   AABB 코너 프록시와 달리 실제 표면 근접도)이 GripGapFixThreshold 이상이면 최근접
+                    //   영역이 손 원점에 오도록 그립 앵커를 보정한다. 근거: Probe272 f600 wood_sword
+                    //   localPos=(-0.155,0.155,0.161)·코너 min=0.18m — 다만 손↔bounds중심 0.327m ≈ 설계
+                    //   0.315m(gripT=0.15 손잡이 중앙)로 그립 스냅 자체는 폐곡관계 정확 → 근원(gripT/축 매핑)
+                    //   수정이 아닌 최종 상태 자가진단으로 실측 갭만 보정(정상 그립은 미발화 — 과보정 방지).
+                    if (pose.PoseType == WeaponType.Sword)
+                    {
+                        var mfGap = weapon.GetComponentInChildren<MeshFilter>(true);
+                        var meshGap = mfGap != null ? mfGap.sharedMesh : null;
+                        var vertsGap = meshGap != null ? meshGap.vertices : null;
+                        if (vertsGap != null && vertsGap.Length > 0)
+                        {
+                            Vector3 closestW = Vector3.zero;
+                            float closestD = float.MaxValue;
+                            foreach (var vGap in vertsGap)
+                            {
+                                Vector3 wGap = mfGap.transform.TransformPoint(vGap);
+                                float dGap = (wGap - handBone.position).sqrMagnitude;
+                                if (dGap < closestD) { closestD = dGap; closestW = wGap; }
+                            }
+                            float gap = Mathf.Sqrt(closestD);
+                            if (gap >= GripGapFixThreshold)
+                            {
+                                weapon.transform.localPosition -= handBone.InverseTransformPoint(closestW);
+                                Debug.Log($"[272차] GripGapFix: 손({handBone.name})↔메시 최근접점 {gap:F3}m ≥ {GripGapFixThreshold:F2}m → 그립 앵커 보정 1회 (localPos={weapon.transform.localPosition:F3})");
+                            }
+                            else
+                            {
+                                Debug.Log($"[272차] GripGapFix: 손({handBone.name})↔메시 최근접점 {gap:F3}m < {GripGapFixThreshold:F2}m — 그립 정상, 보정 미발화");
+                            }
+                        }
+                    }
                     return true;
                 }
 
@@ -682,6 +725,13 @@ namespace ProjectName.Systems
                     gripT = 1f - gripT;
                 }
 
+                // [270차 H-2] 검 그립 1회차 트림 — 폼멸(=tipEnd 반대쪽 끝) 방향으로 gripT를 GripTrimT만큼 이동.
+                //   gripT는 b.min[axis]=0 기준 스팬 fraction → tipEnd=+1이면 폼멸=T0(감소), tipEnd=-1이면 폼멸=T1(증가).
+                //   뒤집힘 재판정(flipped) 미러 뒤에 적용해 어느 방향 선언에서도 "폼멸 방향"이 물리적으로 성립.
+                //   사용자 지시[270차]: 접점=손잡이 중앙. 루프 2회차 — wood_sword GripTrimT=0.30만 적용(1회차 0.175 후 손잡이 상단 잔존 → 추가 이동).
+                if (pose.GripTrimT > 0f)
+                    gripT = Mathf.Clamp01(gripT + (tipEnd < 0 ? pose.GripTrimT : -pose.GripTrimT));
+
                 // 그립점 = gripT 위치 ±2슬라이스 정점 무게중심(메시 로컬)
                 float gLo = lo + len * Mathf.Clamp01(gripT - 2f / Slices);
                 float gHi = lo + len * Mathf.Clamp01(gripT + 2f / Slices);
@@ -754,6 +804,12 @@ namespace ProjectName.Systems
                 }
 
                 // 팁(월드) = 그립에서 가장 먼 정점(스윙 트레일 부착용)
+                // [270차 H-4] 원점 수리 — 위 재스냅 블록이 남긴 gripWorld는 최종 localPosition 스냅 '직전' 값이라,
+                //   정점 좌표(스냅 '후' transform)와 원점이 불일치 → 스냅 이동량 Δ(=손−그립)만큼 팁 거리 왜곡.
+                //   실측(probe270-grip3.log): TrimT=0.30의 정상 그립(gripT=0.15, 손잡이 중앙)에서 팁=0.14m < 중심=0.33m
+                //   오판 → [237차] 뒤집힘 자동 교정이 발동해 gripT=0.85(미드블레이드)로 재정렬 — 손=가드 부착 회귀 원인.
+                //   수리: 최종 스냅 '후' 그립점(=손 원점)을 다시 읽어 팁 거리를 실측 — 목검 그립 앵커 체인 복원.
+                gripWorld = best.transform.TransformPoint(gripMesh);
                 Vector3 farW = gripWorld; float farD = -1f;
                 foreach (var v in verts)
                 {

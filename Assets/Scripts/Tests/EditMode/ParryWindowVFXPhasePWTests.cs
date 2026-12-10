@@ -51,8 +51,10 @@ namespace ProjectName.Tests.EditMode
         public void Source_36PW3_PerfectHint()
         {
             string src = Read("Assets/Scripts/Systems/PlayerCombat.cs");
-            Assert.That(src, Does.Contain("new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, 0.5f)"),
-                "[36-PW3] 개방 링 = 흰([171차] 흰 단일).");
+            // [272차 핀 진화] 구 개방 큐 링(흰 0.5f 확산) 철수 — V 개방 큐 FX 블록 전면 제거(PlayerCombat L680~683
+            //   [272차] 주석 근거: 개방 피드백은 림 부착·맥동(AttachParryGuardRim·UpdateParryGuardRim)으로 승계).
+            Assert.That(src, Does.Not.Contain("ShockwaveRingFX.Spawn(cueP, 0.8f, new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, 0.5f), 0.3f);"),
+                "[272차] V 개방 큐 링 구행 부재(제거계약 — PlayerCombat L680~683 [272차] 철수 주석 근거).");
             Assert.That(src, Does.Contain("elapsed > ParryPerfectWindow"),
                 "[36-PW3] 경계 판정 = 95차 F1 판정 상수 공유(이원화 금지).");
             Assert.That(src, Does.Not.Contain("ParryGoodCueBlue"),

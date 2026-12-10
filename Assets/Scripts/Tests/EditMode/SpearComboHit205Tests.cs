@@ -88,7 +88,9 @@ namespace ProjectName.Tests.EditMode
         public void MeleeComboDamageChain_1and2_ResolveThroughDriverGateIntoPlayerCombat()
         {
             var driver = System.IO.File.ReadAllText(DriverPath);
-            Assert.That(driver, Does.Contain("if (!TryResolveMeleeComboHit(segment, normalizedTime, _stageHitResolved)) continue;"),
+            // [275차] 게이트는 무기 체인 인지형 오버로드(TryResolveMeleeComboHitFor — maxClicks 주입)로 승계.
+            // 의도(세그먼트별 1회 가드 단일 소스) 동일 — 문자열만 구현 스냅샷 갱신.
+            Assert.That(driver, Does.Contain("if (!TryResolveMeleeComboHitFor(segment, normalizedTime, _stageHitResolved, chain)) continue;"),
                 "[206차] WeaponCombo 1·2단 데미지는 TryResolveMeleeComboHit 게이트(세그먼트별 1회 가드)로만 발화된다 — 이중발화 방지.");
             Assert.That(driver, Does.Contain("_combat?.ResolveComboSwingHit(segment);"),
                 "게이트 통과 세그먼트는 PlayerCombat.ResolveComboSwingHit로 1·2단 데미지 체인이 이어진다.");

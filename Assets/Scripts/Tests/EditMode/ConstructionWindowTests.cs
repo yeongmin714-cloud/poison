@@ -292,13 +292,12 @@ namespace ProjectName.Tests.EditMode
                 "[112차 F-A] 도움말바 폴백 제거(Figma fills=[] — 유령 바 방지).");
             Assert.That(src, Does.Contain("EnsureInlineBackgroundFallback(panel);"),
                 "[94차 F2] 좌/우 패널 폴백 호출 유지(가드 — PanelBg 명시라 무수정).");
-            // [112차 F-A] 창 루트 — Figma 루트 프레임 fill SOLID #0B0E14(투명 Color.clear 폐지) + 창 rim 섀도우 off.
-            Assert.That(src, Does.Contain("private static readonly Color FigmaRootBg = new Color32(0x0B, 0x0E, 0x14, 0xFF);"),
-                "[112차 F-A] Figma 루트 캔버스 fill #0B0E14 상수 존재.");
-            // [125차 후속37] Figma 239:683 현재값 재실측 원복(후속12 역전) — 루트 fill SOLID #0B0E14@1.00
-            // 불투명 + 좌/우 패널 fill #13181F@1.00(ApplyStroke 보더 유지). Figma API 실측 근거.
-            Assert.That(src, Does.Contain("style.backgroundColor = new StyleColor(FigmaRootBg);"),
-                "[125차 후속37] 창 루트 배경 = Figma 루트 캔버스 fill #0B0E14 불투명(후속12 투명 원복).");
+            // [274차 B] 프레임리스 2독립창 재구조화로 승계 — 창 루트는 투명 컨테이너 프레임(fill 0,0,0,0).
+            // [125차 후속37] '#0B0E14 불투명 원복'·[112차 F-A] rim 섀도우 off 경위는 재판독으로 투명 재전환 승계.
+            Assert.That(src, Does.Not.Contain("private static readonly Color FigmaRootBg = new Color32(0x0B, 0x0E, 0x14, 0xFF);"),
+                "[274차 B] 프레임리스 2독립창 재구조화로 승계 — FigmaRootBg 불투명 루트 상수 소멸(투명 루트 계약).");
+            Assert.That(src, Does.Contain("style.backgroundColor = new StyleColor(new Color(0f, 0f, 0f, 0f));"),
+                "[274차 B] 프레임리스 2독립창 재구조화로 승계 — 창 루트 배경 투명(0,0,0,0) 컨테이너 프레임.");
             Assert.That(src, Does.Contain("new StyleColor(PanelBg);"),
                 "[125차 후속37] 좌/우 판 배경 = Figma #13181F 불투명(후속12 글래스 원복).");
             Assert.That(src, Does.Not.Contain("UTKTheme.GlassPanel"),
@@ -387,9 +386,12 @@ namespace ProjectName.Tests.EditMode
             Assert.That(src, Does.Not.Contain("MagentaDiagMs"), "[99차 F-E] E-3 마젠타 0.6s 상수 제거.");
 
             // ② [99차 F-E] E-1 콘텐츠 부착 수리 — NPCDialoguePanelUTK 패턴 준용(_content 직결 부착).
-            Assert.That(src, Does.Contain("_content.Add(header);"), "[99차 F-E] E-1 헤더 블록 _content 직결 부착.");
-            Assert.That(src, Does.Contain("_content.Add(panel);"), "[99차 F-E] E-1 좌/우 패널 블록 _content 직결 부착.");
-            Assert.That(src, Does.Contain("_content.Add(help);"), "[99차 F-E] E-1 도움말 블록 _content 직결 부착.");
+            // [274차 B] 프레임리스 2독립창 재구조화로 승계 — 헤더/도움말 블록 소멸, 좌/우 2패널 부착만 잔존.
+            Assert.That(src, Does.Not.Contain("_content.Add(header);"),
+                "[274차 B] 프레임리스 2독립창 재구조화로 승계 — 헤더 블록 _content 부착 소멸(2패널 계약).");
+            Assert.That(src, Does.Contain("_content.Add(panel);"), "[99차 F-E] E-1 좌/우 패널 블록 _content 직결 부착(2패널로 승계 유지).");
+            Assert.That(src, Does.Not.Contain("_content.Add(help);"),
+                "[274차 B] 프레임리스 2독립창 재구조화로 승계 — 도움말 블록 _content 부착 소멸(2패널 계약).");
             Assert.That(src, Does.Contain("NPCDialoguePanelUTK"), "[99차 F-E] E-1 선례 패턴 준용 표기.");
 
             // ③ [99차 F-E] E-3 개방 시 콘텐츠 실측 로그 — content worldBound+children+display 요약.
@@ -475,10 +477,11 @@ namespace ProjectName.Tests.EditMode
             Assert.That(refreshMethod, Is.GreaterThan(0), "Refresh 엔트리 존재.");
             Assert.That(headerCall, Is.GreaterThan(refreshMethod), "Refresh 헤더 시각 갱신 호출 존재.");
             Assert.That(listCall, Is.GreaterThan(headerCall), "Refresh 순서 유지 — 헤더 시각 다음 좌 목록.");
-            // 헤더 소실 유지 — BuildHeaderBar 정의만 남고 호출부 없음(후속13 계약).
-            Assert.That(src, Does.Contain("private void BuildHeaderBar()"), "BuildHeaderBar 정의 유지(미호출).");
+            // [274차 B] 프레임리스 2독립창 재구조화로 승계 — BuildHeaderBar 정의까지 소멸(후속13 미호출 계약의 완결).
+            Assert.That(src, Does.Not.Contain("private void BuildHeaderBar()"),
+                "[274차 B] 프레임리스 2독립창 재구조화로 승계 — BuildHeaderBar 정의 소멸 계약.");
             Assert.That(src, Does.Not.Contain("BuildHeaderBar();"),
-                "[125차 후속37] BuildHeaderBar 호출 복원 금지 — 헤더 소실 상태 유지가 정답.");
+                "[274차 B] 프레임리스 2독립창 재구조화로 승계 — BuildHeaderBar 호출 부재 유지.");
 
             // ② Figma 재정합 — 항목 폭 420(사용자 수정 -12px, 스크롤바 공간 — 내부 앵커 기반 -12px 전파).
             Assert.That(src, Does.Contain("private const float FacilityItemW = 420f"),

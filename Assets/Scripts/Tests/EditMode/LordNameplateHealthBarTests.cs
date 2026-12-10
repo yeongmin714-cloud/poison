@@ -64,9 +64,12 @@ namespace ProjectName.Tests.EditMode
             Assert.That(src, Does.Contain("InvadedLordEncounter.EncounterState.Resolved"),
                 "[102차] EncounterState.Resolved 종결 상태 판정이 있어야 한다.");
 
-            // [102차] 영주=병사 그라디언트 계승 주석 명시
-            Assert.That(src, Does.Contain("영주=병사 그라디언트 계승"),
-                "[102차] 영주 HP바가 병사용 그라디언트(_gradGuard/_gradGuardWarn)를 계승함을 주석으로 명시.");
+            // [271차 진화] 사용자 지시 "몬스터·병사 체력바 monster-health-bar 원장 통일"로 그라디언트 폐기 —
+            //   구현 무결(핀만 진화): 구 핀 "영주=병사 그라디언트 계승" 주석은 문자열 소멸(스테일).
+            Assert.That(src, Does.Contain("#FF0000").And.Contain("원장 통일"),
+                "[271차] 원장 통일 계약 — 영주 슬롯도 병사와 공유 fill #FF0000 단일(원장 101:5) 승계(병사용 그라디언트 _gradGuard/_gradGuardWarn 계승 계약은 폐기).");
+            Assert.That(src, Does.Contain("영주도 동일 공유 fill(#FF0000 단일"),
+                "[271차] RefreshNpc 영주 분기 — 원장 통일 공유 fill(#FF0000 단일) 주석 존재.");
         }
 
         [Test]

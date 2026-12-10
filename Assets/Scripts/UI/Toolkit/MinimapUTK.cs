@@ -50,17 +50,45 @@ namespace ProjectName.UI.Toolkit
         }
 
         // ===== 설정 =====
-        // [144차 P8-MM #1] Figma empty-circular-minimap 264×264 — 지도 지름 220→264.
-        //   연쇄 확인: 중심/반경/오버레이 배치는 전부 Diameter 기반(radius=Diameter*0.5,
-        //   topRow.bottom=Diameter+4, 블립 sideLen=Diameter-4 등)이라 그대로 스케일됨.
-        //   LocalRadius(120f)는 월드 좌표 반경(픽셀 무관) — 무손상.
-        private const float Diameter   = 264f;
-        // [144차 P8-MM #2] Figma bezel 여백 Right/Top 20/20 → 24/24.
-        //   미사용 dead 상수 FigmaBezel*(264/24/24) 제거 — Diameter=264 통일로 중복.
-        private const float MarginLeft = 24f;
-        private const float MarginTop  = 24f;
-        private const float PlayerMarkerSize = 12f;
+        // [272차 A2] 원장 371:6 전역 스케일 — 아래 원장 수치는 1.0 기준이므로 전 상수에 ×MinimapScale 선적용
+        //   (사용자 "지금의 0.8배"). 월드→맵 좌표 산식(LocalRadius 등)은 무손상 — 픽셀 치수/폰트/여백만 축소.
+        // [273차 A] 0.8 → 0.65 2차 축소 — 272차 ×0.8 후에도 원장 371:6 외곽 링 체계 신설로 전체 프레임이
+        //   320×0.8=256px(루트 폭)로 구본 264px와 사실상 동일해 체감 축소 불충분(272차 Play 피드백 #1).
+        //   0.65: 지형 171.6 / 외곽 프레임 208 / 루트 240.5 — 구본(264px) 대비 −19%. 단일 트림(전 상수 ×Scale 연쇄),
+        //   월드→맵 좌표 산식(LocalRadius) 무손상 계약 유지.
+        private const float MinimapScale = 0.65f;
+        // [272차 A2] 원장 링 체계(1.0 기준): 원형 프레임 320×320 = 반투명 외곽 300 / 안쪽 테두리 272 / 지형 264.
+        //   기존 144차 P8-MM 단일 Diameter 체계를 원장 4겹 링으로 재정의 — FrameHeight 370 = 원형 320 + 간격 12 + 하단 바 38.
+        private const float FrameSize   = 320f * MinimapScale;   // 208 — 원형 프레임(루트 폭) — [273차 A] 0.65
+        private const float FrameHeight = 370f * MinimapScale;   // 240.5 — 루트 총높이(원장 320×370)
+        private const float OuterSize   = 300f * MinimapScale;   // 195 — 반투명 외곽 원판
+        private const float InnerSize   = 272f * MinimapScale;   // 176.8 — 안쪽 테두리 원판
+        // [144차 P8-MM #1] Figma empty-circular-minimap 264×264 — [272차 A2] 원장 지형 264(1.0 기준) 그대로 + 스케일([273차 A] 0.65) → 171.6.
+        //   연쇄 확인: 중심/반경/오버레이 배치는 전부 Diameter 기반(radius=Diameter*0.5, 블립 sideLen=Diameter-4 등)이라
+        //   그대로 스케일됨. LocalRadius(120f)는 월드 좌표 반경(픽셀 무관) — 무손상([272차 A2] 픽셀만 축소 계약).
+        private const float Diameter   = 264f * MinimapScale;    // 171.6
+        private const float BarWidth   = 264f * MinimapScale;    // 171.6 — 하단 지역명 바(원장 264×38, 지형과 좌우 정렬)
+        private const float BarHeight  = 38f * MinimapScale;     // 24.7
+        // [144차 P8-MM #2] Figma bezel 여백 Right/Top 24 — [272차 A2] 여백도 0.8 스케일.
+        private const float MarginLeft = 24f * MinimapScale;
+        private const float MarginTop  = 24f * MinimapScale;
+        // [272차 A2] 플레이어 핀 20×24(1.0) → 16×19.2 — 기존 12² 마커를 원장 핀+후광 체계로 교체(중심 정렬 산식 유지).
+        private const float PlayerMarkerSize = 20f * MinimapScale;   // 핀 폭 13 — 좌표 중심정렬(x) 진실치 — [273차 A] 0.65
+        private const float PlayerMarkerH    = 24f * MinimapScale;   // 핀 높이 15.6 — y 중심정렬용
         private const float LocalRadius = 120f;
+        // [272차 A2] 지형 원점(루트 내) — 링 4겹 동심원 배치 공용: (320−264)/2 = 28(1.0) → 18.2 — [273차 A] 0.65.
+        private const float MapOffset = (320f - 264f) * 0.5f * MinimapScale;
+        // [272차 A2] 온도/소음 게이지 0.8 스케일 — 기존 160/78/80/4/16/14/1/22/44/60/18/13.2 수치의 ×0.8 승계.
+        private const float GaugeH           = 160f * MinimapScale;   // 104 트랙 높이
+        private const float GaugeW           = 16f * MinimapScale;    // 10.4 트랙 폭
+        private const float GaugeFillSpan    = 78f * MinimapScale;    // 50.7 온도 필 스윙(중심 기준)
+        private const float GaugeFillZeroTop = 80f * MinimapScale;    // 52 음수 방향 필 top 기준(트랙 중심)
+        private const float GaugeFillMinH    = 4f * MinimapScale;     // 2.6 영점 최소 필 두께
+        private const float GaugeInset       = 1f * MinimapScale;     // 0.65 트랙 내 필 인셋
+        private const float GaugeSideOffset  = 22f * MinimapScale;    // 14.3 게이지 트랙 바깥 오프셋
+        private const float GaugeTextOffset  = 44f * MinimapScale;    // 28.6 수치 라벨 바깥 오프셋
+        private const float GaugeTextW       = 60f * MinimapScale;    // 39 라벨 폭
+        private const float GaugeTextH       = 18f * MinimapScale;    // 11.7 라벨 높이
         private float _bezelScaleX = 1f;
         private float _bezelScaleY = 1f;
 
@@ -70,10 +98,12 @@ namespace ProjectName.UI.Toolkit
         private VisualElement _playerMarker;   // 플레이어 방향 마커
         private VisualElement _tempFill;
         private VisualElement _soundFill;
-        private VisualElement _bezel;          // [Figma] MinimapBezel.png 베젤 오버레이
+        // [272차 A2] _bezel(MinimapBezel.png 텍스처 링) 철수 — 원장 371:6 링 체계(외곽 300 / 안쪽 272 코드 원판)가
+        //   144차 P8-MM 3링 텍스처 근사를 대체. 라이트 베젤(#E5E7EB 계열)은 신규 다크 링(#4F5964/#6B7D91)과 부조화.
         private Label _tempText;               // 온도 수치
         private Label _soundText;              // 소음 수치
         private Label _weatherText;            // 날씨 아이콘
+        private Label _regionLabel;            // [272차 A2] 하단 지역명 바 텍스트
 
         // 상태 (원본 시스템 데이터에서 실측)
         private float _temperature = -0.2f;
@@ -85,9 +115,44 @@ namespace ProjectName.UI.Toolkit
         // [15차 A4] 유닛 블립 풀 + 우클릭 명령
         private readonly System.Collections.Generic.List<VisualElement> _unitBlipPool = new System.Collections.Generic.List<VisualElement>();
         private const int MaxUnitBlips = 40;
-        private const float UnitBlipSize = 8f;
+        // [272차 A2] UnitBlipSize 8f 단일 상수 철수 — 원장 371:6 블립 이원화(아군 7² / 적 6²)로 BlipStyle.Size 승계.
         private static readonly Color AllyBlipColor = new Color32(88, 166, 255, 255);   // Fluent 액센트
-        private static readonly Color EnemyBlipColor = new Color32(248, 81, 73, 255);   // 위험
+        private static readonly Color EnemyBlipColor = new Color32(240, 113, 120, 255); // 위험 — [272차 A2] 원장 #F07178(구 #F85149)
+        // [272차 A2] 블립 스타일 이원화 — 원장 371:6(아군 7² #58A6FF stroke #D8ECFF 1px / 적 6² #F07178 stroke #161B22 1.5px), ×0.8.
+        //   풀 슬롯은 아군/적 공유이므로 크기·스트로크는 사용 시점 재적용(FillBlips/PlaceIndoorBlip 참조).
+        private readonly struct BlipStyle
+        {
+            public readonly Color Fill;
+            public readonly Color Stroke;
+            public readonly float Size;
+            public readonly float StrokeWidth;
+            public BlipStyle(Color fill, Color stroke, float size, float strokeWidth)
+            {
+                Fill = fill; Stroke = stroke; Size = size; StrokeWidth = strokeWidth;
+            }
+        }
+        private static readonly BlipStyle AllyBlipStyle = new BlipStyle(
+            AllyBlipColor, new Color32(216, 236, 255, 255), 7f * MinimapScale, 1f * MinimapScale);     // stroke #D8ECFF
+        private static readonly BlipStyle EnemyBlipStyle = new BlipStyle(
+            EnemyBlipColor, new Color32(22, 27, 34, 255), 6f * MinimapScale, 1.5f * MinimapScale);     // stroke #161B22
+        // [272차 A2] 원장 371:6 색 토큰 — 링/눈금/문자/핀/하단 바(색은 스케일 무관, 치수만 ×0.8).
+        private static readonly Color OuterRingFill     = new Color32(22, 27, 34, 240);     // #161B22 α0.94
+        private static readonly Color OuterRingStroke   = new Color32(79, 89, 100, 217);    // #4F5964 α0.85
+        private static readonly Color InnerRingFill     = new Color32(15, 20, 27, 255);     // #0F141B
+        private static readonly Color InnerRingStroke   = new Color32(107, 125, 145, 128);  // #6B7D91 α0.50
+        private static readonly Color MapTintFill       = new Color32(16, 27, 39, 41);      // #101B27 α0.16 — 지도 대비 보정
+        private static readonly Color TickMinorColor    = new Color32(79, 89, 100, 217);    // #4F5964 α0.85
+        private static readonly Color TickMajorColor    = new Color32(139, 148, 158, 217);  // #8B949E α0.85 — 동·서·남·북 주요 눈금
+        private static readonly Color NorthTextColor    = new Color32(140, 194, 255, 255);  // #8CC2FF
+        private static readonly Color CardinalTextColor = new Color32(169, 181, 195, 255);  // #A9B5C3
+        private static readonly Color PlayerPinFill     = new Color32(88, 166, 255, 255);   // #58A6FF
+        private static readonly Color PlayerPinStroke   = new Color32(216, 236, 255, 255);  // #D8ECFF
+        private static readonly Color RegionBarFill     = new Color32(22, 27, 34, 235);     // #161B22 α0.92
+        private static readonly Color RegionBarStroke   = new Color32(79, 89, 100, 166);    // #4F5964 α0.65
+        private static readonly Color RegionNameColor   = new Color32(240, 246, 252, 255);  // #F0F6FC
+        private static readonly Color MapChipFill       = new Color32(255, 255, 255, 15);   // #FFFFFF α0.06
+        private static readonly Color MapChipStroke     = new Color32(107, 125, 145, 102);  // #6B7D91 α0.40
+        private static readonly Color MapKeyTextColor   = new Color32(169, 181, 195, 255);  // #A9B5C3 — '지도'
         private Texture2D _mapTexture;
         private Texture2D _indoorBgApplied;   // [146차 P2] 실내 배경으로 교체 중인 캡처 텍스처(월드 원복 판별)
 
@@ -98,8 +163,55 @@ namespace ProjectName.UI.Toolkit
             style.position = Position.Absolute;
             style.right = MarginLeft;
             style.top = MarginTop;
-            style.width = Diameter;
-            style.height = Diameter;
+            style.width = FrameSize;      // [272차 A2] 루트 = 원장 320×370(1.0) → [273차 A] 0.65 → 208×240.5
+            style.height = FrameHeight;
+
+            // [272차 A2] 원장 링 체계 1/2 — 반투명 외곽 300×300(→240) fill #161B22 α0.94 / stroke #4F5964 α0.85 1.2px.
+            //   기존 MinimapBezel.png 텍스처 링(144차 P8-MM 3링 근사) 대체 — 코드 원판으로 원장 진실치 직결.
+            var outerRing = new VisualElement { name = "MapOuterRing", pickingMode = PickingMode.Ignore };
+            outerRing.style.position = Position.Absolute;
+            outerRing.style.left = (FrameSize - OuterSize) * 0.5f;
+            outerRing.style.top = (FrameSize - OuterSize) * 0.5f;
+            outerRing.style.width = OuterSize;
+            outerRing.style.height = OuterSize;
+            outerRing.style.backgroundColor = new StyleColor(OuterRingFill);
+            outerRing.style.borderTopWidth = 1.2f * MinimapScale;
+            outerRing.style.borderRightWidth = 1.2f * MinimapScale;
+            outerRing.style.borderBottomWidth = 1.2f * MinimapScale;
+            outerRing.style.borderLeftWidth = 1.2f * MinimapScale;
+            outerRing.style.borderTopColor = new StyleColor(OuterRingStroke);
+            outerRing.style.borderRightColor = new StyleColor(OuterRingStroke);
+            outerRing.style.borderBottomColor = new StyleColor(OuterRingStroke);
+            outerRing.style.borderLeftColor = new StyleColor(OuterRingStroke);
+            float outerRadius = OuterSize * 0.5f;
+            outerRing.style.borderTopLeftRadius = outerRadius;
+            outerRing.style.borderTopRightRadius = outerRadius;
+            outerRing.style.borderBottomLeftRadius = outerRadius;
+            outerRing.style.borderBottomRightRadius = outerRadius;
+            Add(outerRing);
+
+            // [272차 A2] 원장 링 체계 2/2 — 안쪽 테두리 272×272(→217.6) fill #0F141B / stroke #6B7D91 α0.50 1px.
+            var innerRing = new VisualElement { name = "MapInnerRing", pickingMode = PickingMode.Ignore };
+            innerRing.style.position = Position.Absolute;
+            innerRing.style.left = (FrameSize - InnerSize) * 0.5f;
+            innerRing.style.top = (FrameSize - InnerSize) * 0.5f;
+            innerRing.style.width = InnerSize;
+            innerRing.style.height = InnerSize;
+            innerRing.style.backgroundColor = new StyleColor(InnerRingFill);
+            innerRing.style.borderTopWidth = 1f * MinimapScale;
+            innerRing.style.borderRightWidth = 1f * MinimapScale;
+            innerRing.style.borderBottomWidth = 1f * MinimapScale;
+            innerRing.style.borderLeftWidth = 1f * MinimapScale;
+            innerRing.style.borderTopColor = new StyleColor(InnerRingStroke);
+            innerRing.style.borderRightColor = new StyleColor(InnerRingStroke);
+            innerRing.style.borderBottomColor = new StyleColor(InnerRingStroke);
+            innerRing.style.borderLeftColor = new StyleColor(InnerRingStroke);
+            float innerRadius = InnerSize * 0.5f;
+            innerRing.style.borderTopLeftRadius = innerRadius;
+            innerRing.style.borderTopRightRadius = innerRadius;
+            innerRing.style.borderBottomLeftRadius = innerRadius;
+            innerRing.style.borderBottomRightRadius = innerRadius;
+            Add(innerRing);
 
             // 미니맵 캔버스 — 월드 스플랫 backgroundImage + 원형 프레임
             _mapFrame = new VisualElement();
@@ -107,23 +219,15 @@ namespace ProjectName.UI.Toolkit
             _mapFrame.RegisterCallback<PointerDownEvent>(OnMapPointerDown);
             _mapFrame.name = "MapFrame";
             _mapFrame.style.position = Position.Absolute;
-            _mapFrame.style.left = 0f;
-            _mapFrame.style.top = 0f;
-            _mapFrame.style.right = 0f;
-            _mapFrame.style.bottom = 0f;
-            // [144차 P8-MM #4] Figma outer-ring 진실치: stroke #E5E7EB 1.2px (구 white@0.3 2px).
-            //   3링 체계(#3)는 MinimapBezel.png 텍스처 위임 — 코드 stroke는 mapFrame 1겹만 담당.
-            _mapFrame.style.borderTopWidth = 1.2f;
-            _mapFrame.style.borderRightWidth = 1.2f;
-            _mapFrame.style.borderBottomWidth = 1.2f;
-            _mapFrame.style.borderLeftWidth = 1.2f;
-            var mapFrameStroke = new StyleColor(new Color32(229, 231, 235, 255)); // #E5E7EB
-            _mapFrame.style.borderTopColor = mapFrameStroke;
-            _mapFrame.style.borderRightColor = mapFrameStroke;
-            _mapFrame.style.borderBottomColor = mapFrameStroke;
-            _mapFrame.style.borderLeftColor = mapFrameStroke;
+            // [272차 A2] 지형 프레임 = 원장 264(1.0) → 211.2, 링 4겹 동심원 중앙 배치(MapOffset=22.4).
+            _mapFrame.style.left = MapOffset;
+            _mapFrame.style.top = MapOffset;
+            _mapFrame.style.width = Diameter;
+            _mapFrame.style.height = Diameter;
+            // [272차 A2] 구 outer-ring 스트로크(#E5E7EB 1.2px, 144차 P8-MM #4) 철수 — 원장 링 체계로 승계
+            //   (외곽 300 stroke #4F5964 α0.85 / 안쪽 272 stroke #6B7D91 α0.50). 지형 프레임은 무스트로크(테두리는 안쪽 원판 담당).
             _mapFrame.style.overflow = Overflow.Hidden;
-            _mapFrame.style.backgroundColor = new StyleColor(new Color(0.05f, 0.05f, 0.05f, 0.85f));
+            _mapFrame.style.backgroundColor = new StyleColor(InnerRingFill);
             // [P27] 원형 미니맵 — 프레임 모서리를 완전 라운드로 마스킹(스타크래프트식 원형 지도)
             float radius = Diameter * 0.5f;
             _mapFrame.style.borderTopLeftRadius = radius;
@@ -132,30 +236,10 @@ namespace ProjectName.UI.Toolkit
             _mapFrame.style.borderBottomRightRadius = radius;
             Add(_mapFrame);
 
-            // [Figma GitHub-dark] MinimapBezel.png 베젤 링 오버레이 — 맵 프레임 테두리를
-            // 베젤 텍스처 링이 살짝 덮는 방식 (원형 지도 위 스트랩). pickingMode=Ignore.
-            // [144차 P8-MM #3 기록] Figma 링 체계 3겹(bezel-shadow 264 / outer-ring 254.4 /
-            //   inner-ring 240, stroke #E5E7EB·#D1D5DB) → MinimapBezel.png 텍스처 1매 오버레이로
-            //   구조 근사. 코드 stroke는 mapFrame 1겹만(#4 — outer-ring 진실치).
-            // [144차 P8-MM #5 기록] bezel-shadow 그림자(DROP_SHADOW #111827 0.039/0.078)는
-            //   MinimapBezel.png 텍스처 내부에 포함 — 코드 무상수(별도 그림자 스타일 없음).
-            // [144차 P8-MM #6 기록] 베젤 fill: 게임 다크 유지 vs Figma 라이트 베젤 목업 —
-            //   GitHub-dark 톤 유지 판단(맵 캔버스 다크 배경 위 라이트 베젤 부조화 방지).
-            _bezel = new VisualElement();
-            _bezel.name = "MapBezel";
-            _bezel.style.position = Position.Absolute;
-            _bezel.style.left = 0f;
-            _bezel.style.top = 0f;
-            _bezel.style.width = Diameter;
-            _bezel.style.height = Diameter;
-            _bezel.pickingMode = PickingMode.Ignore;
-            var bezelTex = Resources.Load<Texture2D>("UI/MinimapBezel");
-            if (bezelTex != null)
-            {
-                _bezel.style.backgroundImage = UTKTextureSafe.ToBackground(bezelTex);
-                _bezel.style.unityBackgroundScaleMode = ScaleMode.ScaleToFit;
-            }
-            Add(_bezel);
+            // [272차 A2] MinimapBezel.png 베젤 링 오버레이 블록 철수(구 [Figma GitHub-dark] 144차 P8-MM #3~#6 기록 승계) —
+            //   bezel-shadow 264/outer-ring 254.4/inner-ring 240 3링 텍스처 근사 + DROP_SHADOW 그림자 포함 매였으나,
+            //   원장 371:6 링 체계(외곽 300 fill #161B22 α0.94 stroke #4F5964 α0.85 1.2px / 안쪽 272 fill #0F141B
+            //   stroke #6B7D91 α0.50)가 코드 원판으로 직결 대체. 라이트 베젤은 신규 다크 링과 부조화되어 제거.
 
             _mapCanvas = new VisualElement();
             _mapCanvas.name = "MapCanvas";
@@ -167,6 +251,27 @@ namespace ProjectName.UI.Toolkit
             _mapCanvas.style.unityBackgroundScaleMode = ScaleMode.StretchToFill;
             _mapCanvas.style.opacity = 0.9f;
             _mapFrame.Add(_mapCanvas);
+
+            // [272차 A2] 지도 대비 보정 264×264(→211.2) #101B27 α0.16 — 지형 위 톤 다운 오버레이(원장).
+            var mapTint = new VisualElement { name = "MapTint", pickingMode = PickingMode.Ignore };
+            mapTint.style.position = Position.Absolute;
+            mapTint.style.left = 0f;
+            mapTint.style.top = 0f;
+            mapTint.style.right = 0f;
+            mapTint.style.bottom = 0f;
+            mapTint.style.backgroundColor = new StyleColor(MapTintFill);
+            _mapFrame.Add(mapTint);
+
+            // [272차 A2] 방위 눈금 32선 호스트 — 지형 프레임 내부(원형 클립 공유). 렌더는 MinimapRouteOverlay
+            //   세그먼트 선례(style.rotate 회전 사각형) 계약 유지 — 벡터메시 금지(84차).
+            var tickHost = new VisualElement { name = "CompassTicks", pickingMode = PickingMode.Ignore };
+            tickHost.style.position = Position.Absolute;
+            tickHost.style.left = 0f;
+            tickHost.style.top = 0f;
+            tickHost.style.right = 0f;
+            tickHost.style.bottom = 0f;
+            _mapFrame.Add(tickHost);
+            BuildCompassTicks(tickHost);
 
             // 영지/퀘스트 마커 호스트 — 플레이어 중심 로컬뷰 절대배치
             _markerHost = new VisualElement();
@@ -180,104 +285,214 @@ namespace ProjectName.UI.Toolkit
             _mapFrame.Add(_markerHost);
 
             // 플레이어 마커 — 중앙 고정 (로컬뷰: 플레이어는 항상 미니맵 중앙)
+            // [272차 A2] 원장 371:6 핀 체계 — 래퍼(16×19.2) = 방향 후광 34×34(→27.2, #58A6FF α0.15/stroke α0.30) +
+            //   핀 20×24(→16×19.2, fill #58A6FF / stroke #D8ECFF 1.4→1.12). 좌표 산식은 기존 중심정렬(size/2) 그대로.
             _playerMarker = new VisualElement();
             _playerMarker.name = "PlayerMarker";
             _playerMarker.style.position = Position.Absolute;
             _playerMarker.style.width = PlayerMarkerSize;
-            _playerMarker.style.height = PlayerMarkerSize;
-            _playerMarker.style.backgroundColor = new StyleColor(new Color(0.3f, 0.7f, 1f, 1f));
-            _playerMarker.style.borderTopWidth = 1f;
-            _playerMarker.style.borderRightWidth = 1f;
-            _playerMarker.style.borderBottomWidth = 1f;
-            _playerMarker.style.borderLeftWidth = 1f;
-            _playerMarker.style.borderTopColor = new StyleColor(Color.white);
-            _playerMarker.style.borderRightColor = new StyleColor(Color.white);
-            _playerMarker.style.borderBottomColor = new StyleColor(Color.white);
-            _playerMarker.style.borderLeftColor = new StyleColor(Color.white);
-            _playerMarker.style.borderTopLeftRadius = PlayerMarkerSize * 0.5f;
-            _playerMarker.style.borderTopRightRadius = PlayerMarkerSize * 0.5f;
-            _playerMarker.style.borderBottomLeftRadius = PlayerMarkerSize * 0.5f;
-            _playerMarker.style.borderBottomRightRadius = PlayerMarkerSize * 0.5f;
-            // Legacy DrawPlayerMarker renders a center-to-forward line (13.2px at 12px marker size).
+            _playerMarker.style.height = PlayerMarkerH;
+            var halo = new VisualElement { name = "PlayerHalo", pickingMode = PickingMode.Ignore };
+            halo.style.position = Position.Absolute;
+            halo.style.left = (PlayerMarkerSize - 34f * MinimapScale) * 0.5f;    // -5.6 — 핀 중심 기준 후광
+            halo.style.top = (PlayerMarkerH - 34f * MinimapScale) * 0.5f;        // -4
+            halo.style.width = 34f * MinimapScale;
+            halo.style.height = 34f * MinimapScale;
+            halo.style.backgroundColor = new StyleColor(new Color(88f / 255f, 166f / 255f, 1f, 0.15f));   // #58A6FF α0.15
+            halo.style.borderTopWidth = 1f * MinimapScale;    // 스트로크 폭 원장 미기재 — 1px(1.0) 근사
+            halo.style.borderRightWidth = 1f * MinimapScale;
+            halo.style.borderBottomWidth = 1f * MinimapScale;
+            halo.style.borderLeftWidth = 1f * MinimapScale;
+            halo.style.borderTopColor = new StyleColor(new Color(88f / 255f, 166f / 255f, 1f, 0.30f));    // #58A6FF α0.30
+            halo.style.borderRightColor = new StyleColor(new Color(88f / 255f, 166f / 255f, 1f, 0.30f));
+            halo.style.borderBottomColor = new StyleColor(new Color(88f / 255f, 166f / 255f, 1f, 0.30f));
+            halo.style.borderLeftColor = new StyleColor(new Color(88f / 255f, 166f / 255f, 1f, 0.30f));
+            float haloRadius = 34f * MinimapScale * 0.5f;
+            halo.style.borderTopLeftRadius = haloRadius;
+            halo.style.borderTopRightRadius = haloRadius;
+            halo.style.borderBottomLeftRadius = haloRadius;
+            halo.style.borderBottomRightRadius = haloRadius;
+            _playerMarker.Add(halo);
+            var pin = new VisualElement { name = "PlayerPin", pickingMode = PickingMode.Ignore };
+            pin.style.position = Position.Absolute;
+            pin.style.left = 0f;
+            pin.style.top = 0f;
+            pin.style.width = PlayerMarkerSize;
+            pin.style.height = PlayerMarkerH;
+            pin.style.backgroundColor = new StyleColor(PlayerPinFill);
+            pin.style.borderTopWidth = 1.4f * MinimapScale;   // 원장 stroke #D8ECFF 1.4(1.0) → 1.12
+            pin.style.borderRightWidth = 1.4f * MinimapScale;
+            pin.style.borderBottomWidth = 1.4f * MinimapScale;
+            pin.style.borderLeftWidth = 1.4f * MinimapScale;
+            pin.style.borderTopColor = new StyleColor(PlayerPinStroke);
+            pin.style.borderRightColor = new StyleColor(PlayerPinStroke);
+            pin.style.borderBottomColor = new StyleColor(PlayerPinStroke);
+            pin.style.borderLeftColor = new StyleColor(PlayerPinStroke);
+            float pinRadius = PlayerMarkerSize * 0.3f;        // 라운드 원장 미기재 — 핀 폭 30% 근사
+            pin.style.borderTopLeftRadius = pinRadius;
+            pin.style.borderTopRightRadius = pinRadius;
+            pin.style.borderBottomLeftRadius = pinRadius;
+            pin.style.borderBottomRightRadius = pinRadius;
+            _playerMarker.Add(pin);
+            // Legacy DrawPlayerMarker renders a center-to-forward line — [272차 A2] 0.8 스케일 승계(방향 표시 계약 유지).
             var heading = new VisualElement { name = "PlayerHeading" };
             heading.style.position = Position.Absolute;
-            heading.style.left = 4.5f;
-            heading.style.top = -7.2f;
-            heading.style.width = 3f;
-            heading.style.height = 13.2f;
+            heading.style.left = (PlayerMarkerSize - 3f * MinimapScale) * 0.5f;   // 6.8 — 핀 폭 중앙
+            heading.style.top = -7.2f * MinimapScale;                             // -5.76
+            heading.style.width = 3f * MinimapScale;                              // 2.4
+            heading.style.height = 13.2f * MinimapScale;                          // 10.56
             heading.style.backgroundColor = new StyleColor(Color.white);
             heading.pickingMode = PickingMode.Ignore;
             _playerMarker.Add(heading);
             _mapFrame.Add(_playerMarker);
 
-            // 시간/날씨 (미니맵 위)
-            var topRow = new VisualElement();
-            topRow.name = "TimeWeatherRow";
-            topRow.style.position = Position.Absolute;
-            topRow.style.left = 0f;
-            topRow.style.bottom = Diameter + 4f;
-            topRow.style.width = Diameter;
-            topRow.style.height = 30f;
-            topRow.style.flexDirection = FlexDirection.Row;
-            topRow.style.alignItems = Align.Center;
-            topRow.style.justifyContent = Justify.Center;
-            topRow.style.backgroundColor = new StyleColor(new Color(0f, 0f, 0f, 0.5f));
-            Add(topRow);
+            // [272차 A2] 구 타임/웨더 행(topRow 264×30, 맵 상단) 철수 — 날씨 아이콘은 신규 하단 지역명 바 우측
+            //   클러스터로 정합 이동(원장 371:6 '신규 바 아래/내부' 계약 — TimeWeatherSystem 폴링 데이터 경로 무손상).
+            //   시간은 [P27] 글래스 시계(TimeClockGlassUTK) 이관 현행 유지.
+            //
+            // [272차 A2] 하단 지역명 바 264×38 r8(→211.2×30.4 r6.4) — fill #161B22 α0.92 / stroke #4F5964 α0.65.
+            var regionBar = new VisualElement { name = "RegionBar", pickingMode = PickingMode.Ignore };
+            regionBar.style.position = Position.Absolute;
+            regionBar.style.left = (FrameSize - BarWidth) * 0.5f;   // 22.4 — 지형과 좌우 정렬
+            regionBar.style.top = FrameHeight - BarHeight;          // 265.6 — 원형 320 하단 + 간격 12(1.0)
+            regionBar.style.width = BarWidth;
+            regionBar.style.height = BarHeight;
+            regionBar.style.backgroundColor = new StyleColor(RegionBarFill);
+            regionBar.style.borderTopWidth = 1f * MinimapScale;     // 스트로크 폭 원장 미기재 — 1px(1.0) 근사
+            regionBar.style.borderRightWidth = 1f * MinimapScale;
+            regionBar.style.borderBottomWidth = 1f * MinimapScale;
+            regionBar.style.borderLeftWidth = 1f * MinimapScale;
+            regionBar.style.borderTopColor = new StyleColor(RegionBarStroke);
+            regionBar.style.borderRightColor = new StyleColor(RegionBarStroke);
+            regionBar.style.borderBottomColor = new StyleColor(RegionBarStroke);
+            regionBar.style.borderLeftColor = new StyleColor(RegionBarStroke);
+            float regionBarRadius = 8f * MinimapScale;
+            regionBar.style.borderTopLeftRadius = regionBarRadius;
+            regionBar.style.borderTopRightRadius = regionBarRadius;
+            regionBar.style.borderBottomLeftRadius = regionBarRadius;
+            regionBar.style.borderBottomRightRadius = regionBarRadius;
+            Add(regionBar);
 
+            // 지역명 14px bold #F0F6FC(→11.2) — TerritoryDatabase.ResolveTerritoryAt 실측(Refresh 폴링 배선,
+            //   월드맵 HUD 위치줄 동일 소스). '잿빛 숲'은 원장 샘플 — 런타임 기본 폴백 '야외'(선례 준용).
+            _regionLabel = new Label("야외");
+            _regionLabel.name = "RegionName";
+            _regionLabel.style.position = Position.Absolute;
+            _regionLabel.style.left = 10f * MinimapScale;      // 8 — 바 좌여백 근사
+            _regionLabel.style.top = 0f;
+            _regionLabel.style.bottom = 0f;
+            _regionLabel.style.width = 120f * MinimapScale;    // 96
+            _regionLabel.style.fontSize = 14f * MinimapScale;
+            _regionLabel.style.color = new StyleColor(RegionNameColor);
+            _regionLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+            _regionLabel.style.unityTextAlign = TextAnchor.MiddleLeft;
+            _regionLabel.style.whiteSpace = WhiteSpace.NoWrap;
+            regionBar.Add(_regionLabel);
+
+            // 우측 클러스터 — 날씨 아이콘(정합 이동) + M키칩 22×20 r3(→17.6×16 r2.4) + '지도' 11px(→8.8).
+            //   1.0 기준 우여백 10 + '지도' 24 + 간격 6 + 칩 22 + 간격 6 = 날씨 우측 68 → ×0.8 = 54.4.
             _weatherText = new Label(string.Empty);
             _weatherText.name = "WeatherIcon";
-            _weatherText.style.fontSize = 21.6f;
-            topRow.Add(_weatherText);
-            // [P27] 시간은 좌상단 글래스 시계(TimeClockGlassUTK)로 이관 — 미니맵의 중복 HH:MM 제거.
+            _weatherText.style.position = Position.Absolute;
+            _weatherText.style.right = 68f * MinimapScale;     // 54.4
+            _weatherText.style.top = 0f;
+            _weatherText.style.bottom = 0f;
+            _weatherText.style.width = 20f * MinimapScale;     // 16
+            _weatherText.style.fontSize = 21.6f * MinimapScale;   // 17.28 — [272차 A2] 폰트 0.8 스케일
+            _weatherText.style.unityTextAlign = TextAnchor.MiddleCenter;
+            regionBar.Add(_weatherText);
+
+            // M키칩 — fill #FFFFFF α0.06 / stroke #6B7D91 α0.40, 'M' 키캡 텍스트(원장 미기재 색 — #F0F6FC 근사).
+            var mapChip = new VisualElement { name = "MapKeyChip", pickingMode = PickingMode.Ignore };
+            mapChip.style.position = Position.Absolute;
+            mapChip.style.right = (10f + 24f + 6f) * MinimapScale;                       // 32
+            mapChip.style.top = (BarHeight - 20f * MinimapScale) * 0.5f;                 // 수직 중앙
+            mapChip.style.width = 22f * MinimapScale;
+            mapChip.style.height = 20f * MinimapScale;
+            mapChip.style.backgroundColor = new StyleColor(MapChipFill);
+            mapChip.style.borderTopWidth = 1f * MinimapScale;
+            mapChip.style.borderRightWidth = 1f * MinimapScale;
+            mapChip.style.borderBottomWidth = 1f * MinimapScale;
+            mapChip.style.borderLeftWidth = 1f * MinimapScale;
+            mapChip.style.borderTopColor = new StyleColor(MapChipStroke);
+            mapChip.style.borderRightColor = new StyleColor(MapChipStroke);
+            mapChip.style.borderBottomColor = new StyleColor(MapChipStroke);
+            mapChip.style.borderLeftColor = new StyleColor(MapChipStroke);
+            float mapChipRadius = 3f * MinimapScale;
+            mapChip.style.borderTopLeftRadius = mapChipRadius;
+            mapChip.style.borderTopRightRadius = mapChipRadius;
+            mapChip.style.borderBottomLeftRadius = mapChipRadius;
+            mapChip.style.borderBottomRightRadius = mapChipRadius;
+            regionBar.Add(mapChip);
+            var mapChipLabel = new Label("M");
+            mapChipLabel.style.fontSize = 11f * MinimapScale;
+            mapChipLabel.style.color = new StyleColor(RegionNameColor);
+            mapChipLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
+            mapChipLabel.style.left = 0f; mapChipLabel.style.right = 0f;
+            mapChipLabel.style.top = 0f; mapChipLabel.style.bottom = 0f;
+            mapChip.Add(mapChipLabel);
+
+            var mapKeyLabel = new Label("지도");
+            mapKeyLabel.style.position = Position.Absolute;
+            mapKeyLabel.style.right = 10f * MinimapScale;      // 8
+            mapKeyLabel.style.top = 0f;
+            mapKeyLabel.style.bottom = 0f;
+            mapKeyLabel.style.width = 24f * MinimapScale;      // 19.2
+            mapKeyLabel.style.fontSize = 11f * MinimapScale;
+            mapKeyLabel.style.color = new StyleColor(MapKeyTextColor);
+            mapKeyLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
+            regionBar.Add(mapKeyLabel);
 
             // 온도 게이지 (좌측) — 상단 값 라벨
+            // [272차 A2] 게이지 0.8 스케일 + 지형 원형 중심 정렬(MapOffset 가산 — 루트가 320×370으로 확장됨).
             var tempGauge = new VisualElement();
             tempGauge.name = "TempGauge";
             tempGauge.style.position = Position.Absolute;
-            tempGauge.style.left = -22f;
-            tempGauge.style.top = (Diameter - 160f) * 0.5f;
-            tempGauge.style.width = 16f;
-            tempGauge.style.height = 160f;
+            tempGauge.style.left = MapOffset - GaugeSideOffset;              // -17.6(지형 기준) — 기존 -22 ×0.8
+            tempGauge.style.top = MapOffset + (Diameter - GaugeH) * 0.5f;
+            tempGauge.style.width = GaugeW;
+            tempGauge.style.height = GaugeH;
             tempGauge.style.backgroundColor = new StyleColor(new Color(0f, 0f, 0f, 0.6f));
             Add(tempGauge);
 
             _tempFill = new VisualElement { name = "TempFill" };
             _tempFill.style.position = Position.Absolute;
-            _tempFill.style.left = 1f;
-            _tempFill.style.width = 14f;
-            _tempFill.style.top = 78f;
-            _tempFill.style.height = 4f;
+            _tempFill.style.left = GaugeInset;
+            _tempFill.style.width = GaugeW - GaugeInset * 2f;   // 11.2 — 기존 14 ×0.8
+            _tempFill.style.top = GaugeFillSpan;                // 62.4 — 기존 78 ×0.8
+            _tempFill.style.height = GaugeFillMinH;             // 3.2 — 기존 4 ×0.8
             _tempFill.style.backgroundColor = new StyleColor(new Color(0.5f, 0.8f, 0.3f, 1f));
             tempGauge.Add(_tempFill);
 
             _tempText = new Label("0°");
             _tempText.name = "TempText";
             _tempText.style.position = Position.Absolute;
-            _tempText.style.left = -44f;
-            _tempText.style.top = (Diameter * 0.5f) - 8f;
-            _tempText.style.width = 60f;
-            _tempText.style.height = 18f;
-            _tempText.style.fontSize = 13.2f;
+            _tempText.style.left = MapOffset - GaugeTextOffset;   // -12.8 — 게이지 중심 정렬
+            _tempText.style.top = MapOffset + (Diameter * 0.5f) - (GaugeTextH * 0.5f);
+            _tempText.style.width = GaugeTextW;
+            _tempText.style.height = GaugeTextH;
+            _tempText.style.fontSize = 13.2f * MinimapScale;      // 10.56 — [272차 A2] 폰트 0.8 스케일
             _tempText.style.color = new StyleColor(new Color(0.5f, 0.8f, 0.3f, 1f));
             _tempText.style.unityTextAlign = TextAnchor.MiddleCenter;
             Add(_tempText);
 
             // 소음 게이지 (우측) — 소음 수치 라벨
+            // [272차 A2] 게이지 0.8 스케일 + 지형 원형 중심 정렬(MapOffset 가산).
             var soundGauge = new VisualElement();
             soundGauge.name = "SoundGauge";
             soundGauge.style.position = Position.Absolute;
-            soundGauge.style.right = -22f;
-            soundGauge.style.top = (Diameter - 160f) * 0.5f;
-            soundGauge.style.width = 16f;
-            soundGauge.style.height = 160f;
+            soundGauge.style.right = MapOffset - GaugeSideOffset;            // 4.8(지형 우측 바깥) — 기존 -22 ×0.8
+            soundGauge.style.top = MapOffset + (Diameter - GaugeH) * 0.5f;
+            soundGauge.style.width = GaugeW;
+            soundGauge.style.height = GaugeH;
             soundGauge.style.backgroundColor = new StyleColor(new Color(0f, 0f, 0f, 0.6f));
             Add(soundGauge);
 
             _soundFill = new VisualElement { name = "SoundFill" };
             _soundFill.style.position = Position.Absolute;
-            _soundFill.style.left = 1f;
-            _soundFill.style.width = 14f;
-            _soundFill.style.top = 159f;
+            _soundFill.style.left = GaugeInset;
+            _soundFill.style.width = GaugeW - GaugeInset * 2f;   // 11.2
+            _soundFill.style.top = GaugeH - GaugeInset;          // 127.2 — 기존 159 ×0.8
             _soundFill.style.height = 0f;
             _soundFill.style.backgroundColor = new StyleColor(new Color(0.3f, 0.8f, 1f, 1f));
             soundGauge.Add(_soundFill);
@@ -285,11 +500,11 @@ namespace ProjectName.UI.Toolkit
             _soundText = new Label("0");
             _soundText.name = "SoundText";
             _soundText.style.position = Position.Absolute;
-            _soundText.style.right = -44f;
-            _soundText.style.top = (Diameter * 0.5f) - 8f;
-            _soundText.style.width = 60f;
-            _soundText.style.height = 18f;
-            _soundText.style.fontSize = 13.2f;
+            _soundText.style.right = MapOffset - GaugeTextOffset;   // -12.8 — 게이지 중심 정렬
+            _soundText.style.top = MapOffset + (Diameter * 0.5f) - (GaugeTextH * 0.5f);
+            _soundText.style.width = GaugeTextW;
+            _soundText.style.height = GaugeTextH;
+            _soundText.style.fontSize = 13.2f * MinimapScale;       // 10.56 — [272차 A2] 폰트 0.8 스케일
             _soundText.style.color = new StyleColor(new Color(0.3f, 0.8f, 1f, 1f));
             _soundText.style.unityTextAlign = TextAnchor.MiddleCenter;
             Add(_soundText);
@@ -358,6 +573,66 @@ namespace ProjectName.UI.Toolkit
         }
 
         // =====================================================================
+        //  [272차 A2] 방위 눈금 32선 + 방위 문자 — 원장 371:6.
+        //  렌더 방식: MinimapRouteOverlay 세그먼트 선례(style.rotate 회전 사각형) 계약 유지 — 벡터메시 금지(84차).
+        //  기하: 눈금 바깥 끝이 지형 외곽 반경에 접함(중심 반경 = 반경 − 길이/2), 각도 deg 0=북(위)·시계방향+
+        //  (UTK y 하향 — MinimapRouteOverlay angleDeg 반전 선례와 동일 좌표계, +z=북=상 규약).
+        // =====================================================================
+        private static void BuildCompassTicks(VisualElement host)
+        {
+            const int tickCount = 32;
+            const float majorLen = 4.9f;   // 1.0 기준 — 동·서·남·북 주요 눈금(원장)
+            const float minorLen = 3.0f;   // 1.0 기준 근사 — 원장 미기재(주요 눈금 대비 짧게)
+            const float tickW = 1.2f;      // 1.0 기준 근사 — 외곽 링 스트로크 1.2px 준용
+            float half = Diameter * 0.5f;  // 지형 반경(호스트 = 지형 프레임 풀사이즈)
+            for (int k = 0; k < tickCount; k++)
+            {
+                bool major = (k % 8) == 0;
+                float len = (major ? majorLen : minorLen) * MinimapScale;
+                float w = tickW * MinimapScale;
+                float deg = k * (360f / tickCount);
+                float rad = deg * Mathf.Deg2Rad;
+                float r = half - len * 0.5f;                 // 눈금 중심 반경
+                float cx = half + r * Mathf.Sin(rad);
+                float cy = half - r * Mathf.Cos(rad);        // deg 0 = 북 = 위(+z=북=상 규약)
+                var tick = new VisualElement { name = "CompassTick", pickingMode = PickingMode.Ignore };
+                tick.style.position = Position.Absolute;
+                tick.style.left = cx - w * 0.5f;
+                tick.style.top = cy - len * 0.5f;
+                tick.style.width = w;
+                tick.style.height = len;
+                tick.style.rotate = new Rotate(new Angle(deg, AngleUnit.Degree));
+                tick.style.backgroundColor = new StyleColor(major ? TickMajorColor : TickMinorColor);
+                host.Add(tick);
+            }
+
+            // 방위 문자 — N 11px bold #8CC2FF / E·S·W 11px #A9B5C3(원장), ×0.8. 중심 반경 120(1.0) — 눈금 안쪽.
+            float letterR = 120f * MinimapScale;
+            float letterW = 24f * MinimapScale;
+            float letterH = 14f * MinimapScale;
+            string[] letters = { "N", "E", "S", "W" };
+            for (int i = 0; i < letters.Length; i++)
+            {
+                float deg = i * 90f;
+                float rad = deg * Mathf.Deg2Rad;
+                float cx = half + letterR * Mathf.Sin(rad);
+                float cy = half - letterR * Mathf.Cos(rad);
+                var letter = new Label(letters[i]) { name = "CompassLetter", pickingMode = PickingMode.Ignore };
+                letter.style.position = Position.Absolute;
+                letter.style.left = cx - letterW * 0.5f;
+                letter.style.top = cy - letterH * 0.5f;
+                letter.style.width = letterW;
+                letter.style.height = letterH;
+                letter.style.fontSize = 11f * MinimapScale;
+                letter.style.color = new StyleColor(i == 0 ? NorthTextColor : CardinalTextColor);
+                if (i == 0)
+                    letter.style.unityFontStyleAndWeight = FontStyle.Bold;
+                letter.style.unityTextAlign = TextAnchor.MiddleCenter;
+                host.Add(letter);
+            }
+        }
+
+        // =====================================================================
         //  폴링 갱신 (0.4초 — 원본 Update 프레임 루프 대체)
         // =====================================================================
         private void Refresh()
@@ -406,6 +681,24 @@ namespace ProjectName.UI.Toolkit
                 default:                _weatherText.text = "☀"; break;
             }
 
+            // [272차 A2] 하단 바 지역명 — 월드맵 HUD 위치줄 동일 소스 승계(WorldMapWindowUTK 선례):
+            //   TerritoryDatabase.ResolveTerritoryAt(플레이어, 80f) → def.territoryName, 미해석 시 '야외' 폴백.
+            {
+                string regionName = "야외";
+                var td = TerritoryDatabase.Instance;
+                if (td != null && _playerTransform != null)
+                {
+                    var tid = td.ResolveTerritoryAt(_playerTransform.position, 80f);
+                    if (tid.HasValue)
+                    {
+                        var def = td.GetDefinition(tid.Value);
+                        if (!string.IsNullOrEmpty(def.territoryName))
+                            regionName = def.territoryName;
+                    }
+                }
+                _regionLabel.text = regionName;
+            }
+
             // 온도 색상 + 수치
             Color tempColor = _temperature < -0.1f
                 ? Color.Lerp(new Color(0.5f, 0.8f, 0.3f, 1f), new Color(0.2f, 0.5f, 1f, 1f), Mathf.Abs(_temperature))
@@ -430,30 +723,31 @@ namespace ProjectName.UI.Toolkit
             _soundText.text = Mathf.RoundToInt(_soundLevel * 100f).ToString();
 
             // Restore legacy fill geometry: signed temperature around midpoint; sound rises from bottom.
+            // [272차 A2] 게이지 필 산식 ×0.8 승계(Gauge* 상수) — 부호/분기 판정 로직 무손상.
             float tempMagnitude = Mathf.Abs(_temperature);
             if (_temperature < -0.1f)
             {
-                _tempFill.style.top = 80f - (78f * tempMagnitude);
-                _tempFill.style.height = 78f * tempMagnitude;
+                _tempFill.style.top = GaugeFillZeroTop - (GaugeFillSpan * tempMagnitude);
+                _tempFill.style.height = GaugeFillSpan * tempMagnitude;
                 _tempFill.style.backgroundColor = new StyleColor(Color.Lerp(
                     new Color(0.5f, 0.8f, 0.3f, 1f), new Color(0.2f, 0.5f, 1f, 1f), tempMagnitude));
             }
             else if (_temperature > 0.1f)
             {
-                _tempFill.style.top = 80f;
-                _tempFill.style.height = 78f * tempMagnitude;
+                _tempFill.style.top = GaugeFillZeroTop;
+                _tempFill.style.height = GaugeFillSpan * tempMagnitude;
                 _tempFill.style.backgroundColor = new StyleColor(Color.Lerp(
                     new Color(0.5f, 0.8f, 0.3f, 1f), new Color(1f, 0.3f, 0.2f, 1f), _temperature));
             }
             else
             {
-                _tempFill.style.top = 78f;
-                _tempFill.style.height = 4f;
+                _tempFill.style.top = GaugeFillSpan;
+                _tempFill.style.height = GaugeFillMinH;
                 _tempFill.style.backgroundColor = new StyleColor(new Color(0.5f, 0.8f, 0.3f, 1f));
             }
 
-            float soundFillHeight = (160f - 4f) * _soundLevel;
-            _soundFill.style.top = 160f - soundFillHeight - 1f;
+            float soundFillHeight = (GaugeH - GaugeFillMinH) * _soundLevel;
+            _soundFill.style.top = GaugeH - soundFillHeight - GaugeInset;
             _soundFill.style.height = soundFillHeight;
             _soundFill.style.backgroundColor = new StyleColor(soundColor);
 
@@ -513,10 +807,10 @@ namespace ProjectName.UI.Toolkit
             int used = 0;
             used = FillBlips(used, half, sideLen, pp,
                 UnityEngine.Object.FindObjectsByType<GuardPlaceholder>(FindObjectsSortMode.None),
-                AllyBlipColor);
+                AllyBlipStyle);
             used = FillBlips(used, half, sideLen, pp,
                 UnityEngine.Object.FindObjectsByType<AnimalAI>(FindObjectsSortMode.None),
-                EnemyBlipColor);
+                EnemyBlipStyle);
 
             // 미사용 풀 숨김
             for (int i = used; i < _unitBlipPool.Count; i++)
@@ -524,7 +818,7 @@ namespace ProjectName.UI.Toolkit
         }
 
         private int FillBlips(int used, float half, float sideLen, Vector3 playerPos,
-            GuardPlaceholder[] units, Color color)
+            GuardPlaceholder[] units, BlipStyle blipStyle)
         {
             foreach (var unit in units)
             {
@@ -540,28 +834,39 @@ namespace ProjectName.UI.Toolkit
                 if (used < _unitBlipPool.Count) blip = _unitBlipPool[used];
                 else
                 {
+                    // [272차 A2] 풀 슬롯 신설은 골격만 — 스타일은 사용 시점 BlipStyle 적용(아군/적 공유 풀 계약).
                     blip = new VisualElement { name = "UnitBlip", pickingMode = PickingMode.Ignore };
                     blip.style.position = Position.Absolute;
-                    blip.style.width = UnitBlipSize;
-                    blip.style.height = UnitBlipSize;
-                    blip.style.borderTopLeftRadius = 4f;
-                    blip.style.borderTopRightRadius = 4f;
-                    blip.style.borderBottomLeftRadius = 4f;
-                    blip.style.borderBottomRightRadius = 4f;
                     _markerHost.Add(blip);
                     _unitBlipPool.Add(blip);
                 }
+                // [272차 A2] 원장 블립 스타일(크기/스트로크/색) 사용 시점 재적용 — 풀 슬롯 유형 교차 재사용 대응.
                 blip.style.display = DisplayStyle.Flex;
-                blip.style.left = px - UnitBlipSize * 0.5f;
-                blip.style.top = py - UnitBlipSize * 0.5f;
-                blip.style.backgroundColor = color;
+                blip.style.width = blipStyle.Size;
+                blip.style.height = blipStyle.Size;
+                float blipRadius = blipStyle.Size * 0.5f;
+                blip.style.borderTopLeftRadius = blipRadius;
+                blip.style.borderTopRightRadius = blipRadius;
+                blip.style.borderBottomLeftRadius = blipRadius;
+                blip.style.borderBottomRightRadius = blipRadius;
+                blip.style.borderTopWidth = blipStyle.StrokeWidth;
+                blip.style.borderRightWidth = blipStyle.StrokeWidth;
+                blip.style.borderBottomWidth = blipStyle.StrokeWidth;
+                blip.style.borderLeftWidth = blipStyle.StrokeWidth;
+                blip.style.borderTopColor = new StyleColor(blipStyle.Stroke);
+                blip.style.borderRightColor = new StyleColor(blipStyle.Stroke);
+                blip.style.borderBottomColor = new StyleColor(blipStyle.Stroke);
+                blip.style.borderLeftColor = new StyleColor(blipStyle.Stroke);
+                blip.style.left = px - blipStyle.Size * 0.5f;
+                blip.style.top = py - blipStyle.Size * 0.5f;
+                blip.style.backgroundColor = new StyleColor(blipStyle.Fill);
                 used++;
             }
             return used;
         }
 
         private int FillBlips(int used, float half, float sideLen, Vector3 playerPos,
-            AnimalAI[] units, Color color)
+            AnimalAI[] units, BlipStyle blipStyle)
         {
             foreach (var unit in units)
             {
@@ -577,21 +882,32 @@ namespace ProjectName.UI.Toolkit
                 if (used < _unitBlipPool.Count) blip = _unitBlipPool[used];
                 else
                 {
+                    // [272차 A2] 풀 슬롯 신설은 골격만 — 스타일은 사용 시점 BlipStyle 적용(아군/적 공유 풀 계약).
                     blip = new VisualElement { name = "UnitBlip", pickingMode = PickingMode.Ignore };
                     blip.style.position = Position.Absolute;
-                    blip.style.width = UnitBlipSize;
-                    blip.style.height = UnitBlipSize;
-                    blip.style.borderTopLeftRadius = 4f;
-                    blip.style.borderTopRightRadius = 4f;
-                    blip.style.borderBottomLeftRadius = 4f;
-                    blip.style.borderBottomRightRadius = 4f;
                     _markerHost.Add(blip);
                     _unitBlipPool.Add(blip);
                 }
+                // [272차 A2] 원장 블립 스타일(크기/스트로크/색) 사용 시점 재적용 — 풀 슬롯 유형 교차 재사용 대응.
                 blip.style.display = DisplayStyle.Flex;
-                blip.style.left = px - UnitBlipSize * 0.5f;
-                blip.style.top = py - UnitBlipSize * 0.5f;
-                blip.style.backgroundColor = color;
+                blip.style.width = blipStyle.Size;
+                blip.style.height = blipStyle.Size;
+                float blipRadius = blipStyle.Size * 0.5f;
+                blip.style.borderTopLeftRadius = blipRadius;
+                blip.style.borderTopRightRadius = blipRadius;
+                blip.style.borderBottomLeftRadius = blipRadius;
+                blip.style.borderBottomRightRadius = blipRadius;
+                blip.style.borderTopWidth = blipStyle.StrokeWidth;
+                blip.style.borderRightWidth = blipStyle.StrokeWidth;
+                blip.style.borderBottomWidth = blipStyle.StrokeWidth;
+                blip.style.borderLeftWidth = blipStyle.StrokeWidth;
+                blip.style.borderTopColor = new StyleColor(blipStyle.Stroke);
+                blip.style.borderRightColor = new StyleColor(blipStyle.Stroke);
+                blip.style.borderBottomColor = new StyleColor(blipStyle.Stroke);
+                blip.style.borderLeftColor = new StyleColor(blipStyle.Stroke);
+                blip.style.left = px - blipStyle.Size * 0.5f;
+                blip.style.top = py - blipStyle.Size * 0.5f;
+                blip.style.backgroundColor = new StyleColor(blipStyle.Fill);
                 used++;
             }
             return used;
@@ -648,7 +964,7 @@ namespace ProjectName.UI.Toolkit
                 Vector2 uv = IndoorMinimapBaker.MapToUv(_playerTransform.position, bounds);
                 _playerMarker.style.display = DisplayStyle.Flex;
                 _playerMarker.style.left = uv.x * side - PlayerMarkerSize * 0.5f;
-                _playerMarker.style.top = (1f - uv.y) * side - PlayerMarkerSize * 0.5f;
+                _playerMarker.style.top = (1f - uv.y) * side - PlayerMarkerH * 0.5f;   // [272차 A2] 핀 20×24 이원화 — y 중심은 핀 높이 기준
             }
             else
             {
@@ -683,36 +999,36 @@ namespace ProjectName.UI.Toolkit
             int used = 0;
             used = FillBlipsIndoor(used, side, bounds,
                 UnityEngine.Object.FindObjectsByType<GuardPlaceholder>(FindObjectsSortMode.None),
-                AllyBlipColor);
+                AllyBlipStyle);
             used = FillBlipsIndoor(used, side, bounds,
                 UnityEngine.Object.FindObjectsByType<AnimalAI>(FindObjectsSortMode.None),
-                EnemyBlipColor);
+                EnemyBlipStyle);
             for (int i = used; i < _unitBlipPool.Count; i++)
                 _unitBlipPool[i].style.display = DisplayStyle.None;
         }
 
-        private int FillBlipsIndoor(int used, float side, Bounds bounds, GuardPlaceholder[] units, Color color)
+        private int FillBlipsIndoor(int used, float side, Bounds bounds, GuardPlaceholder[] units, BlipStyle blipStyle)
         {
             foreach (var unit in units)
             {
                 if (unit == null || !unit.IsAlive || !unit.IsRecruited || used >= MaxUnitBlips) continue;
-                used = PlaceIndoorBlip(used, side, bounds, unit.transform.position, color);
+                used = PlaceIndoorBlip(used, side, bounds, unit.transform.position, blipStyle);
             }
             return used;
         }
 
-        private int FillBlipsIndoor(int used, float side, Bounds bounds, AnimalAI[] units, Color color)
+        private int FillBlipsIndoor(int used, float side, Bounds bounds, AnimalAI[] units, BlipStyle blipStyle)
         {
             foreach (var unit in units)
             {
                 if (unit == null || !unit.IsAlive || used >= MaxUnitBlips) continue;
-                used = PlaceIndoorBlip(used, side, bounds, unit.transform.position, color);
+                used = PlaceIndoorBlip(used, side, bounds, unit.transform.position, blipStyle);
             }
             return used;
         }
 
         /// <summary>블립 1개 절대 배치 — 풀 슬롯 재사용+재부착(월드 경로 ClearMarkers가 떼어낸 슬롯 복원).</summary>
-        private int PlaceIndoorBlip(int used, float side, Bounds bounds, Vector3 worldPos, Color color)
+        private int PlaceIndoorBlip(int used, float side, Bounds bounds, Vector3 worldPos, BlipStyle blipStyle)
         {
             VisualElement blip;
             if (used < _unitBlipPool.Count)
@@ -721,22 +1037,33 @@ namespace ProjectName.UI.Toolkit
             }
             else
             {
+                // [272차 A2] 풀 슬롯 신설은 골격만 — 스타일은 사용 시점 BlipStyle 적용(아군/적 공유 풀 계약).
                 blip = new VisualElement { name = "UnitBlip", pickingMode = PickingMode.Ignore };
                 blip.style.position = Position.Absolute;
-                blip.style.width = UnitBlipSize;
-                blip.style.height = UnitBlipSize;
-                blip.style.borderTopLeftRadius = 4f;
-                blip.style.borderTopRightRadius = 4f;
-                blip.style.borderBottomLeftRadius = 4f;
-                blip.style.borderBottomRightRadius = 4f;
                 _unitBlipPool.Add(blip);
             }
             if (blip.parent == null) _markerHost.Add(blip);   // 풀 슬롯 재부착 — 실내 진입 시 떼어진 슬롯 복원
             Vector2 uv = IndoorMinimapBaker.MapToUv(worldPos, bounds);
+            // [272차 A2] 원장 블립 스타일(크기/스트로크/색) 사용 시점 재적용 — 풀 슬롯 유형 교차 재사용 대응.
             blip.style.display = DisplayStyle.Flex;
-            blip.style.left = uv.x * side - UnitBlipSize * 0.5f;
-            blip.style.top = (1f - uv.y) * side - UnitBlipSize * 0.5f;
-            blip.style.backgroundColor = color;
+            blip.style.width = blipStyle.Size;
+            blip.style.height = blipStyle.Size;
+            float blipRadius = blipStyle.Size * 0.5f;
+            blip.style.borderTopLeftRadius = blipRadius;
+            blip.style.borderTopRightRadius = blipRadius;
+            blip.style.borderBottomLeftRadius = blipRadius;
+            blip.style.borderBottomRightRadius = blipRadius;
+            blip.style.borderTopWidth = blipStyle.StrokeWidth;
+            blip.style.borderRightWidth = blipStyle.StrokeWidth;
+            blip.style.borderBottomWidth = blipStyle.StrokeWidth;
+            blip.style.borderLeftWidth = blipStyle.StrokeWidth;
+            blip.style.borderTopColor = new StyleColor(blipStyle.Stroke);
+            blip.style.borderRightColor = new StyleColor(blipStyle.Stroke);
+            blip.style.borderBottomColor = new StyleColor(blipStyle.Stroke);
+            blip.style.borderLeftColor = new StyleColor(blipStyle.Stroke);
+            blip.style.left = uv.x * side - blipStyle.Size * 0.5f;
+            blip.style.top = (1f - uv.y) * side - blipStyle.Size * 0.5f;
+            blip.style.backgroundColor = new StyleColor(blipStyle.Fill);
             return used + 1;
         }
 

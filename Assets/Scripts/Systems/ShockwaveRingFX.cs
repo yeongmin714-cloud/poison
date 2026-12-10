@@ -403,8 +403,15 @@ namespace ProjectName.Systems
         static bool _footstepShockwaveWarned;
         // [264차c] 패링 지면 링용 Teal 확장 2종 — 병사 걸음(Footstep, Teal 1s)과 동일 계열의 Big/Small 변형.
         //   [262차 실측] 팩에 흰 계열 부재(Red~Black 9색) → 런타임 화이트 틴트로 패링 흰 계약 충족.
-        internal const string ParryShockwaveBigPath = "FX/Shockwaves/VFX_Shockwave_06_Teal_Big_1s";
-        internal const string ParryShockwaveSmallPath = "FX/Shockwaves/VFX_Shockwave_06_Teal_Small_1s";
+        // [272차] White 원본 교체 — Teal 플립북 텍스처 자체가 청록이라 틴트로 흰 전환 불능(원인) → 구 경로
+        //   FX/Shockwaves/VFX_Shockwave_06_Teal_Big/Small_1s를 팩 White 원본 2종(Resources 복사, .meta 미동반 —
+        //   guid 재생성 허용, 머티리얼 참조는 원본 위치 guid라 무손상)으로 대체. 틴트 불요 → tintWhite:false(원본 화이트).
+        // [273차 C2] 가로(Flat)→세로(Vertical) 전환 — 사용자 "패링시 방패에서 파동이 퍼져나가듯 세로"(272차 요청→273차 수리).
+        //   근거: 273차 C-1 프로브 판정 4번 — 지면 Flat White 쇼크웨이브 2회 발화(본체+서드 링)가
+        //   "원기둥 체감+가로 확산" 이원화의 공통 근원 → Vertical 프리팹(identity에서도 링 평면 수직, Z축 법선)으로 대체.
+        //   경로: VFX_Shockwave_Vertical_01_White_Big/1s(Resources 복사, .meta 미동반 — 272차 선례).
+        internal const string ParryShockwaveBigPath = "FX/Shockwaves/VFX_Shockwave_Vertical_01_White_Big_1s";
+        internal const string ParryShockwaveSmallPath = "FX/Shockwaves/VFX_Shockwave_Vertical_01_White_1s";
         static GameObject _parryShockwaveBigPrefab;
         static GameObject _parryShockwaveSmallPrefab;
         static bool _parryShockwaveBigWarned;
@@ -426,11 +433,13 @@ namespace ProjectName.Systems
         /// <summary>[262차] 팩 프리팹 1회 스폰 — LootSpawnFX 선례(전 PS 명시 재생 + loop 강제 해제 + 자가 파괴).
         ///   스케일/색은 프리팹 고유값 존중(임의 강제 금지) → 머티리얼 인스턴싱 불필요(틴트 변경 없음).
         ///   [264차c] tintWhite=true 시 Instantiate 직후 ParryAssetFX.TintWhite(go) — 팩에 흰 계열 부재
-        ///   (262차 실측 Red~Black 9색) → 런타임 화이트 틴트. LootGold Yellow 계약은 기본 false 무티트 유지.</summary>
-        static bool SpawnShockwavePrefab(GameObject prefab, Vector3 position, bool tintWhite = false)
+        ///   (262차 실측 Red~Black 9색) → 런타임 화이트 틴트. LootGold Yellow 계약은 기본 false 무티트 유지.
+        ///   [272차] 패링은 White 원본 전환으로 tintWhite:false(원본 화이트) — 틴트 소비는 걸음 링(SpawnMoveTrailDust)만 잔존.
+        ///   [273차 C2] rotation 옵션 추가(기본 null=identity — 기존 호출부 무손상) — 세로 파동 LookRotation 배선용.</summary>
+        static bool SpawnShockwavePrefab(GameObject prefab, Vector3 position, bool tintWhite = false, Quaternion? rotation = null)
         {
             if (prefab == null) return false;
-            var go = Object.Instantiate(prefab, position, Quaternion.identity);
+            var go = Object.Instantiate(prefab, position, rotation ?? Quaternion.identity);   // [273차 C2] 회전 인자 배선(null=identity 승계)
             if (tintWhite) ParryAssetFX.TintWhite(go);   // [264차c] 재생 전 그라디언트/머티리얼 화이트화(172차 도ctrine)
             var systems = go.GetComponentsInChildren<ParticleSystem>(true);
             foreach (var ps in systems)
@@ -454,17 +463,28 @@ namespace ProjectName.Systems
             return SpawnShockwavePrefab(prefab, position);
         }
 
-        /// <summary>[264차c] 패링 성공 지면 링 — 팩 쇼크웨이브(Teal Big/Small) 화이트 틴트 스폰.
-        ///   big=true=PERFECT(3박 리듬), false=GOOD 본체 링. 로드 실패 시 false 반환 — 폴백은 호출부
-        ///   (PlayerCombat 기존 절차 Spawn 행 유지). 색 계약: 팩에 흰 계열 부재 → TintWhite 런타임 화이트화.</summary>
+        /// <summary>[264차c] 패링 성공 지면 링 — 팩 쇼크웨이브 스폰. big=true=PERFECT(3박 리듬), false=GOOD 본체 링.
+        ///   로드 실패 시 false 반환 — 폴백은 호출부(PlayerCombat 기존 절차 Spawn 행 유지).
+        ///   [272차] White 원본 교체 — Teal 플립북 텍스처 자체 청록이라 틴트 불능 원인으로 팩 White 원본
+        ///   경로 전환 + tintWhite:false(원본 화이트 — 구 Teal+TintWhite 스폰 승계).
+        ///   [273차 C2] 3인자 오버로드 추가 — facingDir로 링 평면 기립(Quaternion.LookRotation, 세로 파동).
+        ///   2인자 구형은 Vector3.forward(정면) 위임 — 기존 호출부/에디터 프로브 무손상(EditMode 테스트 안전).</summary>
         public static bool TrySpawnParryShockwave(Vector3 groundPos, bool big)
+        {
+            return TrySpawnParryShockwave(groundPos, big, Vector3.forward);   // [273차 C2] 기본 정면 — 기존 무회전 동작 승계
+        }
+
+        /// <summary>[273차 C2] 세로 파동 스폰 — 위치 pos, 회전=LookRotation(facingDir)(링 법선=facingDir, 정면 수직 링).</summary>
+        public static bool TrySpawnParryShockwave(Vector3 pos, bool big, Vector3 facingDir)
         {
             var prefab = big
                 ? LoadShockwavePrefab(ParryShockwaveBigPath, ref _parryShockwaveBigPrefab, ref _parryShockwaveBigWarned,
-                    "Assets/Vefects/Easy Shockwaves VFX URP/VFX/Shockwaves/Particles/Color Variation/VFX_Shockwave_06_Teal_Big_1s.prefab")
+                    "Assets/Vefects/Easy Shockwaves VFX URP/VFX/Shockwaves/Particles/VFX_Shockwave_Vertical_01_White_Big_1s.prefab")
                 : LoadShockwavePrefab(ParryShockwaveSmallPath, ref _parryShockwaveSmallPrefab, ref _parryShockwaveSmallWarned,
-                    "Assets/Vefects/Easy Shockwaves VFX URP/VFX/Shockwaves/Particles/Color Variation/VFX_Shockwave_06_Teal_Small_1s.prefab");
-            return SpawnShockwavePrefab(prefab, groundPos, tintWhite: true);
+                    "Assets/Vefects/Easy Shockwaves VFX URP/VFX/Shockwaves/Particles/VFX_Shockwave_Vertical_01_White_1s.prefab");
+            // [272차] tintWhite:true → false — White 원본은 이미 화이트(원본 화이트 계약), Teal 시절 런타임 틴트 불요.
+            // [273차 C2] Quaternion.identity → LookRotation(facingDir) — 방패에서 파동이 퍼져나가듯 세로 기립.
+            return SpawnShockwavePrefab(prefab, pos, tintWhite: false, rotation: Quaternion.LookRotation(facingDir));
         }
 
         /// <summary>[262차] 팩 VFX 프리팹 자가 파괴 — LootSpawnFX.AutoDestroy 선례(잔여 소진 대기 + 절대 상한).</summary>

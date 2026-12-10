@@ -52,10 +52,15 @@ namespace ProjectName.Tests.EditMode
         public void Probe_TrySpawnParryShockwave_StaticApi_Reachable()
         {
             // 정적 API 접근성 — 컴파일 계약(호출부 배선은 ShockwaveWhiteTint264Tests 핀4가 소유).
-            var method = typeof(ShockwaveRingFX).GetMethod("TrySpawnParryShockwave",
-                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
-            Assert.That(method, Is.Not.Null,
-                "[266-PROBE] TrySpawnParryShockwave 리플렉션 미도달 — public static 서명 상실 의심");
+            // [273차 핀 진화] 3인자 회전 오버로드 추가로 GetMethod(name)가 다중 후보 → AmbiguousMatchException 회피:
+            //   GetMethods 스캔으로 이름 도달성만 검증(기존 '정적 접근 가능' 계약 승계).
+            bool found = false;
+            foreach (var m in typeof(ShockwaveRingFX).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+            {
+                if (m.Name == "TrySpawnParryShockwave") { found = true; break; }
+            }
+            Assert.That(found, Is.True,
+                "[266-PROBE] TrySpawnParryShockwave 리플렉션 미도달 — public static 서명 상실 의심([273차] 오버로드 포함 스캔)");
         }
     }
 }

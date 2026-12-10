@@ -29,11 +29,11 @@ public class FigmaG2_ConstructionGlassTests
     public void ConstructionWindow_본체_글래스크롬_신설_계약()
     {
         var src = ReadSource("Assets/Scripts/UI/Toolkit/ConstructionWindowUTK.cs");
-        // [G2-239:683] ApplyGlassChrome 신설 + ctor 말미 호출 + 공용 헬퍼 적용 — 정확 API 토큰만 긍정 어서션.
-        StringAssert.Contains("private void ApplyGlassChrome()", src);
-        StringAssert.Contains("UTKTheme.ApplyFigmaGlass(this)", src);
-        StringAssert.Contains("ApplyGlassChrome();", src);
-        StringAssert.Contains("[G2-239:683]", src);
+        // [274차 B] 프레임리스 2독립창 재구조화로 승계 — ApplyGlassChrome 소멸 계약(투명 컨테이너 프레임으로 크롬 철수).
+        StringAssert.DoesNotContain("private void ApplyGlassChrome()", src);
+        StringAssert.DoesNotContain("UTKTheme.ApplyFigmaGlass(this)", src);
+        StringAssert.DoesNotContain("ApplyGlassChrome();", src);
+        StringAssert.Contains("[274차 B] ApplyGlassChrome() 호출 철수", src);
     }
 
     [Test]
@@ -51,9 +51,10 @@ public class FigmaG2_ConstructionGlassTests
     [Test]
     public void ConstructionWindow_투명루트역전_이력_주석_승계_계약()
     {
-        // [G2-239:683] [125차 후속37] '투명 루트 역전' 원복 주석은 유지 — 신규 라인에 경위 기록 승계 확인.
+        // [274차 B] 프레임리스 2독립창 재구조화로 승계 — 투명 루트 재전환 계약(투명루트 역전 이력 승계 + FigmaRootBg 소멸).
         var src = ReadSource("Assets/Scripts/UI/Toolkit/ConstructionWindowUTK.cs");
-        StringAssert.Contains("[125차 후속37] Figma 239:683 현재값 재실측 원복(후속12 투명 루트 역전)", src);
-        StringAssert.Contains("style.backgroundColor = new StyleColor(FigmaRootBg);", src);
+        StringAssert.Contains("[274차 B] 원장 239:683 재판독: 헤더바/도움말바 소멸(컨테이너 투명 프레임 — 2독립창)", src);
+        StringAssert.Contains("style.backgroundColor = new StyleColor(new Color(0f, 0f, 0f, 0f));", src);
+        StringAssert.DoesNotContain("private static readonly Color FigmaRootBg", src);
     }
 }

@@ -70,7 +70,7 @@ namespace ProjectName.Tests.EditMode
             Assert.That(craft.Q("cooking-rate"), Is.Not.Null);
             Assert.That(craft.Q("cooking-cook-action"), Is.Not.Null);
             Assert.That(detail.Q("cooking-selected-detail"), Is.Not.Null);
-            Assert.That(detail.Q("cooking-detail-ingredients"), Is.Not.Null);
+            Assert.That(detail.Q("cooking-detail-description"), Is.Not.Null);   // [270차 Phase C] StatsGrid(ingredients StatRow) 폐지 — 서술형 설명 라벨 승계
             Assert.That(storage.Q("cooking-storage-scroll"), Is.Not.Null);
             Assert.That(host.Q("cooking-close-button"), Is.Not.Null, "Frameless host still needs a visible close control.");
         }
@@ -142,15 +142,16 @@ namespace ProjectName.Tests.EditMode
                     .Invoke(inventory, null);
                 var itemData = new PlayerInventory.ItemData
                 {
-                    id = "cooking-test-apple",
-                    displayName = "사과",
-                    category = PlayerInventory.ItemCategory.Food
+                    id = "cooking-test-herb",
+                    displayName = "바질",
+                    category = PlayerInventory.ItemCategory.Herb
                 };
                 inventory.AddItem(itemData, 2);
                 var privateRefresh = typeof(CookingWindowUTK).GetMethod("RefreshStoragePanel", BindingFlags.Instance | BindingFlags.NonPublic);
                 privateRefresh.Invoke(host, null);
                 var sourceSlot = host.Q<UTKSlot>("cooking-storage-item-0");
-                Assert.That(sourceSlot, Is.Not.Null, "Inventory ingredients materialize as right-hand source slots.");
+                Assert.That(sourceSlot, Is.Not.Null, "Inventory ingredients materialize as right-hand source slots."
+                    + " [270차] 분류 칩 계약 승계 — 기본 활성 칩1 '재료'=Herb+Meat+Material 필터(원장 365:5)");
                 Assert.That(sourceSlot.pickingMode, Is.EqualTo(PickingMode.Position),
                     "Right-hand inventory source slots must receive click input.");
                 Assert.That(sourceSlot.style.marginLeft.value.value, Is.EqualTo(0f));
@@ -164,7 +165,8 @@ namespace ProjectName.Tests.EditMode
                     .Invoke(host, new object[] { itemData });
                 var firstInputSlot = host.Q<UTKSlot>("cooking-input-slot-0");
                 Assert.That(firstInputSlot, Is.Not.Null);
-                // [144차 P2-COOK C11] Count 형식 "보유/요구" — 보유 2(사과) / 요구 1(슬롯당 1개 차감).
+                // [144차 P2-COOK C11] Count 형식 "보유/요구" — 보유 2(바질) / 요구 1(슬롯당 1개 차감).
+                //   근거: RecipeCatalog.CropCategory 등록 6종(고수·들깨·로즈마리·바질·유채·파슬리) 중 Herb=바질 [272차].
                 Assert.That(((Label)firstInputSlot.parent[1]).text, Is.EqualTo("2/1"),
                     "The input slot count uses the Figma 64:41 held/required format without consuming inventory.");
                 Assert.That(inventory.GetItemCount(itemData.id), Is.EqualTo(2), "Placing an ingredient is not consumption.");

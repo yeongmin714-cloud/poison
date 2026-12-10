@@ -20,10 +20,11 @@ namespace ProjectName.UI.Toolkit
     ///
     /// [레이아웃 — ApplyCanvasFit 84차 계약]
     ///  · 창박스 = figma(1600×1040)×k, 내부 raw 유지 + transform.scale=k, k=min(rootW/1920, rootH/1080).
-    ///  · [100차 F-4] figma 239:683 재실측 확정 — 헤더 @(64,36) 1472×18 / 좌 '건설 목록' 480×882 @(64,78) /
-    ///    우 '건설 정보' 968×882 @(568,78) / 도움말 @(64,984) 1472×20. 채움률 검증 로그([100차 F-4] 채움)는
-    ///    MeasureGeometryAndDefend 사이클마다 worldBound 기준 기록.
-    ///  · 패널 bg #13181F r14, stroke #30363D/0.5. 반경 14(패널)/10(카드)/6(버튼·박스).
+    ///  · [100차 F-4] figma 239:683 재실측 확정 — 좌 '건설 목록' 480×882 @(64,78) /
+    ///    우 '건설 정보' 968×882 @(568,78). [274차 B] 원장 239:683 재판독: 헤더바/도움말바 소멸
+    ///    (컨테이너 투명 프레임 — 2독립창) — HeaderBar/HelpBar 블록·상수 소멸. 채움률 검증 로그
+    ///    ([100차 F-4] 채움)는 MeasureGeometryAndDefend 사이클마다 worldBound 기준 기록(2블록).
+    ///  · 패널 bg #13181F r14, stroke #30363D@1.00 w1.0([274차 B] 재실측). 반경 14(패널)/10(카드)/6(버튼·박스).
     ///
     /// [데이터 규약 — 위조 금지, 전부 실측 API 단일 소스]
     ///  · 보유량 = PlayerInventory.GetItemCount(5종 — ConstructionManager 재료 id 상수 단일소스).
@@ -49,16 +50,13 @@ namespace ProjectName.UI.Toolkit
         private const float RadiusCard = 10f;    // 카드 r10
         private const float RadiusBox = 6f;      // 버튼·박스 r6
 
-        // 창 자식 박스 — 헤더 @(64,36) / 좌 @(64,78) / 우 @(568,78) / 도움말 @(64,984)
-        // [100차 F-4] figma 239:683 재실측(프레임 raw 1600×1040, 프레임 원점 차감 로컬 좌표) 확정치 —
-        //   HeaderBar(관리 화면 헤더) 1472×18 @(64,36) / LeftPanel(건설 목록) 480×882 @(64,78) /
-        //   RightPanel(선택 시설 건설 정보) 968×882 @(568,78) / HelpBar(화면 도움말) 1472×20 @(64,984).
-        //   기존 좌표와의 차이는 HelpBar 높이 14→20뿐(재실측로 헤더/좌/우 패널 좌표는 기존값으로 재확인) —
-        //   4블록이 창박스 내 설계 영역을 정확히 채운다(채움률 검증 로그는 MeasureGeometryAndDefend 경로).
-        private const float HeaderX = 64f, HeaderY = 36f, HeaderW = 1472f, HeaderH = 18f;
+        // 창 자식 박스 — [274차 B] 원장 239:683 재판독: 헤더바/도움말바 소멸(컨테이너 투명 프레임 — 2독립창).
+        // [100차 F-4] figma 239:683 재실측(프레임 raw 1600×1040, 프레임 원점 차감 로컬 좌표) 확정치에서
+        //   HeaderBar/HelpBar 블록과 HeaderX/HelpX 상수는 소멸 — LeftPanel(건설 목록) 480×882 @(64,78) /
+        //   RightPanel(선택 시설 건설 정보) 968×882 @(568,78) 2독립창만 잔존(채움률 검증 로그는
+        //   MeasureGeometryAndDefend 경로 — LogContentFillRate 4블록→2블록 축소 동기).
         private const float LeftX = 64f, LeftY = 78f, LeftW = 480f, LeftH = 882f;
         private const float RightX = 568f, RightY = 78f, RightW = 968f, RightH = 882f;
-        private const float HelpX = 64f, HelpY = 984f, HelpW = 1472f, HelpH = 20f;   // [100차 F-4] 14→20 재실측치
         private const float PanelPad = 24f;      // 패널 내측 여백(좌우 24)
 
         // ── 색 토큰 (Figma 실측 hex) ──
@@ -76,7 +74,7 @@ namespace ProjectName.UI.Toolkit
         private static readonly Color Accent = new Color32(0x58, 0xA6, 0xFF, 0xFF);    // #58A6FF 액센트
         private static readonly Color Warn = new Color32(0xE5, 0xAD, 0x65, 0xFF);      // #E5AD65 경고(재료 부족)
         private static readonly Color BtnTextDark = new Color32(0x0B, 0x0E, 0x14, 0xFF); // #0B0E14 강조 버튼 글자
-        private static readonly Color FigmaRootBg = new Color32(0x0B, 0x0E, 0x14, 0xFF); // #0B0E14 Figma 루트 캔버스 fill [112차 F-A]
+        private static readonly Color PanelStroke274 = new Color32(0x30, 0x36, 0x3D, 0xFF); // [274차 B] #30363D@1.00 패널 보더(좌/우 패널 w1.0 — 구 ApplyStroke/0.5 폐기)
         private const float AccentAlpha = 0.078f;                                      // 액센트 배경 알파 #58A6FF/0.078
         private static readonly Color AccentBg = new Color(0x58 / 255f, 0xA6 / 255f, 0xFF / 255f, AccentAlpha);
         private const float WarnAlpha = 0.063f;                                        // 경고 배경 알파 #E5AD65/0.063
@@ -196,7 +194,9 @@ namespace ProjectName.UI.Toolkit
         private bool _structureSubscribed;     // 정적 이벤트 구독 플래그(중복 방지 — 기존 계약)
 
         // ── UI 핸들(갱신용) ──
-        private Label _headerDayLabel, _headerClockLabel;
+        // [274차 B] 헤더바 소멸(컨테이너 투명 프레임 — 2독립창)로 두 라벨은 영구 null — 명시 초기화(CS0649 방지),
+        // RefreshHeaderTime 널가드([125차 후속37])가 부재를 흡수(가드 계약 유지).
+        private Label _headerDayLabel = null, _headerClockLabel = null;
         private Button[] _tabButtons;
         private Label[] _tabLabels;
         private ScrollView _itemList;                 // 좌 시설/기타 항목 목록
@@ -314,13 +314,16 @@ namespace ProjectName.UI.Toolkit
 
         private ConstructionWindowUTK() : base("건설 관리", new Vector2(WinW, WinH), UTKWindowChrome.Frameless)
         {
-            // 창 루트 — [125차 후속37] Figma 239:683 현재값 재실측 원복(후속12 투명 루트 역전): 루트 프레임
-            // fill SOLID #0B0E14@1.00 불투명(Figma API 실측). [112차 F-A] 섀도우 대책 DisableWindowShadow()는
-            // Figma 프레임 drop shadow 부재로 유지. 레이아웃/좌표는 Figma 계약 그대로 유지.
-            style.backgroundColor = new StyleColor(FigmaRootBg);
+            // 창 루트 — [274차 B] 원장 239:683 재판독: 헤더바/도움말바 소멸(컨테이너 투명 프레임 — 2독립창).
+            // 컨테이너 루트는 fill 투명+보더 0(CraftBenchBaseUTK L264~266 프레임리스 패턴 준용) — Left/Right
+            // 2독립창만 렌더된다. [125차 후속37] '#0B0E14 불투명 원복'·[G2-239:683] 글래스 전환 경위는 본
+            // 재판독으로 투명 프레임 재전환 승계(FigmaRootBg 상수·ApplyGlassChrome 소멸). [112차 F-A]
+            // DisableWindowShadow()는 투명 컨테이너에서 rim 음영 잔상 방지로 유지.
+            style.backgroundColor = new StyleColor(new Color(0f, 0f, 0f, 0f));
             style.backgroundImage = new StyleBackground(StyleKeyword.None);
+            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = 0f;
             style.overflow = Overflow.Hidden;
-            DisableWindowShadow();   // [112차 F-A] Figma 프레임 drop shadow 없음 — 창 레벨 12px rim 음영 제거
+            DisableWindowShadow();   // [112차 F-A] 창 레벨 12px rim 음영 제거 — 투명 컨테이너 잔상 방지 유지
 
             _content.style.width = WinW;    // 내부 raw 유지 — ApplyCanvasFit이 scale=k 적용
             _content.style.height = WinH;
@@ -332,10 +335,10 @@ namespace ProjectName.UI.Toolkit
             _content.style.flexGrow = 0f;
             _content.style.flexShrink = 0f;
 
-            // [125차 후속13] 헤더바(전초기지 경로 그리드) 제거 — 사용자 지시(아레나창과 동일 처리)
+            // [125차 후속13→274차 B] 헤더바(전초기지 경로 그리드) 소멸 승계 + 도움말바 소멸 — 사용자 지시
+            // (아레나창과 동일 처리)를 원장 재판독으로 완결: Left/Right 2독립창 빌드만 잔존.
             BuildLeftPanel();
             BuildRightPanel();
-            BuildHelpBar();
 
             // [90차 B1] 단축키 — UIRoot 경유 KeyDownEvent(IsOpen+TopWindow 게이트, 88차 선례).
             // Enter = 선택 시설 건설 실행 / Esc = 창 닫기(U키 토글은 기존 Updater 계약 유지).
@@ -343,20 +346,7 @@ namespace ProjectName.UI.Toolkit
             RegisterCallback<DetachFromPanelEvent>(_ => UIToolkitBootstrap.UIRoot?.UnregisterCallback<KeyDownEvent>(OnRootKeyDown));
 
             ApplyUIToolkitFont(this);
-            ApplyGlassChrome();   // [G2-239:683] 창 본체(루트) 글래스 크롬 전환 — ctor 말미 1회(ShopWindow G1 선례)
-        }
-
-        // ═══════════════ [G2-239:683] 창 본체 글래스 크롬 ═══════════════
-
-        /// <summary>[G2-239:683] 창 본체(루트) 글래스 크롬 — Figma 239:683 루트 fill #161B22@0.702 ·
-        /// stroke #30363D@0.502 w1.2 · r14.4(V8 단일값). 진실원은 UTKTheme 공용 상수/헬퍼만 참조 —
-        /// 창당 새 하드코딩 없음. 경위: [125차 후속37] '투명 루트 역전'으로 #0B0E14@1.00 불투명 원복돼
-        /// 있었으나, 이번엔 Figma가 루트 글래스로 확정 → 정방향 전환. 기존 FigmaRootBg 불투명 루트 크롬
-        /// (ctor 315~318행)은 무훼손 — 아래 ApplyFigmaGlass가 오버라이드 승계(원복 주석 유지).
-        /// 좌/우 패널(PanelBg)·칩·버튼·스크롤바 등 내부 요소는 무수정 — 루트 크롬만.</summary>
-        private void ApplyGlassChrome()
-        {
-            UTKTheme.ApplyFigmaGlass(this);   // [G2-239:683] fill+stroke w1.2+r14.4 일괄 — 기존 불투명 루트 크롬 오버라이드
+            // [274차 B] ApplyGlassChrome() 호출 철수 — 컨테이너 투명 프레임(2독립창)으로 루트 크롬 소멸.
         }
 
         // ═══════════════ UTKWindowBase 라이프사이클 ═══════════════
@@ -367,6 +357,7 @@ namespace ProjectName.UI.Toolkit
             // [91차 F2] 재부착 경화 — stale detach(parent 잔존 + panel 끊김)에서도 재부착(Ensure/Open 동일 가드).
             if (root != null && (parent == null || parent.panel == null))
                 root.Add(this);
+            EnsureBlueprintRtPipeline();   // [274차 B] BlueprintBox RT 프리뷰 1벌 생성 — Show 계약(멱등)
             base.Show();
             SubscribeStructureCompleted();
             // [93차 F2] 이번 개방 판정용 리셋 — 직전 세션의 적용값 잔존 방지(지연 재시도가 성공하면 갱신됨).
@@ -387,6 +378,7 @@ namespace ProjectName.UI.Toolkit
         public override void Hide()
         {
             RestoreContentToWindowIfFallback();   // [99차 F-E] E-4 폴백 해제 — 콘텐츠 루트 창 복귀(화면 잔존 방지).
+            TeardownBlueprintRtPipeline();        // [274차 B] RT 프리뷰 해제 — Hide 계약(카메라/헤드라이트/RT/모델 멱등 파괴)
             base.Hide();
             Debug.Log("[ConstructionUTK] 건설 관리 창 닫힘");
         }
@@ -555,9 +547,10 @@ namespace ProjectName.UI.Toolkit
         }
 
         /// <summary>
-        /// [100차 F-4] 콘텐츠-창박스 정렬 검증 — 4블록(HeaderBar/LeftPanel/RightPanel/HelpBar) worldBound를
+        /// [100차 F-4] 콘텐츠-창박스 정렬 검증 — [274차 B] 원장 239:683 재판독: 헤더바/도움말바 소멸
+        /// (컨테이너 투명 프레임 — 2독립창)으로 4블록→2블록(Left/Right) 축소. LeftPanel/RightPanel worldBound를
         /// 창박스 대비 실측한다. 창박스 = _content worldBound(90차 계약 — 콘텐츠가 창박스를 단독 차지, E-4
-        /// 폴백 UIRoot 직결 경로에서도 동일). 채움률 = 블록 worldBound 면적 ÷ 창박스 면적×100. 유니온(4블록
+        /// 폴백 UIRoot 직결 경로에서도 동일). 채움률 = 블록 worldBound 면적 ÷ 창박스 면적×100. 유니온(2블록
         /// bbox) 선형 채움(가로x세로 %)은 영상 눈대실(창 85×80% vs 콘텐츠 75×75%)과 직접 대비되는 판정값.
         /// 설계 rect(figma 239:683 재실측 좌표×k + 창박스 원점) 대비 1.5px 초과 이탈 블록은 판정에 나열한다.
         /// MeasureGeometryAndDefend 사이클(개방 즉시+16/120/400ms+폴링)마다 기록 — 등배수 계약 무변경.
@@ -567,17 +560,18 @@ namespace ProjectName.UI.Toolkit
             Rect box = _content.worldBound;
             if (box.width <= 0.5f || box.height <= 0.5f) return;   // 창박스 미확정 — 다음 사이클 재실측
             float boxArea = box.width * box.height;
-            float[] bx = { HeaderX, LeftX, RightX, HelpX };        // figma 재실측 로컬 좌표(프레임 원점 차감)
-            float[] by = { HeaderY, LeftY, RightY, HelpY };
-            float[] bw = { HeaderW, LeftW, RightW, HelpW };
-            float[] bh = { HeaderH, LeftH, RightH, HelpH };
-            string[] blockNames = { "HeaderBar", "LeftPanel", "RightPanel", "HelpBar" };
-            var fills = new string[4];
+            // [274차 B] 2독립창(Left/Right) 설계 rect — 헤더/도움말 블록 소멸로 4블록→2블록 축소.
+            float[] bx = { LeftX, RightX };                        // figma 재실측 로컬 좌표(프레임 원점 차감)
+            float[] by = { LeftY, RightY };
+            float[] bw = { LeftW, RightW };
+            float[] bh = { LeftH, RightH };
+            string[] blockNames = { "LeftPanel", "RightPanel" };
+            var fills = new string[2];
             var mismatched = new System.Collections.Generic.List<string>();
             float ux0 = float.PositiveInfinity, uy0 = float.PositiveInfinity;
             float ux1 = float.NegativeInfinity, uy1 = float.NegativeInfinity;
             const float TolPx = 1.5f;   // 정렬 판정 허용차(스크린 px — 스케일 k 환산 후 소수 반올림 여유)
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 2; i++)
             {
                 var el = _content.Q(blockNames[i]);
                 if (el == null)
@@ -607,7 +601,7 @@ namespace ProjectName.UI.Toolkit
                 ? $"유니온 {(ux1 - ux0) / box.width * 100f:F0}%x{(uy1 - uy0) / box.height * 100f:F0}%"
                 : "유니온 측정불가";
             string verdict = mismatched.Count == 0 ? "정렬" : $"이탈({string.Join(",", mismatched)})";
-            Debug.Log($"[100차 F-4] 채움 — {fills[0]} {fills[1]} {fills[2]} {fills[3]} (worldBound 면적/창박스 {box.width:F0}x{box.height:F0} · {union} · 판정={verdict} · k={k:F3})");
+            Debug.Log($"[100차 F-4] 채움 — {fills[0]} {fills[1]} (worldBound 면적/창박스 {box.width:F0}x{box.height:F0} · {union} · 판정={verdict} · k={k:F3})");
         }
 
         /// <summary>
@@ -993,59 +987,19 @@ namespace ProjectName.UI.Toolkit
 
         // ═══════════════ UI 빌더 — 창 골격 ═══════════════
 
-        /// <summary>헤더 @(64,36) 1472×18 — hammer 18×18 + '전초기지' / '건설 관리' | 우측 시각/일차.</summary>
-        private void BuildHeaderBar()
-        {
-            var header = Block(HeaderX, HeaderY, HeaderW, HeaderH, "HeaderBar");
-            // [112차 F-A] Figma 헤더 fills=[] — 배경/폴백 없음(투명, 루트 캔버스 #0B0E14가 그대로 비침).
-            // 기존 [94차 F2] EnsureInlineBackgroundFallback(header)는 투명 루트 시절 보이지 않던 헤더를
-            // 띄우기 위한 보간이었으나 루트 불투명화로 폴백 배경이 사실상 유령 바가 되어 제거.
-            header.style.flexDirection = FlexDirection.Row;
-            header.style.alignItems = Align.Center;
-
-            var hammer = BuildHammerGlyph(18f);
-            hammer.style.marginRight = 8f;
-            header.Add(hammer);
-
-            var crumbRoot = MakeLabel("전초기지", 13f, 400, TextSub, "HeaderRoot");
-            header.Add(crumbRoot);
-
-            var slash = MakeLabel("/", 13f, 400, TextDim, "HeaderSlash");
-            slash.style.marginLeft = 6f;
-            slash.style.marginRight = 6f;
-            header.Add(slash);
-
-            var crumb = MakeLabel("건설 관리", 13f, 500, TextMain, "HeaderCrumb");
-            header.Add(crumb);
-
-            var spacer = new VisualElement { name = "HeaderSpacer" };
-            spacer.style.flexGrow = 1f;
-            spacer.pickingMode = PickingMode.Ignore;
-            header.Add(spacer);
-
-            var clock = BuildClockGlyph(14f);
-            clock.style.marginRight = 6f;
-            header.Add(clock);
-
-            _headerDayLabel = MakeLabel("-", 12f, 400, TextSub, "HeaderDay");
-            _headerDayLabel.style.marginRight = 10f;
-            header.Add(_headerDayLabel);
-
-            _headerClockLabel = MakeLabel("-", 13f, 400, TextMain, "HeaderClock");
-            header.Add(_headerClockLabel);
-            // [99차 F-E] E-1 부착 수리 — NPCDialoguePanelUTK 패턴 준용: 창 내용 블록을 콘텐츠 루트(_content)에
-            // 직결 부착한다. 기존은 Block() 생성 후 미부착(고아) — 창 루트(마젠타 배경)만 렌더되고 내용물 0이던 원인.
-            _content.Add(header);
-        }
+        // [274차 B] 원장 239:683 재판독: 헤더바/도움말바 소멸(컨테이너 투명 프레임 — 2독립창) —
+        // BuildHeaderBar/BuildHelpBar 정의 소멸(구 [125차 후속13] 미호출 계약의 완결). 헤더 시계 라벨
+        // (_headerDayLabel/_headerClockLabel)은 영구 null 잔존 — RefreshHeaderTime 널가드([125차 후속37])가 흡수.
 
         /// <summary>좌 패널 480×882 @(64,78) — 건설 목록.</summary>
         private void BuildLeftPanel()
         {
             var panel = Block(LeftX, LeftY, LeftW, LeftH, "LeftPanel");
-            panel.style.backgroundColor = new StyleColor(PanelBg);   // [125차 후속37] Figma 현재값 #13181F@1.00(후속12 글래스 원복) — ApplyStroke 보더 유지
+            panel.style.backgroundColor = new StyleColor(PanelBg);   // [125차 후속37] Figma 현재값 #13181F@1.00(후속12 글래스 원복) 유지
             EnsureInlineBackgroundFallback(panel);   // [94차 F2] 가드 — 인라인 배경 기존(PanelBg)이라 무수정
-            ApplyRadius(panel, RadiusPanel);
-            ApplyStroke(panel);
+            ApplyRadius(panel, RadiusPanel);         // [274차 B] r14 유지
+            // [274차 B] 패널 stroke 재실측 — #30363D@1.00 w1.0(구 ApplyStroke #30363D/0.5 1px 폐기, 4면 동일 규약).
+            UTKTheme.ApplyElementBorder(panel, PanelStroke274, 1f);
             panel.style.overflow = Overflow.Hidden;
 
             // [144차 P7-CON #5] 좌/우 패널 fx(239:695/799) DROP_SHADOW 38px #000000/0.251 — 기록 전용(미적용).
@@ -1260,10 +1214,11 @@ namespace ProjectName.UI.Toolkit
         private void BuildRightPanel()
         {
             var panel = Block(RightX, RightY, RightW, RightH, "RightPanel");
-            panel.style.backgroundColor = new StyleColor(PanelBg);   // [125차 후속37] Figma 현재값 #13181F@1.00(후속12 글래스 원복) — ApplyStroke 보더 유지
+            panel.style.backgroundColor = new StyleColor(PanelBg);   // [125차 후속37] Figma 현재값 #13181F@1.00(후속12 글래스 원복) 유지
             EnsureInlineBackgroundFallback(panel);   // [94차 F2] 가드 — 인라인 배경 기존(PanelBg)이라 무수정
-            ApplyRadius(panel, RadiusPanel);
-            ApplyStroke(panel);
+            ApplyRadius(panel, RadiusPanel);         // [274차 B] r14 유지
+            // [274차 B] 패널 stroke 재실측 — #30363D@1.00 w1.0(구 ApplyStroke #30363D/0.5 1px 폐기, 4면 동일 규약).
+            UTKTheme.ApplyElementBorder(panel, PanelStroke274, 1f);
             panel.style.overflow = Overflow.Hidden;
 
             // [144차 P7-CON #5] 우 패널 fx(239:799) DROP_SHADOW 38px #000000/0.251 — 기록 전용(좌 패널 동일 — BuildLeftPanel 참조).
@@ -1404,6 +1359,20 @@ namespace ProjectName.UI.Toolkit
             bpIso.pickingMode = PickingMode.Ignore;
             UTKTheme.ApplyElementBorder(bpIso, Accent, 1.3f);
             bpBox.Add(bpIso);
+            // [274차 B] RT 프리뷰 레이어 — 완성물 GLB 실시간 렌더(로드 성공 시 벡터 대체 표시, 실패 시 숨김 →
+            // 위 bpGrid/bpIso 벡터 폴백이 그대로 비침). 라벨(FACILITY/LV.1·부지)은 RT 위 렌더 유지(아래 추가 —
+            // UIElements 후속 자식이 상단 렌더). 수명 계약: Show 1벌 생성(EnsureBlueprintRtPipeline)/
+            // Hide 해제(TeardownBlueprintRtPipeline)/선택 교체 재렌더(UpdateBlueprintRtPreview).
+            _bpRtPreview = new VisualElement { name = "BlueprintRtPreview" };
+            _bpRtPreview.style.position = Position.Absolute;
+            _bpRtPreview.style.left = 0f;
+            _bpRtPreview.style.top = 0f;
+            _bpRtPreview.style.width = BlueprintBoxW;
+            _bpRtPreview.style.height = BlueprintBoxH;
+            _bpRtPreview.pickingMode = PickingMode.Ignore;
+            ApplyRadius(_bpRtPreview, RadiusBox);             // 박스 r6 정합 — RT 코너 라운딩
+            _bpRtPreview.style.display = DisplayStyle.None;   // 초기 미표시 — GLB 로드 성공 시 Flex 전환
+            bpBox.Add(_bpRtPreview);
             // [144차 P7-CON #49] 설계도 표기(239:823) — 8 Geist Mono #586473 @박스로컬 (8,7)
             //   (구 TextSub(#8B949E) @(16,14) 폐기). P0 #48 벡터 위 렌더 순서 유지(라벨은 벡터 뒤 추가).
             _bpBoxLabel = MakeLabel("FACILITY / LV.1", 8f, 400, TextDim, "BlueprintBoxLabel");
@@ -1582,26 +1551,6 @@ namespace ProjectName.UI.Toolkit
             panel.Add(notice);
             // [99차 F-E] E-1 부착 수리 — 우 패널 블록 _content 직결 부착(선례: NPCDialoguePanelUTK _content.Add 패턴).
             _content.Add(panel);
-        }
-
-        /// <summary>도움말 @(64,984) — 안내 + 키 조작.</summary>
-        private void BuildHelpBar()
-        {
-            var help = Block(HelpX, HelpY, HelpW, HelpH, "HelpBar");
-            // [112차 F-A] Figma 도움말 바 fills=[] — 배경/폴백 없음(투명, 루트 캔버스 #0B0E14가 그대로 비침).
-            // 기존 [94차 F2] EnsureInlineBackgroundFallback(help)는 투명 루트 시절 보이지 않던 도움말을
-            // 띄우기 위한 보간이었으나 루트 불투명화로 폴백 배경이 사실상 유령 바가 되어 제거.
-            help.style.flexDirection = FlexDirection.Row;
-            help.style.alignItems = Align.Center;
-
-            var hint = MakeLabel("시설을 선택해 필요한 재료와 건설 조건을 확인하세요.", 12f, 400, TextSub, "HelpHint");
-            hint.style.flexGrow = 1f;
-            help.Add(hint);
-
-            var keys = MakeLabel("클릭  시설 선택     ·     Enter  건설 확인     ·     Esc  닫기", 12f, 400, TextSub, "HelpKeys");
-            help.Add(keys);
-            // [99차 F-E] E-1 부착 수리 — 도움말 블록 _content 직결 부착(선례: NPCDialoguePanelUTK _content.Add 패턴).
-            _content.Add(help);
         }
 
         // ═══════════════ 항목 카드 빌더 ═══════════════
@@ -1891,6 +1840,7 @@ namespace ProjectName.UI.Toolkit
                 RebuildExecuteBox(null, heldWood, heldStone, heldIron, heldLeather, heldMana, gold);
                 _checkLineLabel.text = "";
                 _checkWarnLabel.style.display = DisplayStyle.None;   // [#79] 미선택 — 병기 라인 숨김
+                UpdateBlueprintRtPreview(null, 0f);   // [274차 B] 미선택 — RT 레이어 숨김(벡터 폴백 비침)
                 return;
             }
 
@@ -1904,6 +1854,7 @@ namespace ProjectName.UI.Toolkit
             _selUnlockLabel.text = $"효과  {FacilityUnlockText(def.id)}";
             _bpBoxLabel.text = (IsFacilityBlueprint(def.id) ? "FACILITY / LV.1" : "STRUCTURE / LV.1");
             _bpFootprintLabel.text = FormatFootprint(def.footprintRadius);   // [#50] '{칸} × {칸}' — '부지 ' 접두어 폐기(239:824 '3 × 3')
+            UpdateBlueprintRtPreview(def.id, def.footprintRadius);   // [274차 B] 선택 교체 재렌더 — 동일 선택은 스킵(내부 가드)
 
             // 건설 조건 3카드 — BlueprintDef/가용 병사 실측
             _conditionValueLabels[0].text = FormatBuildTime(def.buildTimeSeconds);
@@ -2978,6 +2929,127 @@ namespace ProjectName.UI.Toolkit
             ve.style.borderLeftWidth = ve.style.borderRightWidth = 1f;
             ve.style.borderTopColor = ve.style.borderBottomColor =
                 ve.style.borderLeftColor = ve.style.borderRightColor = new StyleColor(FallbackPanelBorder);
+        }
+
+        // ═══════════════ [274차 B] BlueprintBox RT 프리뷰 — 완성물 GLB 실시간 렌더 ═══════════════
+
+        // [274차 B] 원장 239:683 재판독: 헤더바/도움말바 소멸(컨테이너 투명 프레임 — 2독립창) + 설계도 박스
+        // RT 프리뷰. 수명 계약 — Show 1벌 생성(RT+전용 카메라+헤드라이트)/Hide 멱등 해제/선택 교체 재렌더.
+        // GLB 로드는 ConstructionHologram.LoadCompletedBlueprintGlb 재사용(실패 → 기존 bpGrid/bpIso 벡터 폴백).
+        private const int BpRtWidth = 468;    // RT 468×196 — 박스 234×98 @2배(TerritoryEventCameraSystem 2배 계약 동일)
+        private const int BpRtHeight = 196;
+        private const string BpRtCameraName = "274_BpRtCamera";
+        private const string BpRtHeadlightName = "274_BpRtHeadlight";
+
+        private RenderTexture _bpRt;         // RT 소유 = 본 창(TerritoryEventCameraSystem RT 소유 계약 준용)
+        private Camera _bpRtCam;             // 전용 카메라 — 메인과 별개(depth 우선), AudioListener 없음
+        private GameObject _bpRtRoot;        // 카메라+헤드라이트 호스트
+        private GameObject _bpModel;         // 현재 프리뷰 렌더 중인 완성물 GLB
+        private string _bpRtBlueprintId;     // 선택 교체 재렌더 중복 가드
+        private VisualElement _bpRtPreview;  // bpBox 전면 RT 레이어(Background.FromRenderTexture 주입)
+
+        /// <summary>[274차 B] RT 프리뷰 1벌 생성 — Show 경유(멱등). TerritoryEventCameraSystem 패턴 준용:
+        /// 전용 카메라(메인과 별개 depth=main+10, SolidColor 클리어, AudioListener 없음) + RT 468×196 +
+        /// 헤드라이트(카메라 자식 방향광 — 장면 라이팅 비의존 프리뷰 조명).</summary>
+        private void EnsureBlueprintRtPipeline()
+        {
+            if (_bpRt != null) return;   // 멱등 — 이번 개방 세션에서 이미 생성
+
+            var go = new GameObject(BpRtCameraName);
+            _bpRtRoot = go;
+            _bpRtCam = go.AddComponent<Camera>();
+            _bpRtCam.clearFlags = CameraClearFlags.SolidColor;
+            _bpRtCam.backgroundColor = new Color32(0x0B, 0x0E, 0x14, 0xFF);   // 박스 bg #0F141B 톤 정합(#0B0E14 캔버스 톤)
+            _bpRtCam.depth = Camera.main != null ? Camera.main.depth + 10 : 100;
+            _bpRtCam.enabled = true;
+
+            // 헤드라이트 — 카메라 자식 방향광(전방 하향 ~20°). AudioListener는 의도 부재(패턴 계약).
+            var lightGo = new GameObject(BpRtHeadlightName);
+            lightGo.transform.SetParent(go.transform, false);
+            var headlight = lightGo.AddComponent<Light>();
+            headlight.type = LightType.Directional;
+            headlight.intensity = 1.1f;
+            headlight.shadows = LightShadows.None;
+            lightGo.transform.localRotation = Quaternion.Euler(20f, 0f, 0f);
+
+            _bpRt = new RenderTexture(BpRtWidth, BpRtHeight, 24, RenderTextureFormat.ARGB32);
+            _bpRt.name = "274_BpRtPreview";
+            _bpRt.Create();
+            _bpRtCam.targetTexture = _bpRt;
+        }
+
+        /// <summary>[274차 B] BlueprintBox RT 프리뷰 갱신 — RefreshRightPanel 경유(선택 교체 재렌더).
+        /// 완성물 GLB 로드 성공 시 RT 레이어 가시(Background.FromRenderTexture 주입), 실패 시 레이어 숨김 →
+        /// 기존 bpGrid/bpIso 벡터 폴백이 그대로 비친다. 동일 선택 재호출은 스킵(Refresh 폴링 방어).</summary>
+        private void UpdateBlueprintRtPreview(string blueprintId, float footprintRadius)
+        {
+            if (_bpRtPreview == null || _bpRt == null) return;   // 미개방/폐기 — 무연산
+            if (_bpRtBlueprintId == blueprintId && (blueprintId != null) == (_bpModel != null)) return;   // 동일 상태 — 재렌더 스킵
+
+            DestroyBlueprintRtModel();
+            _bpRtBlueprintId = blueprintId;
+            if (string.IsNullOrEmpty(blueprintId))
+            {
+                _bpRtPreview.style.display = DisplayStyle.None;   // 미선택 — 벡터 폴백 비침
+                return;
+            }
+
+            // 스테이징 — 오프스크린 고공(장면 간섭 최소화). LoadCompletedBlueprintGlb 정규화(3축 max 균일+접지) 재사용.
+            var staging = new Vector3(5000f, 500f, 5000f);
+            var glb = ConstructionHologram.LoadCompletedBlueprintGlb(blueprintId, staging, footprintRadius);
+            if (glb == null)
+            {
+                _bpRtPreview.style.display = DisplayStyle.None;   // [274차 B] 로드 실패 — bpGrid/bpIso 벡터 폴백
+                return;
+            }
+            _bpModel = glb;
+
+            // 프레이밍 — 렌더러 bounds 중심을 전방 상단에서 응시(모델 전면 프레임, RT 2배 해상도)
+            var renderers = _bpModel.GetComponentsInChildren<Renderer>(true);
+            if (renderers != null && renderers.Length > 0)
+            {
+                var bounds = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+                float span = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
+                var center = bounds.center;
+                _bpRtCam.transform.position = center + new Vector3(0f, span * 0.35f, -span * 1.1f);
+                _bpRtCam.transform.LookAt(center);
+            }
+            _bpRtPreview.style.display = DisplayStyle.Flex;
+            // EventVideoPanelUTK L315 패턴 — RT는 StyleBackground(Background.FromRenderTexture) 직배선
+            // (실시간 프레임 — ToBackground 사본 캐시 어휘 대상 아님).
+            _bpRtPreview.style.backgroundImage = new StyleBackground(Background.FromRenderTexture(_bpRt));
+        }
+
+        /// <summary>[274차 B] 프리뷰 모델 스왑/폐기 — 선택 교체 재렌더 및 해제 경로 공용(멱등).</summary>
+        private void DestroyBlueprintRtModel()
+        {
+            if (_bpModel == null) return;
+            Object.Destroy(_bpModel);
+            _bpModel = null;
+        }
+
+        /// <summary>[274차 B] RT 프리뷰 해제 — Hide 경유(멱등 — 활성 없으면 무연산). 카메라/헤드라이트/RT/모델
+        /// 전량 파괴(TerritoryEventCameraSystem.End() 멱등 해제 패턴 — targetTexture 끊고 RT Release+Destroy).</summary>
+        private void TeardownBlueprintRtPipeline()
+        {
+            DestroyBlueprintRtModel();
+            _bpRtBlueprintId = null;
+            if (_bpRtCam != null) _bpRtCam.targetTexture = null;
+            if (_bpRtRoot != null) Object.Destroy(_bpRtRoot);
+            _bpRtRoot = null;
+            _bpRtCam = null;
+            if (_bpRt != null)
+            {
+                _bpRt.Release();
+                Object.Destroy(_bpRt);
+                _bpRt = null;
+            }
+            if (_bpRtPreview != null)
+            {
+                _bpRtPreview.style.display = DisplayStyle.None;
+                _bpRtPreview.style.backgroundImage = new StyleBackground(StyleKeyword.None);
+            }
         }
     }
 }

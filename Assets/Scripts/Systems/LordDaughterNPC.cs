@@ -10,8 +10,10 @@ namespace ProjectName.Systems
     /// - 등장: [10-24 사용자 정정] 생존 영주(비PlayerOwned — 타 소속 영주 살아있음)의 성 내부
     ///   영주실(LordBed 앵커 인접)에 결정론 확률 40% 등장. 병사 포섭 후 적성 영지 진입 경로.
     ///   영지ID 키 FNV-1a 해시 기반 — 저장 불요(재계산), 동일 영지는 항상 동일 결과(결정론 계약).
-    /// - 외형: 침략 영주(InvadedLordEncounter 99~128행)와 동일 캡슐 프리미티브 파이프라인 —
-    ///   살짝 작게 + 연분홍 계열. 신규 태그 생성 금지 — 호버 분류는 컴포넌트 기반(HoverTargetClassifier).
+    /// - 외형: [274차] VARCO 캐릭터 프리팹(Resources/LordDaughter/&lt;변형&gt;, 빌더 산출) — 결정론 변형 선택
+    ///   (:daughter-variant 재해시). 로드 실패 시 침략 영주(InvadedLordEncounter 99~128행) 캡슐 파이프라인 폴백.
+    ///   신규 태그 생성 금지 — 호버 분류는 컴포넌트 기반(HoverTargetClassifier).
+    ///   상호작용 애니 훅: 스폰=Greet / 선물 성공=Cheer / 프로포즈 수락=Laugh(PlayInteraction 래퍼).
     /// - 상호작용: 들꽃(flower_wild) 선물 → 호감도 +10(0~100 클램프), 호감도 ≥80에서 프로포즈 수락 →
     ///   결혼 상태 저장 + 해당 영지 loyaltyToPlayer +30(1회, 멱등).
     /// - 상태 단일소스는 TerritoryState(daughterAffection/daughterMarried) — 딸 GameObject는
@@ -55,6 +57,7 @@ namespace ProjectName.Systems
         [SerializeField] private string _territoryKey = "";
         private string _displayName = "딸";
         private NameplateDisplay _nameplate;
+        private bool _animatorWarned;   // [274차] Animator 부재 경고 로그 1회 억제 플래그
 
         public string TerritoryKey => _territoryKey;
         public string DisplayName => _displayName;
@@ -86,6 +89,23 @@ namespace ProjectName.Systems
             if (string.IsNullOrEmpty(territoryKey)) return DaughterNames[0];
             int index = (int)(Fnv1a32(territoryKey + ":daughter-name") % (uint)DaughterNamePoolSize);
             return DaughterNames[index];
+        }
+
+        /// <summary>
+        /// [274차] VARCO 변형 프리팹 풀 — Resources/LordDaughter/&lt;이름&gt; 로드 계약(스펙 §2-2).
+        /// 빌더(Assets/Editor/LordDaughterPrefabBuilder.cs) 산출 프리팹과 1:1 대응.
+        /// </summary>
+        public static readonly string[] VariantPrefabs =
+        {
+            "ChibiBluePrincess", "GreenGownPrincess", "AnimatedBluePrincess", "ChibiMedievalGirl",
+        };
+
+        /// <summary>딸 외형 변형 — 영지ID 결정론 선택(:daughter-variant 접미 재해시, GetDaughterName 선례와 동일 패턴).</summary>
+        public static string GetVariantName(string territoryKey)
+        {
+            if (string.IsNullOrEmpty(territoryKey)) return VariantPrefabs[0];
+            int index = (int)(Fnv1a32(territoryKey + ":daughter-variant") % (uint)VariantPrefabs.Length);
+            return VariantPrefabs[index];
         }
 
         /// <summary>
@@ -139,7 +159,6 @@ namespace ProjectName.Systems
 
             string daughterName = GetDaughterName(territoryKey);
 
-            // 캡슐 NPC — InvadedLordEncounter 99~128행 패턴 그대로(살짝 작게 + 연분홍 계열).
             var go = new GameObject("LordDaughter_" + territoryKey);
             go.transform.SetParent(room.transform, false);
             go.transform.localPosition = local;
@@ -148,22 +167,40 @@ namespace ProjectName.Systems
             var daughter = go.AddComponent<LordDaughterNPC>();
             daughter.Initialize(territoryKey, daughterName);
 
-            var visual = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            visual.name = "DaughterVisual";
-            visual.transform.SetParent(go.transform, false);
-            visual.transform.localPosition = new Vector3(0f, 0.95f, 0f);
-            visual.transform.localScale = new Vector3(0.66f, 0.85f, 0.66f);   // 영주(0.75/0.95)보다 살짝 작게
-            var visualCollider = visual.GetComponent<Collider>();
-            // [126차 수리] DestroyImmediate — Object.Destroy는 EditMode 테스트에서 에러 로그를
-            // 남겨 테스트 실패로 이어진다(스폰 1회성이라 런타임 동작/비용 동일).
-            if (visualCollider != null) Object.DestroyImmediate(visualCollider);
-            var renderer = visual.GetComponent<Renderer>();
-            if (renderer != null)
+            // [274차] VARCO 캐릭터 비주얼 — Resources/LordDaughter/<변형> 프리팹(빌더 산출) 인스턴스.
+            // 변형 선택은 영지ID 결정론(스펙 §2-2) — 로드 실패(프리팹 부재) 시 126차 캡슐 경로 폴백 보존.
+            string variantName = GetVariantName(territoryKey);
+            var visualPrefab = Resources.Load<GameObject>("LordDaughter/" + variantName);
+            GameObject visual;
+            if (visualPrefab != null)
             {
-                // [126차 수리] .material 자동 인스턴스화는 EditMode에서 에러 로그를 남긴다 —
-                // 명시적 인스턴스 머티리얼로 동일 결과(연분홍)를 에디터 클린하게.
-                var mat = new Material(renderer.sharedMaterial) { color = new Color(0.97f, 0.72f, 0.80f) };
-                renderer.sharedMaterial = mat;
+                visual = Object.Instantiate(visualPrefab);
+                visual.name = "DaughterVisual_" + variantName;
+                visual.transform.SetParent(go.transform, false);
+                visual.transform.localPosition = Vector3.zero;
+                visual.transform.localRotation = Quaternion.identity;
+            }
+            else
+            {
+                Debug.LogWarning($"[LordDaughterNPC] VARCO 프리팹 로드 실패 — 캡슐 폴백: LordDaughter/{variantName}");
+                // 캡슐 NPC — InvadedLordEncounter 99~128행 패턴 그대로(살짝 작게 + 연분홍 계열).
+                visual = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                visual.name = "DaughterVisual";
+                visual.transform.SetParent(go.transform, false);
+                visual.transform.localPosition = new Vector3(0f, 0.95f, 0f);
+                visual.transform.localScale = new Vector3(0.66f, 0.85f, 0.66f);   // 영주(0.75/0.95)보다 살짝 작게
+                var visualCollider = visual.GetComponent<Collider>();
+                // [126차 수리] DestroyImmediate — Object.Destroy는 EditMode 테스트에서 에러 로그를
+                // 남겨 테스트 실패로 이어진다(스폰 1회성이라 런타임 동작/비용 동일).
+                if (visualCollider != null) Object.DestroyImmediate(visualCollider);
+                var renderer = visual.GetComponent<Renderer>();
+                if (renderer != null)
+                {
+                    // [126차 수리] .material 자동 인스턴스화는 EditMode에서 에러 로그를 남긴다 —
+                    // 명시적 인스턴스 머티리얼로 동일 결과(연분홍)를 에디터 클린하게.
+                    var mat = new Material(renderer.sharedMaterial) { color = new Color(0.97f, 0.72f, 0.80f) };
+                    renderer.sharedMaterial = mat;
+                }
             }
 
             var collider = go.AddComponent<CapsuleCollider>();
@@ -178,7 +215,9 @@ namespace ProjectName.Systems
             // 결혼 상태는 저장 대상 — 재진입 재스폰 시에도 부부 표기가 유지된다.
             nameplate.DisplayName = (state.daughterMarried ? "♥ " : "🌸 ") + daughterName;
 
-            Debug.Log($"[LordDaughterNPC] 영주실 딸 스폰 — {daughterName}, territory={territoryKey}, local={local}, married={state.daughterMarried}");
+            daughter.PlayInteraction("Greet");   // [274차] 스폰 직후 인사 애니 훅(스펙 §2-2)
+
+            Debug.Log($"[LordDaughterNPC] 영주실 딸 스폰 — {daughterName}, territory={territoryKey}, local={local}, married={state.daughterMarried}, variant={variantName}");
             return daughter;
         }
 
@@ -212,6 +251,7 @@ namespace ProjectName.Systems
 
             state.daughterAffection = state.daughterAffection + GiftAffectionGain;   // 세터가 0~100 클램프
             Debug.Log($"[LordDaughterNPC] 🌸 들꽃 선물 — {DisplayName}({TerritoryKey}) 호감도 +{GiftAffectionGain} → {state.daughterAffection}/100");
+            PlayInteraction("Cheer");   // [274차] 선물 성공 애니 훅(스펙 §2-2)
             return GiftResult.Success;
         }
 
@@ -231,7 +271,27 @@ namespace ProjectName.Systems
             if (_nameplate == null) _nameplate = GetComponent<NameplateDisplay>();
             if (_nameplate != null) _nameplate.DisplayName = "♥ " + _displayName;
             Debug.Log($"[LordDaughterNPC] 💍 프로포즈 수락 — {DisplayName}({TerritoryKey}) 결혼, loyaltyToPlayer +{MarriageLoyaltyBonus} → {state.loyaltyToPlayer}");
+            PlayInteraction("Laugh");   // [274차] 프로포즈 수락 애니 훅(스펙 §2-2)
             return ProposeResult.Accepted;
+        }
+
+        /// <summary>
+        /// [274차] 상호작용 애니 트리거 래퍼 — Animator.SetTrigger 위임(스펙 §2-2).
+        /// Animator(또는 컨트롤러) 부재 시(캡슐 폴백 등) 트리거 무시 + 경고 로그 1회만(스팸 방지).
+        /// </summary>
+        public void PlayInteraction(string trigger)
+        {
+            var animator = GetComponentInChildren<Animator>();
+            if (animator == null || animator.runtimeAnimatorController == null)
+            {
+                if (!_animatorWarned)
+                {
+                    _animatorWarned = true;
+                    Debug.LogWarning($"[LordDaughterNPC] Animator 부재 — 상호작용 트리거 무시: {trigger}");
+                }
+                return;
+            }
+            animator.SetTrigger(trigger);
         }
 
         /// <summary>대화하기 인사 — 현재 호감도 힌트 대사(호감도 구간 4단계 + 부부 전용).</summary>

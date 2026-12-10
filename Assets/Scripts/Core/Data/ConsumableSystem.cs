@@ -80,7 +80,7 @@ namespace ProjectName.Core.Data
 
             ApplyEffect(dish.Effect);
             StatusInvoke("CureMeal");        // [63-B] 식사 — 허기 해제
-            StatusInvoke("MarkMealTime");    // [63-B] 허기 24h 적산 리셋
+            StatusInvoke("MarkMealTime");    // [63-B] 허기 적산 리셋(발동 한계 6 게임시간 — [270차])
             Debug.Log($"[ConsumableSystem] Consumed {item.displayName}. Effect: {dish.Effect}");
             PlayDrinkAnimation();
         }

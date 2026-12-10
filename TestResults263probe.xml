@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="17" result="Passed" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-06 06:16:18Z" end-time="2026-12-06 06:16:19Z" duration="1.1338056">
+  <test-suite type="TestSuite" id="1000" name="포이즌" fullname="포이즌" runstate="Runnable" testcasecount="3310" result="Passed" start-time="2026-12-06 06:16:18Z" end-time="2026-12-06 06:16:19Z" duration="1.133806" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="4760" name="ProjectName.Tests.EditMode.dll" fullname="C:/Unity/code/Library/ScriptAssemblies/ProjectName.Tests.EditMode.dll" runstate="Runnable" testcasecount="3279" result="Passed" start-time="2026-12-06 06:16:18Z" end-time="2026-12-06 06:16:19Z" duration="1.110859" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="5288" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="4761" name="ProjectName" fullname="ProjectName" runstate="Runnable" testcasecount="3270" result="Passed" start-time="2026-12-06 06:16:18Z" end-time="2026-12-06 06:16:19Z" duration="1.097999" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="4762" name="Tests" fullname="ProjectName.Tests" runstate="Runnable" testcasecount="3270" result="Passed" start-time="2026-12-06 06:16:18Z" end-time="2026-12-06 06:16:19Z" duration="1.085608" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="4763" name="EditMode" fullname="ProjectName.Tests.EditMode" runstate="Runnable" testcasecount="3079" result="Passed" start-time="2026-12-06 06:16:18Z" end-time="2026-12-06 06:16:19Z" duration="1.069094" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="2176" name="DrugIconResolveProbe263Tests" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" testcasecount="17" result="Passed" start-time="2026-12-06 06:16:18Z" end-time="2026-12-06 06:16:19Z" duration="1.006166" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="2195" name="Probe_CreateDrugItem_IdFormat" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_CreateDrugItem_IdFormat" methodname="Probe_CreateDrugItem_IdFormat" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="200556849" result="Passed" start-time="2026-12-06 06:16:18Z" end-time="2026-12-06 06:16:19Z" duration="0.697167" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[[DrugDatabase] Loaded 10 drugs from GAME_DATA.md.
+]]></output>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="2193" name="Probe_HasModel_True" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_HasModel_True" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.131638" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2190" name="Probe_HasModel_True(&quot;drug_01&quot;)" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_HasModel_True(&quot;drug_01&quot;)" methodname="Probe_HasModel_True" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="130452883" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.090462" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[RuntimeModelLoader] 별칭 맵 초기화 완료 (모델 지연 로딩 모드)
+[RuntimeModelLoader] 지연 로드: 'drug_01' (RiggedMonster)
+]]></output>
+                </test-case>
+                <test-case id="2191" name="Probe_HasModel_True(&quot;drug_05&quot;)" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_HasModel_True(&quot;drug_05&quot;)" methodname="Probe_HasModel_True" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="401485383" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.018379" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[RuntimeModelLoader] 지연 로드: 'drug_05' (RiggedMonster)
+]]></output>
+                </test-case>
+                <test-case id="2192" name="Probe_HasModel_True(&quot;drug_10&quot;)" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_HasModel_True(&quot;drug_10&quot;)" methodname="Probe_HasModel_True" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="1305752483" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.018613" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[RuntimeModelLoader] 지연 로드: 'drug_10' (RiggedMonster)
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-case id="2194" name="Probe_ResolveModelKey_DrugItem_UsesConvention1" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_ResolveModelKey_DrugItem_UsesConvention1" methodname="Probe_ResolveModelKey_DrugItem_UsesConvention1" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="1055814227" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.003608" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="2189" name="Probe_ResourcesLoad_PrefabExists" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_ResourcesLoad_PrefabExists" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.151032" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2177" name="Probe_ResourcesLoad_PrefabExists(&quot;drug_01&quot;)" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_ResourcesLoad_PrefabExists(&quot;drug_01&quot;)" methodname="Probe_ResourcesLoad_PrefabExists" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="2119740427" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.006712" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2178" name="Probe_ResourcesLoad_PrefabExists(&quot;drug_02&quot;)" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_ResourcesLoad_PrefabExists(&quot;drug_02&quot;)" methodname="Probe_ResourcesLoad_PrefabExists" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="2140141472" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.024162" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2179" name="Probe_ResourcesLoad_PrefabExists(&quot;drug_03&quot;)" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_ResourcesLoad_PrefabExists(&quot;drug_03&quot;)" methodname="Probe_ResourcesLoad_PrefabExists" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="623716014" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.019747" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2180" name="Probe_ResourcesLoad_PrefabExists(&quot;drug_04&quot;)" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_ResourcesLoad_PrefabExists(&quot;drug_04&quot;)" methodname="Probe_ResourcesLoad_PrefabExists" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="702626577" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.018956" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2181" name="Probe_ResourcesLoad_PrefabExists(&quot;drug_05&quot;)" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_ResourcesLoad_PrefabExists(&quot;drug_05&quot;)" methodname="Probe_ResourcesLoad_PrefabExists" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="1353357023" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.000220" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2182" name="Probe_ResourcesLoad_PrefabExists(&quot;drug_06&quot;)" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_ResourcesLoad_PrefabExists(&quot;drug_06&quot;)" methodname="Probe_ResourcesLoad_PrefabExists" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="1384815091" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.021080" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2183" name="Probe_ResourcesLoad_PrefabExists(&quot;drug_07&quot;)" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_ResourcesLoad_PrefabExists(&quot;drug_07&quot;)" methodname="Probe_ResourcesLoad_PrefabExists" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="1296674831" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.014221" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2184" name="Probe_ResourcesLoad_PrefabExists(&quot;drug_08&quot;)" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_ResourcesLoad_PrefabExists(&quot;drug_08&quot;)" methodname="Probe_ResourcesLoad_PrefabExists" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="1584741541" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.016081" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2185" name="Probe_ResourcesLoad_PrefabExists(&quot;drug_09&quot;)" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_ResourcesLoad_PrefabExists(&quot;drug_09&quot;)" methodname="Probe_ResourcesLoad_PrefabExists" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="453219733" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.013634" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2186" name="Probe_ResourcesLoad_PrefabExists(&quot;drug_10&quot;)" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_ResourcesLoad_PrefabExists(&quot;drug_10&quot;)" methodname="Probe_ResourcesLoad_PrefabExists" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="2137517243" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.000234" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2187" name="Probe_ResourcesLoad_PrefabExists(&quot;potion_sedative&quot;)" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_ResourcesLoad_PrefabExists(&quot;potion_sedative&quot;)" methodname="Probe_ResourcesLoad_PrefabExists" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="1866363887" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.008123" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2188" name="Probe_ResourcesLoad_PrefabExists(&quot;meat_rabbit&quot;)" fullname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests.Probe_ResourcesLoad_PrefabExists(&quot;meat_rabbit&quot;)" methodname="Probe_ResourcesLoad_PrefabExists" classname="ProjectName.Tests.EditMode.DrugIconResolveProbe263Tests" runstate="Runnable" seed="761449166" result="Passed" start-time="2026-12-06 06:16:19Z" end-time="2026-12-06 06:16:19Z" duration="0.004738" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/korea/AppData/LocalLow/DefaultCompany/포이즌\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

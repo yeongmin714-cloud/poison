@@ -22,7 +22,7 @@ namespace ProjectName.UI.Toolkit
     ///    ("Lv." 이후), 티어색 EstimateTierByName(녹/노랑/주황/빨강). HP 바 90x8 + cur/max.
     ///  - NPC(NameplateDisplay): 앵커 up*2.0, 카메라 뒤 스킵, 플레이어 3m 이내일 때만 표시(이름만).
     ///    [102차] 영주(InvadedLordEncounter)가 NameplateDisplay 부모에 붙어 있으면 체력바 슬롯으로
-    ///    승격 — 병사 그라디언트(_gradGuard/_gradGuardWarn) 계승 + 고스트 트레일 동일 계약.
+    ///    승격 — [271차] fill #FF0000 단일(원장 101:5) 계승 + 고스트 트레일 동일 계약.
     ///
     /// [배치] UIToolkitBootstrap.Ensure → UIRoot의 "먼저"(index 0)에 부착되어 모든 창보다 아래 깔린다
     /// (첫 자식이 맨 아래). pickingMode=Ignore 전체로 게임 월드 클릭 통과.
@@ -81,6 +81,7 @@ namespace ProjectName.UI.Toolkit
         private static readonly Color BarGlassBg     = new Color(0x16 / 255f, 0x1B / 255f, 0x22 / 255f, 0.702f); // #161B22@0.702 — [144차 P8-NP] 101:5 루트 글래스 배경(BACKGROUND_BLUR:24 UTK 미지원 — 반투명 근사)
         private static readonly Color BarRootStroke  = new Color(0x30 / 255f, 0x36 / 255f, 0x3D / 255f, 0.502f); // #30363D@0.502 — [144차 P8-NP] 101:5 루트 스트로크
         private static readonly Color GaugeStroke    = new Color(0x4F / 255f, 0x59 / 255f, 0x64 / 255f, 1f);     // #4F5964 — [144차 P8-NP] 101:27 gauge-container 스트로크
+        private static readonly Color BarFillRed     = new Color(1f, 0f, 0f, 1f);                                // #FF0000@1.00 — [271차] 101:5 health-bar-fill(스펙 §2)
         // [144차 P8-NP] 베벨 하이라이트 — 101:27 스트로크 #4F5964 1.2로 대체됨(참조 잔존)
         private static readonly Color BevelTopHi     = new Color(1f, 1f, 1f, 0.16f);          // 상좌 밝은 하이라이트
         private static readonly Color BevelBottomLo  = new Color(0f, 0f, 0f, 0.45f);          // 하우 어두운 베벨
@@ -88,19 +89,40 @@ namespace ProjectName.UI.Toolkit
         // [고스트 체력바 78차] 뒷줄(타격 흔적) 색 — 따뜻한 주황(피격 흔적 가독 — 병사 초록/몬스터 빨강 양쪽 대비)
         private static readonly Color GhostTrailColor = new Color(1f, 0.72f, 0.35f, 1f);
 
-        // 세로 그라디언트 텍스처 해상도 (4x16, 스트레치로 입체 광택)
-        private const int    GradW = 4;
-        private const int    GradH = 16;
+        // [271차] 원장 101:5 토큰 — 트랙 인셋 1.2·r=내부높이/2, fill=#FF0000 단일 r=자기높이/2.
+        // 바 크기·위치·HP비율/GhostHp 로직 무수정 — 디자인 토큰만 치환(스펙 §2 "디자인만 교체").
+        private const float  BarInset = 1.2f;                           // gauge-container inset 1.2
+        private const float  BarTrackR = (BarH - 2f * BarInset) * 0.5f; // 트랙 r=내부높이/2 = 3.6
+        private const float  BarFillH  = BarH - 2f * BarInset - 2f * 1.2f; // 트랙 스트로크(#4F5964 1.2) 안쪽 fill 높이 = 4.8
+        private const float  BarFillR  = BarFillH * 0.5f;               // fill r=자기높이/2 = 2.4 (pill)
+
+        // [272차] 원장 371:2 몬스터 명판 토큰 — 외곽 필 91.6×25.6 r6 / Lv배지 34×18 r3 / 이름 12px.
+        //   HP바(271차 원장 101:5 통일본)는 무손상 — 몬스터 슬롯의 이름·Lv부만 교체(스펙 §Phase A1).
+        // [273차 B2] 외곽 필 고정폭 철수 → HUG(auto) 행 + minWidth 91.6(원장 기본값) + maxWidth 160 가드.
+        //   긴 이름 → [Lv배지][이름] 행이 최대 160까지 확장, 짧은 이름 → 91.6 유지(272차 Play 피드백 #3).
+        //   [273차 B1] 병사도 동일 명판 승계(사용자 지시: 병사도 이름·레벨 신 UI 적용).
+        private const float  MonsterPlateW   = 91.6f;   // 외곽 필 최소폭 = 원장 기본값(371:2)
+        private const float  MonsterPlateMaxW = 160f;   // [273차 B2] 외곽 필 확장 상한 가드
+        private const float  MonsterPlateH   = 25.6f;   // 외곽 필 높이(원장 371:2)
+        private const float  MonsterPlateR   = 6f;      // 외곽 필 코너 r6
+        private const float  MonsterLvBadgeW = 34f;     // Lv배지 최소폭 34(원장 기본값)×18 — [273차 B2] 텍스트 HUG
+        private const float  MonsterLvBadgeH = 18f;
+        private const float  MonsterLvBadgeR = 3f;      // Lv배지 r3
+
+        // [272차] 원장 371:2 색 토큰 — #161B22@0.90 필 / #4F5964@0.70 스트로크 0.8 / #58A6FF@0.15 배지 필 /
+        //   Lv 텍스트 #8CC2FF / 이름 텍스트 #F0F6FC(구 티어색 폐지 — 단일색 교체).
+        private static readonly Color MonsterPlateFill   = new Color(0x16 / 255f, 0x1B / 255f, 0x22 / 255f, 0.90f); // #161B22@0.90
+        private static readonly Color MonsterPlateStroke = new Color(0x4F / 255f, 0x59 / 255f, 0x64 / 255f, 0.70f); // #4F5964@0.70
+        private static readonly Color MonsterLvBadgeFill = new Color(0x58 / 255f, 0xA6 / 255f, 0xFF / 255f, 0.15f); // #58A6FF@0.15
+        private static readonly Color MonsterLvText      = new Color(0x8C / 255f, 0xC2 / 255f, 0xFF / 255f, 1f);    // #8CC2FF
+        private static readonly Color MonsterNameText    = new Color(0xF0 / 255f, 0xF6 / 255f, 0xFC / 255f, 1f);    // #F0F6FC
 
         // 티어색 (MonsterHeadUI 팔레트 계승)
+        // [272차] TierIntermediate/Advanced/Boss 3종·ResolveTierColor 폐지 — 원장 371:2 몬스터 이름·Lv부
+        //   단일색(#8CC2FF/#F0F6FC) 교체로 EstimateTierByName 경유 티어색 소비처 소멸(근거 승계 주석).
+        //   TierBeginner는 구 lvLabel(비표시 잔존 요소) 생성색으로 여전히 참조 — 잔존.
         private static readonly Color TierBeginner     = new Color(0.30f, 0.78f, 0.35f);
-        private static readonly Color TierIntermediate = new Color(0.95f, 0.85f, 0.25f);
-        private static readonly Color TierAdvanced     = new Color(0.95f, 0.55f, 0.20f);
-        private static readonly Color TierBoss         = new Color(0.85f, 0.20f, 0.20f);
 
-        // ═══════════════ 공유 그라디언트 텍스처 (지연 1회 생성) ═══════════════
-        private static Texture2D _gradGuard;      // 병사 정상 — 청록·초록 (상밋→하진)
-        private static Texture2D _gradGuardWarn;  // 병사 경고 — 주황·적 (HP<30%)
 
         // ═══════════════ 필드 ═══════════════
         private VisualElement _overlayRoot;   // 풀스크린 절대 오버레이 루트
@@ -161,6 +183,12 @@ namespace ProjectName.UI.Toolkit
             public VisualElement nameRow;     // [배지 + 이름] 가로
             public Label levelBadge;          // 티어색 배경 + 흰 레벨 숫자 (110:135 — 15.6×19.2 [144차 P8-NP])
 
+            // [272차] 원장 371:2 몬스터 전용 명판 — 외곽 필(91.6×25.6) + Lv배지(34×18 'Lv.N') + 이름(12px).
+            //   구 이름행(nameRow/levelBadge)은 영주·결투선수 공유 요소라 잔존 — [273차 B1]부터 몬스터·병사 슬롯에서 비표시 전환.
+            public VisualElement monsterPlate;
+            public Label monsterLvBadge;
+            public Label monsterNameLabel;
+
             public float estHeight; // 종류별 추정 높이(위치 보정)
 
             public void Reset()
@@ -182,7 +210,6 @@ namespace ProjectName.UI.Toolkit
         private void OnEnable()
         {
             _instance = this;
-            EnsureGradientTextures();
         }
 
         private void Update()
@@ -373,11 +400,15 @@ namespace ProjectName.UI.Toolkit
             slot.lord = null;                  // [102차] 풀 재사용 오염 방지
             slot.duelist = null;               // [125차 후속25 R5] 슬롯 재사용 오염 방지
             slot.headOffset = 2.2f;            // GuardHeadUI 앵커 계승
-            slot.estHeight = NameH + BarH + 4f;
+            // [273차 B1] 병사도 몬스터 명판(원장 371:2) 승계 — estHeight도 명판 기준으로 승계(BindMonster와 동일 앵커 보정).
+            //   구 [80차] 병사 2행 기준 수식(NameH + BarH + 4f)은 제거계약으로 승계(명판 승계로 2행 높이 근거 소멸).
+            slot.estHeight = MonsterPlateH + BarH + 4f;
             slot.nameRow.style.width = PlateW;                 // [80차] 두 행 폭 통일(풀 재사용 오염 방지 재설정)
             slot.nameLabel.style.width = PlateW;               // [80차] 배지 없는 병사 — 라벨이 행 전체를 채움
+            slot.nameRow.style.display = DisplayStyle.None;      // [273차 B1] 병사 — 구 이름행 비표시(몬스터와 동일 계약)
+            slot.monsterPlate.style.display = DisplayStyle.Flex; // [273차 B1] 병사 — 몬스터와 동일 명판 표시(이름·Lv 신 UI 승계)
             slot.lvLabel.style.display = DisplayStyle.None;
-            slot.levelBadge.style.display = DisplayStyle.None;   // [F5] 배지 — 병사 미표시
+            slot.levelBadge.style.display = DisplayStyle.None;   // [F5] 배지 — 병사 미표시(구 이름행 비표시와 동일 계약)
             slot.barWrap.style.display = DisplayStyle.Flex;
         }
 
@@ -391,6 +422,11 @@ namespace ProjectName.UI.Toolkit
             slot.duelist = null;               // [125차 후속25 R5] 슬롯 재사용 오염 방지
             // 병사와 동형 2행(이름+배지 행 / 바 행) — estHeight도 병사 기준(BindGuard)과 동일
             slot.estHeight = NameH + BarH + 4f;   // 병사 2행 동형 — BindGuard 기준(NameH + BarH + 4f)과 동일
+            // [272차] 원장 371:2 — 몬스터 이름/Lv부를 신규 명판(91.6×25.6)으로 교체. 구 이름행(nameRow·levelBadge)은
+            //   영주/결투선수 공유 요소라 생성·바인드 라인 잔존(소스계약 핀 유지) — [273차 B1]부터 병사도 비표시 전환.
+            slot.nameRow.style.display = DisplayStyle.None;        // [272차] 구 이름행 비표시(티어 배지 동반 무효)
+            slot.monsterPlate.style.display = DisplayStyle.Flex;   // [272차] 원장 371:2 신규 명판 표시
+            slot.estHeight = MonsterPlateH + BarH + 4f;            // [272차] 명판 높이 25.6 반영 앵커 보정(위 구 산식 덮어쓰기)
             slot.lvLabel.style.display = DisplayStyle.None;        // [F5] 배지로 대체
             slot.levelBadge.style.display = DisplayStyle.Flex;     // [F5] 티어색 배지
             slot.barWrap.style.display = DisplayStyle.Flex;
@@ -415,6 +451,8 @@ namespace ProjectName.UI.Toolkit
             slot.estHeight = NameH + BarH + 4f;
             slot.nameRow.style.width = PlateW;
             slot.nameLabel.style.width = PlateW;
+            slot.nameRow.style.display = DisplayStyle.Flex;      // [272차] 몬스터 명판 전환 슬롯 재사용 — 구 이름행 복원
+            slot.monsterPlate.style.display = DisplayStyle.None; // [273차 B1] 몬스터 명판 — 비몬스터·비병사 슬롯 비표시(풀 재사용 오염 방지)
             slot.lvLabel.style.display = DisplayStyle.None;
             slot.levelBadge.style.display = DisplayStyle.None;
             slot.barWrap.style.display = DisplayStyle.Flex;
@@ -434,6 +472,8 @@ namespace ProjectName.UI.Toolkit
             slot.estHeight = slot.lord != null ? NameH + BarH + 4f : NpcH;   // [102차] 영주=병사 2행 높이
             slot.nameRow.style.width = PlateW;                 // [80차] NPC 이름 pill도 동일 폭(시각 일관성)
             slot.nameLabel.style.width = PlateW;
+            slot.nameRow.style.display = DisplayStyle.Flex;      // [272차] 몬스터 명판 전환 슬롯 재사용 — 구 이름행 복원
+            slot.monsterPlate.style.display = DisplayStyle.None; // [273차 B1] 몬스터 명판 — 비몬스터·비병사 슬롯 비표시(풀 재사용 오염 방지)
             slot.lvLabel.style.display = DisplayStyle.None;
             slot.levelBadge.style.display = DisplayStyle.None;   // [F5]
             slot.barWrap.style.display = slot.lord != null
@@ -481,9 +521,7 @@ namespace ProjectName.UI.Toolkit
             slot.nameLabel.text = f.DisplayName;
             SetFillWidth(slot, front);
             SetTrailWidth(slot, slot.ghost.Trail);
-            slot.fill.style.backgroundImage = ratio < 0.3f
-                ? UTKTextureSafe.ToBackground(_gradGuardWarn)
-                : UTKTextureSafe.ToBackground(_gradGuard);
+            // [271차] fill #FF0000 단일(원장 101:5) — 생성 시 지정, 프레임 갱신 불필요
             slot.ratioLabel.text = Mathf.RoundToInt(ratio * 100f).ToString() + "%";
 
             PlaceSlot(slot);
@@ -498,12 +536,14 @@ namespace ProjectName.UI.Toolkit
             float ratio = g.MaxHP > 0f ? Mathf.Clamp01(g.CurrentHP / g.MaxHP) : 0f;
             float front = TickGhost(slot, g, ratio);          // [고스트 체력바] 앞줄=실제 즉시, 뒷줄 추격
             slot.nameLabel.text = g.GuardName + " Lv." + g.Level.ToString();
+            // [273차 B1] 병사 명판 승계 — 이름=g.GuardName / Lv=g.Level(몬스터 명판 계약과 동일 피드).
+            //   구 이름행 라벨 갱신은 소스계약 핀 유지로 잔존(비표시 — BindGuard 참조). HP비율 채움은
+            //   271차 원장 101:5 #FF0000 단일 계약 그대로(톤/사망 처리 기존 병사 계약 승계).
+            slot.monsterLvBadge.text = "Lv." + g.Level.ToString();
+            slot.monsterNameLabel.text = g.GuardName;
             SetFillWidth(slot, front);
             SetTrailWidth(slot, slot.ghost.Trail);
-            // 경고 전환: HP<30% → 주황·적 / 그 외 청록·초록 (몬스터 제외 뱡사만)
-            slot.fill.style.backgroundImage = ratio < 0.3f
-                ? UTKTextureSafe.ToBackground(_gradGuardWarn)
-                : UTKTextureSafe.ToBackground(_gradGuard);
+            // [271차] fill #FF0000 단일(원장 101:5 — 경고 그라디언트 폐지, 생성 시 지정)
             slot.ratioLabel.text = Mathf.RoundToInt(ratio * 100f).ToString() + "%";
 
             PlaceSlot(slot);
@@ -516,26 +556,25 @@ namespace ProjectName.UI.Toolkit
             if (m == null) return;
 
             string displayName = ResolveDisplayName(m);
-            Color tierColor = ResolveTierColor(displayName);
+            // [272차] 구 Color tierColor = ResolveTierColor(displayName) 폐지 — 원장 371:2 몬스터 이름·Lv부
+            //   단일색(#F0F6FC/#8CC2FF) 교체, EstimateTierByName 경유 티어색 산출 소비처 소멸(근거 승계).
 
             slot.nameLabel.text = displayName;
             // [80차] 이름 행 폭 = 바 행 폭 통일 — 배지(20+마진4)를 제외한 라벨이 행 나머지를 채워
             // 행 외곽이 96px로 바와 정확히 일치(구: 라벨 auto 폭 → 이름 길이마다 행 폭 들쭉날쭉).
             slot.nameRow.style.width = PlateW;
             slot.nameLabel.style.width = PlateW - NameBadgeReserve;
-            // [F5] 레벨 배지 — 티어색 배경 + 흰 숫자 (reference level-badge)
-            slot.levelBadge.text = m.Level.ToString();
-            slot.levelBadge.style.backgroundColor = new StyleColor(tierColor);
+            // [272차] 원장 371:2 Lv배지 — 'Lv.N' 배지 텍스트 이원화(N=기존 Level 값, 구 "Lv." 이후 결합 로직 대체).
+            //   구 티어색 배지(levelBadge) 텍스트/배경 갱신은 비표시 전환으로 무효 — 라인 폐지(근거 승계 상단 주석).
+            slot.monsterLvBadge.text = "Lv." + m.Level.ToString();
+            slot.monsterNameLabel.text = displayName;
 
             float ratio = m.MaxHP > 0f ? Mathf.Clamp01(m.CurrentHP / m.MaxHP) : 0f;
             float front = TickGhost(slot, m, ratio);          // [고스트 체력바] 앞줄=실제 즉시, 뒷줄 추격
             SetFillWidth(slot, front);
             SetTrailWidth(slot, slot.ghost.Trail);
-            // [무번호 179] 몬스터 체력바 = 병사 체력바 동일 계약 — 청록·초록 그라디언트 + HP<30% 주황·적 경고
-            //   (구: [F5] 플랫 #E53E3E 적색 단일 — 경고 전환 없음. 사용자 지시 "몬스터 체력바도 그냥 병사 체력바와 동일")
-            slot.fill.style.backgroundImage = ratio < 0.3f
-                ? UTKTextureSafe.ToBackground(_gradGuardWarn)
-                : UTKTextureSafe.ToBackground(_gradGuard);
+            // [271차] 몬스터=병사 공통 원장 101:5 fill #FF0000 단일 — [무번호 179] 그라디언트 경고 대체
+            //   (사용자 지시 [271차]: "몬스터+병사 체력바 monster-health-bar 원장 통일")
             slot.ratioLabel.text = Mathf.RoundToInt(ratio * 100f).ToString() + "%";
 
             PlaceSlot(slot);
@@ -569,10 +608,7 @@ namespace ProjectName.UI.Toolkit
                 float lordFront = TickGhost(slot, lord, lordRatio);   // [고스트 체력바] 앞줄=실제 즉시, 뒷줄 추격
                 SetFillWidth(slot, lordFront);
                 SetTrailWidth(slot, slot.ghost.Trail);
-                // [102차] 영주=병사 그라디언트 계승(_gradGuard/_gradGuardWarn — EnsureElements의 fill 배경과 공용)
-                slot.fill.style.backgroundImage = lordRatio < 0.3f
-                    ? UTKTextureSafe.ToBackground(_gradGuardWarn)
-                    : UTKTextureSafe.ToBackground(_gradGuard);
+                // [271차] 영주도 동일 공유 fill(#FF0000 단일 — 생성 시 지정, 원장 101:5)
                 slot.ratioLabel.text = Mathf.RoundToInt(lordRatio * 100f).ToString() + "%";
 
                 PlaceSlot(slot);
@@ -672,19 +708,10 @@ namespace ProjectName.UI.Toolkit
             return idx >= 0 ? raw.Substring(idx) : raw;
         }
 
-        private Color ResolveTierColor(string displayName)
-        {
-            MonsterTier tier = _levelMgr != null
-                ? _levelMgr.EstimateTierByName(displayName)
-                : MonsterTier.Beginner;
-            switch (tier)
-            {
-                case MonsterTier.Beginner:     return TierBeginner;
-                case MonsterTier.Intermediate: return TierIntermediate;
-                case MonsterTier.Advanced:     return TierAdvanced;
-                default:                       return TierBoss;
-            }
-        }
+        // [272차] ResolveTierColor 폐지 — 원장 371:2 몬스터 이름·Lv부 단일색(#F0F6FC/#8CC2FF) 교체로
+        //   EstimateTierByName 경유 티어색 소비처 소멸. 근거 승계: 구 몬스터 Lv 색은 티어
+        //   (Beginner 녹/Intermediate 노랑/Advanced 주황/Boss 빨강) 팔레트였으며 TierIntermediate/
+        //   Advanced/Boss 필드와 본 메서드를 동반 폐지(TierBeginner는 구 lvLabel 잔존 생성색으로 유지).
 
         /// <summary>몬스터 머리 높이 — Renderer bounds.extents.y * 1.35 (최소 1.2m), MonsterHeadUI 계승.</summary>
         private static float ComputeHeadHeight(Transform t)
@@ -819,8 +846,9 @@ namespace ProjectName.UI.Toolkit
             // [144차 P8-NP #5] 컨테이너 스트로크 #4F5964 1.2 (구 베벨 하이라이트/음각 대체)
             slot.trough = new VisualElement();
             slot.trough.style.position = Position.Absolute;
-            slot.trough.style.left = 1f; slot.trough.style.right = 1f;
-            slot.trough.style.top = 1f;  slot.trough.style.bottom = 1f;
+            // [271차] 트랙 인셋 1.2(원장 101:5 gauge-container inset — 구 1 [144차 P8-NP #5] 대체)
+            slot.trough.style.left = BarInset; slot.trough.style.right = BarInset;
+            slot.trough.style.top = BarInset;  slot.trough.style.bottom = BarInset;
             slot.trough.style.overflow = Overflow.Hidden;
             slot.trough.style.backgroundColor = new StyleColor(TroughBg);
             slot.trough.style.borderTopWidth = 1.2f;  slot.trough.style.borderBottomWidth = 1.2f;
@@ -829,9 +857,9 @@ namespace ProjectName.UI.Toolkit
             slot.trough.style.borderBottomColor = new StyleColor(GaugeStroke);
             slot.trough.style.borderLeftColor = new StyleColor(GaugeStroke);
             slot.trough.style.borderRightColor = new StyleColor(GaugeStroke);
-            // 트랙 코너 r2 유지(루트 pill화와 공존 — [144차 P8-NP #3])
-            slot.trough.style.borderTopLeftRadius = 2f; slot.trough.style.borderTopRightRadius = 2f;
-            slot.trough.style.borderBottomLeftRadius = 2f; slot.trough.style.borderBottomRightRadius = 2f;
+            // [271차] 트랙 r=내부높이/2(원장 101:5 — 구 r2 [144차 P8-NP #3] 대체)
+            slot.trough.style.borderTopLeftRadius = BarTrackR; slot.trough.style.borderTopRightRadius = BarTrackR;
+            slot.trough.style.borderBottomLeftRadius = BarTrackR; slot.trough.style.borderBottomRightRadius = BarTrackR;
             slot.trough.pickingMode = PickingMode.Ignore;
             slot.barWrap.Add(slot.trough);
 
@@ -844,14 +872,14 @@ namespace ProjectName.UI.Toolkit
             slot.trailFill.pickingMode = PickingMode.Ignore;
             slot.trough.Add(slot.trailFill);
 
-            // 채움 — 세로 그라디언트 (상밋→하진 광택)
+            // [271차] 채움 — #FF0000 단일(원장 101:5 health-fill-layer), r=자기높이/2 pill
             slot.fill = new VisualElement();
             slot.fill.style.position = Position.Absolute;
             slot.fill.style.left = 0f; slot.fill.style.top = 0f; slot.fill.style.bottom = 0f;
             slot.fill.style.width = new Length(0f, LengthUnit.Percent);
-            slot.fill.style.backgroundImage = UTKTextureSafe.ToBackground(_gradGuard);
-            slot.fill.style.backgroundSize = new StyleBackgroundSize(
-                new BackgroundSize(Length.Percent(100f), Length.Percent(100f)));
+            slot.fill.style.backgroundColor = new StyleColor(BarFillRed);
+            slot.fill.style.borderTopLeftRadius = BarFillR; slot.fill.style.borderTopRightRadius = BarFillR;
+            slot.fill.style.borderBottomLeftRadius = BarFillR; slot.fill.style.borderBottomRightRadius = BarFillR;
             slot.fill.pickingMode = PickingMode.Ignore;
             slot.trough.Add(slot.fill);
 
@@ -866,33 +894,70 @@ namespace ProjectName.UI.Toolkit
             slot.ratioLabel.pickingMode = PickingMode.Ignore;
             slot.trough.Add(slot.ratioLabel);
 
+            // ═══ [272차] 원장 371:2 몬스터 명판 — [273차 B1] 병사 승계 / [273차 B2] 동적 폭 ═══
+            // 외곽 필 25.6 r6 #161B22@0.90 + stroke #4F5964@0.70 0.8px — 배지 좌측/이름 우측,
+            // UTK 여백 근사(좌 4/우 6, 수직 중앙 정렬). 폭은 HUG + min 91.6/max 160 가드(긴 이름 확장).
+            // 몬스터·병사 공용(BindGuard/BindMonster에서 표시) — 영주/NPC/결투선수는 Bind*에서 비표시.
+            slot.monsterPlate = new VisualElement();
+            slot.monsterPlate.name = "MonsterPlate";
+            slot.monsterPlate.style.flexDirection = FlexDirection.Row;
+            slot.monsterPlate.style.alignItems = Align.Center;
+            // [273차 B2] 고정폭 91.6 철수 → HUG(auto) + minWidth 91.6(원장 기본값) + maxWidth 160 가드.
+            //   루트 alignItems=Center라 plate 확장 시 HP바(barWrap PlateW)와 함께 중앙 정렬 유지.
+            slot.monsterPlate.style.minWidth = MonsterPlateW;
+            slot.monsterPlate.style.maxWidth = MonsterPlateMaxW;
+            slot.monsterPlate.style.height = MonsterPlateH;
+            slot.monsterPlate.style.backgroundColor = new StyleColor(MonsterPlateFill);
+            slot.monsterPlate.style.borderTopWidth = 0.8f; slot.monsterPlate.style.borderBottomWidth = 0.8f;
+            slot.monsterPlate.style.borderLeftWidth = 0.8f; slot.monsterPlate.style.borderRightWidth = 0.8f;
+            slot.monsterPlate.style.borderTopColor = new StyleColor(MonsterPlateStroke);
+            slot.monsterPlate.style.borderBottomColor = new StyleColor(MonsterPlateStroke);
+            slot.monsterPlate.style.borderLeftColor = new StyleColor(MonsterPlateStroke);
+            slot.monsterPlate.style.borderRightColor = new StyleColor(MonsterPlateStroke);
+            slot.monsterPlate.style.borderTopLeftRadius = MonsterPlateR; slot.monsterPlate.style.borderTopRightRadius = MonsterPlateR;
+            slot.monsterPlate.style.borderBottomLeftRadius = MonsterPlateR; slot.monsterPlate.style.borderBottomRightRadius = MonsterPlateR;
+            slot.monsterPlate.style.paddingLeft = 4f;    // [272차] 좌 여백 4(원장 근사)
+            slot.monsterPlate.style.paddingRight = 6f;   // [272차] 우 여백 6(원장 근사)
+            slot.monsterPlate.style.overflow = Overflow.Hidden;   // 이름 클립 — pill 경계 밖 텍스트 유출 방지
+            slot.monsterPlate.pickingMode = PickingMode.Ignore;
+            slot.monsterPlate.style.display = DisplayStyle.None;  // 기본 비표시 — BindMonster에서 Flex 전환
+
+            // Lv배지 34×18 r3 — fill #58A6FF@0.15, 텍스트 'Lv.N' 10px bold #8CC2FF(배지 텍스트 이원화)
+            slot.monsterLvBadge = new Label();
+            slot.monsterLvBadge.name = "MonsterLvBadge";
+            // [273차 B2] Lv배지 고정폭 34 철수 → 텍스트 HUG + minWidth 34(원장 기본값) — 'Lv.10' 자릿수 증가 수용.
+            slot.monsterLvBadge.style.minWidth = MonsterLvBadgeW;
+            slot.monsterLvBadge.style.height = MonsterLvBadgeH;
+            slot.monsterLvBadge.style.flexShrink = 0f;
+            slot.monsterLvBadge.style.fontSize = 10f;
+            slot.monsterLvBadge.style.unityFontStyleAndWeight = UnityEngine.FontStyle.Bold;
+            slot.monsterLvBadge.style.unityTextAlign = TextAnchor.MiddleCenter;
+            slot.monsterLvBadge.style.color = new StyleColor(MonsterLvText);
+            slot.monsterLvBadge.style.backgroundColor = new StyleColor(MonsterLvBadgeFill);
+            slot.monsterLvBadge.style.borderTopLeftRadius = MonsterLvBadgeR; slot.monsterLvBadge.style.borderTopRightRadius = MonsterLvBadgeR;
+            slot.monsterLvBadge.style.borderBottomLeftRadius = MonsterLvBadgeR; slot.monsterLvBadge.style.borderBottomRightRadius = MonsterLvBadgeR;
+            slot.monsterLvBadge.pickingMode = PickingMode.Ignore;
+            slot.monsterPlate.Add(slot.monsterLvBadge);
+
+            // 이름 12px bold #F0F6FC — 배지 우측(구 티어색 로직 폐지, 단일색)
+            slot.monsterNameLabel = new Label();
+            slot.monsterNameLabel.name = "MonsterName";
+            slot.monsterNameLabel.style.flexGrow = 1f;
+            slot.monsterNameLabel.style.fontSize = 12f;
+            slot.monsterNameLabel.style.unityFontStyleAndWeight = UnityEngine.FontStyle.Bold;
+            slot.monsterNameLabel.style.unityTextAlign = TextAnchor.MiddleLeft;
+            slot.monsterNameLabel.style.color = new StyleColor(MonsterNameText);
+            slot.monsterNameLabel.style.marginLeft = 4f;   // [272차] 배지-이름 간격 근사(원장 미기재 — 4 근사)
+            slot.monsterNameLabel.style.whiteSpace = WhiteSpace.NoWrap;
+            slot.monsterNameLabel.pickingMode = PickingMode.Ignore;
+            slot.monsterPlate.Add(slot.monsterNameLabel);
+
+            // 행 순서 — barWrap(마지막 자식) 앞에 삽입: [이름행, Lv라벨, 몬스터 명판, HP바]
+            slot.root.Insert(slot.root.childCount - 1, slot.monsterPlate);
+
             UTKWindowBase.ApplyUIToolkitFont(slot.root);
         }
 
-        // ═══════════════ 공유 그라디언트 생성 ═══════════════
-        private static void EnsureGradientTextures()
-        {
-            if (_gradGuard != null) return;
-            _gradGuard =
-                CreateGradient(new Color(0.42f, 0.90f, 0.62f), new Color(0.16f, 0.52f, 0.30f)); // 뱡사 정상 청록·초록
-            _gradGuardWarn =
-                CreateGradient(new Color(1.00f, 0.62f, 0.25f), new Color(0.72f, 0.16f, 0.10f)); // 경고 주황·적
-        }
 
-        private static Texture2D CreateGradient(Color top, Color bottom)
-        {
-            var tex = new Texture2D(GradW, GradH, TextureFormat.RGBA32, false);
-            tex.wrapMode = TextureWrapMode.Clamp;
-            tex.filterMode = FilterMode.Bilinear;
-            for (int y = 0; y < GradH; y++)
-            {
-                float t = y / (float)(GradH - 1);
-                Color c = Color.Lerp(top, bottom, t);
-                for (int x = 0; x < GradW; x++)
-                    tex.SetPixel(x, y, c);
-            }
-            tex.Apply();
-            return tex;
-        }
     }
 }

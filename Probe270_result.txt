@@ -1,0 +1,24 @@
+=== [270차 H-1] 검 그립 증거 수집 — 2026-12-08 13:23:21 ===
+WEM CurrentId=wood CurrentType=Sword IsEquipped=True
+GripPose type[Sword]: LocalPos=(0.000, 0.050, 0.020), LocalEuler=(0.000, 0.000, 90.000), TargetLen=0.900, GripEnd=0, GripClampMax=0.500, PoseType=Fist, GripCenter=False, IdOverride=False, GripStrategy=3, GripGuardFactor=0.000, GripTrimT=0.000
+GripPose id[wood_sword]: LocalPos=(0.000, 0.000, 0.000), LocalEuler=(0.000, 0.000, 90.000), TargetLen=0.900, GripEnd=0, GripClampMax=0.500, PoseType=Fist, GripCenter=False, IdOverride=True, GripStrategy=3, GripGuardFactor=0.500, GripTrimT=0.300
+GripPose id[steel_sword]: <없음>
+GripPose id[stone_sword]: <없음>
+GripPose id[crystal_sword]: <없음>
+RightHand pos=(11.782, 2.006, -11.637) rotEuler=(4.3, 11.4, 206.2)
+WeaponRoot name=wood_sword parent=RightHand
+WeaponRoot localPos=(-0.127, 0.131, 0.169) localEuler=(359.8, 0.0, 92.5) worldPos=(12.095, 1.891, -11.440) lossyScale=(0.606, 0.606, 0.606)
+Renderer wood_sword center=(12.061, 1.905, -11.607) min=(11.632, 1.485, -11.864) max=(12.489, 2.324, -11.350) 손거리(최근접표면/중심)=0.000/0.299
+Renderer WeaponSwingTrail center=(12.438, 2.052, -11.275) min=(12.306, 1.734, -11.583) max=(12.571, 2.371, -10.967) 손거리(최근접표면/중심)=0.527/0.751
+--- 수집 [Weapon] 로그(프레임 순) ---
+f3 [Weapon] 인스턴스: wood_spear 렌더러=1 rb제거=0 colliderOff=0 hand=RightHand
+f3 [Weapon] 그립 정렬(DATA): bone=RightHand, type=Spear, gripT=0.67, blade=(-0.40, 0.44, -0.80)→desired=(0.40, -0.44, 0.80) — 손잡이=손 원점·칼날=팔뚝 방향
+f3 [Weapon] 팁-끝 진단: 손 거리 min=1.08m / max=0.49m, 팁=1.07m/중심=0.29m → 칼끝 = 손에서 먼 쪽(정상), tipWorld=(1.08, 1.02, 0.91)
+f3 [Weapon] 그립 실측: wood_spear 손(RightHand)↔bounds중심 0.294m, bounds=(0.79, 0.86, 1.34)
+f3 [Weapon] 스윙 트레일 부착: 타입=Spear, 팁=(1.08, 1.02, 0.91), width=0.063, time=0.264s, emitting=False
+f600 [Weapon] 인스턴스: wood_sword 렌더러=1 rb제거=0 colliderOff=0 hand=RightHand
+f600 [Weapon] DATA 스케일 정규화: 실측 최장축 2.31m → ×0.389 (목표 0.90m, 허용 밴드 0.4~2.2배)
+f600 [Weapon] 그립 정렬(DATA): bone=RightHand, type=Sword, gripT=0.15, blade=(0.55, -0.75, 0.36)→desired=(0.58, -0.73, 0.35) — 손잡이=손 원점·칼날=팔뚝 방향
+f600 [Weapon] 팁-끝 진단: 손 거리 min=0.16m / max=0.75m, 팁=0.74m/중심=0.30m → 칼끝 = 손에서 먼 쪽(정상), tipWorld=(9.42, 2.10, -8.14)
+f600 [Weapon] 그립 실측: wood_sword 손(RightHand)↔bounds중심 0.299m, bounds=(0.84, 0.90, 0.68)
+f600 [Weapon] 스윙 트레일 부착: 타입=Sword, 팁=(9.42, 2.10, -8.14), width=0.09, time=0.22s, emitting=False

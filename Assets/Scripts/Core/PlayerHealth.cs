@@ -141,6 +141,9 @@ namespace ProjectName.Core
                 damage = IncomingDamageModifier(damage); // [156차 P5] 강철 방패 감쇠 — 런 외부 1f
 
             ApplyDamage(damage);
+
+            // [269차 D] V 홀드 막기 피격 FX 알림 — FX 전용(피해 처리 무영향). 실제 피해 적용 경로에서만.
+            NotifyHoldBlockImpactReflection();
         }
 
         /// <summary>공통 피해 처리. 패링 여부는 각 공개 TakeDamage 진입점에서 결정한다.</summary>
@@ -235,6 +238,9 @@ namespace ProjectName.Core
             // 공통 피해 처리 (방어력/무적 처리 포함), 패링은 위에서만 판정한다.
             ApplyDamage(amount);
 
+            // [269차 D] V 홀드 막기 피격 FX 알림 — FX 전용(피해 처리 무영향). 실제 피해 적용 경로에서만.
+            NotifyHoldBlockImpactReflection();
+
             // [63-B] 피격 상태이상 발동 — DOT("status") 재귀 가드 포함(계획서 §4#1)
             TriggerHitStatusEffects(weaponType, amount);
 
@@ -321,6 +327,37 @@ namespace ProjectName.Core
             {
                 Debug.LogWarning($"[PlayerHealth] 패링 판정 실패(미흡수로 진행): {parryEx.Message}");
                 return false;
+            }
+        }
+
+        /// <summary>[269차 D] V 홀드 막기 피격 알림 MethodInfo 캐시 — 리플렉션 조회 1회 한정(TryParry 캐시 선례).</summary>
+        private static System.Reflection.MethodInfo _notifyBlockImpactCache;
+
+        /// <summary>
+        /// [269차 D] V 홀드 중 피격 — Systems.PlayerCombat.NotifyBlockImpact() 알림(FX 전용).
+        /// 홀드 여부/스팸 가드 판정은 PlayerCombat 내부에서 수행하며, Core→Systems 어셈블리
+        /// 제약으로 리플렉션 경유(TryParryReflection 동일 패턴). 실패해도 피해 처리에 영향 없음(무음 흡수).
+        /// </summary>
+        private void NotifyHoldBlockImpactReflection()
+        {
+            try
+            {
+                var cls = FindSystemType("PlayerCombat");
+                if (cls == null) return;
+                // TryParryReflection과 동일 오브젝트 우선 원칙 — 패링/막기 FX는 해당 플레이어의 컴포넌트에서 판정.
+                object inst = GetComponent(cls);
+                if (inst == null)
+                    inst = cls.GetProperty("Instance", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)?.GetValue(null);
+                if (inst == null) return;
+                if (_notifyBlockImpactCache == null)
+                    _notifyBlockImpactCache = cls.GetMethod("NotifyBlockImpact", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+                var m = _notifyBlockImpactCache;
+                if (m == null) return;
+                m.Invoke(inst, null);
+            }
+            catch (System.Exception notifyEx)
+            {
+                Debug.LogWarning($"[PlayerHealth] 홀드 막기 피격 알림 실패(FX 전용 — 피해 처리 무영향): {notifyEx.Message}");
             }
         }
 

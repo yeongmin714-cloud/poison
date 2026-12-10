@@ -107,11 +107,23 @@ namespace ProjectName.UI.Toolkit
             AddToClassList("utk-slot");
 
             // 아이콘 표시 영역 (background-image 방식)
+            // [274차] 아이콘 = 셀 꽉참 계약(사용자 계약 2026-12-09) · 원장 아이콘 래퍼 면제(38.4/81.6·33.6/76.8·loot 38.4) — 정합 대조에서 래퍼 크기 제외
+            // [274차 A] 아이콘 = 셀 꽉참 계약(사용자 승인 2026-12-09). 기존 플로우 배치는 count 라벨과
+            //   세로 공간을 경합해 iconHost가 축소되었다(프로브 실측 81.6셀→81×65.3). Position.Absolute +
+            //   4면 인셋 4(224차 인벤 합의 인셋 — 보더 2px 안쪽 여백)로 전면 오버레이화 — 셀 크기 무관
+            //   꽉 참, count 라벨(이후 Add되어 위에 렌더)과 무관하게 전면 커버.
+            //   [274차] 원장 아이콘 래퍼(38.4/81.6·33.6/76.8·loot 38.4) 면제 — 정합 대조에서 아이콘 래퍼 크기 제외.
+            //   flexGrow 1 유지: absolute 요소는 플렉스 레이아웃에 참여하지 않아 렌더 불변(미호출 핀 보존).
+            //   구 width/height 100% 제거 — left/right 동시 지정 시 과구속(left+width 우선)으로 인셋 4면
+            //   채움이 깨지므로, 4면 인셋만으로 박스를 정의한다.
             _iconHost = new VisualElement();
             _iconHost.name = "Icon";
             _iconHost.style.flexGrow = 1f;
-            _iconHost.style.width = new Length(100f, LengthUnit.Percent);
-            _iconHost.style.height = new Length(100f, LengthUnit.Percent);
+            _iconHost.style.position = Position.Absolute;
+            _iconHost.style.left = 4f;
+            _iconHost.style.top = 4f;
+            _iconHost.style.right = 4f;
+            _iconHost.style.bottom = 4f;
             Add(_iconHost);
 
             // 카운트
@@ -141,8 +153,10 @@ namespace ProjectName.UI.Toolkit
                 _iconHost.style.opacity = 1f;
             }
 
-            // [U8 수리] 소유 복사본 사용 — 외부 캐시 파괴 시 노란 경고 아이콘 방지
-            _iconHost.style.backgroundImage = UTKTextureSafe.ToBackground(tex);
+            // [274차 A] 알파-bbox 크롭본 우선 — 컨텐츠만 담은 소유 복사본으로 셀 꽉참(공유 원본 불변).
+            //   크롭 불가(CPU 읽기 실패·전부 투명 등) 시 기존 UTKTextureSafe 소유 복사본 경로 폴백
+            //   (U8 수리 — 외부 캐시 파괴 시 노란 경고 아이콘 방지 — 동일 계약 유지).
+            _iconHost.style.backgroundImage = ToFillBackground(tex);
 
             // [P22-7 수리] 배경 스케일 모드 명시 — UITK 기본(scale-and-crop)은 슬롯(정사각)과
             //   아이콘 비율이 다르면 남는 축을 잘라버려 "아이콘이 절반으로 잘려서 보였다".
@@ -155,6 +169,78 @@ namespace ProjectName.UI.Toolkit
                 _iconRatioDiagLogged = true;
                 Debug.Log($"[UTKSlot][P22-7] 비정형 아이콘 감지 — {tex.width}x{tex.height} (scale-to-fit 적용, 잘림 없음)");
             }
+        }
+
+        // ── [274차 A] 알파-bbox 크롭 헬퍼 (레이어① 근원 수리) ──
+        //    프로브 판정(TestOutput/probe274_result.txt): 아이콘 텍스처 컨텐츠 bbox가 텍스처의 53~78%
+        //    (재료 59.4×53.1% · 음식 78.1% · 물약 53.1×71.9% · 무기 100%) — ScaleToFit이 여백까지
+        //    포함해 축소 렌더하는 것이 "아이콘이 셀에서 작아 보임"의 근원. 텍스처 알파>8 bbox를
+        //    1회 계산해 컨텐츠만 담은 복사본 텍스처를 배경에 쓴다(크롭본 ScaleToFit = 장축 100% 꽉참).
+        //    캐시: static Dictionary by instanceID — 단일 스레드 UI 경로 전제(스레드 무관 단순 구조).
+        //    공유 원본 텍스처 불변(소유 복사본 계약 — U8 수리/UTKTextureSafe 선례 준수).
+        //    한계: 비정형 컨텐츠(예: 물약 34×46)는 장축 꽉참·단축 중앙 — 왜곡(Stretch) 없는 최대 채움.
+        //    폴백: CPU 읽기 실패(isReadable=0)·전부 투명 등 크롭 불가 시 null → 기존 UTKTextureSafe 경로.
+        //    런타임 GLB 256 아이콘도 동일 경로라 컨텐츠 bbox가 런타임에 실측됨 — 소스 무관 동작(프로브 전제).
+        private const float AlphaBBoxThreshold = 8f / 255f;   // 알파>8 (0..255 기준)
+        private static readonly Dictionary<int, Texture2D> _croppedCache
+            = new Dictionary<int, Texture2D>();
+
+        private static Texture2D GetCroppedByAlphaBBox(Texture2D source)
+        {
+            if (source == null) return null;   // Unity 페이크 null(파괴) 포함
+            int id = source.GetInstanceID();
+            if (_croppedCache.TryGetValue(id, out var cached))
+            {
+                if (cached != null) return cached;   // bbox 1회 계산 — 이후 캐시 히트
+                _croppedCache.Remove(id);            // 파괴된 크롭본 — 재계산
+            }
+            try
+            {
+                var pixels = source.GetPixels();     // 읽기 불가 텍스처면 예외 → 폴백
+                int w = source.width, h = source.height;
+                int minX = w, minY = h, maxX = -1, maxY = -1;
+                for (int y = 0; y < h; y++)
+                {
+                    int row = y * w;
+                    for (int x = 0; x < w; x++)
+                    {
+                        if (pixels[row + x].a > AlphaBBoxThreshold)
+                        {
+                            if (x < minX) minX = x;
+                            if (x > maxX) maxX = x;
+                            if (y < minY) minY = y;
+                            if (y > maxY) maxY = y;
+                        }
+                    }
+                }
+                if (maxX < 0) return null;   // 전부 투명 — 크롭 불가(폴백)
+                int cw = maxX - minX + 1, ch = maxY - minY + 1;
+                var cropped = new Texture2D(cw, ch, TextureFormat.RGBA32, false)
+                {
+                    hideFlags = HideFlags.HideAndDontSave,
+                    name = "UTKCrop_" + source.name
+                };
+                var cropPixels = new Color[cw * ch];
+                for (int y = 0; y < ch; y++)
+                    Array.Copy(pixels, (minY + y) * w + minX, cropPixels, y * cw, cw);
+                cropped.SetPixels(cropPixels);
+                cropped.Apply(false, true);   // read/write 비활성화 — GPU 전용 업로드(UTKTextureSafe 선례)
+                _croppedCache[id] = cropped;
+                return cropped;
+            }
+            catch (Exception)
+            {
+                return null;   // 공유 원본 불변 유지 — 기존 경로(UTKTextureSafe) 폴백
+            }
+        }
+
+        /// <summary>[274차 A] 크롭본 우선 배경 — 크롭 불가 시 기존 UTKTextureSafe 소유 복사본 경로.</summary>
+        private static StyleBackground ToFillBackground(Texture2D tex)
+        {
+            var cropped = GetCroppedByAlphaBBox(tex);
+            return cropped != null
+                ? new StyleBackground(Background.FromTexture2D(cropped))
+                : UTKTextureSafe.ToBackground(tex);
         }
 
         // ── [246차] 조합 슬롯 고스트 프리뷰(opt-in) — 좌클릭=보기/설명 · 우클릭=배치/제거 UX(사용자 승인 2026-12-02) ──
@@ -174,7 +260,8 @@ namespace ProjectName.UI.Toolkit
         public void SetGhostIcon(Texture2D tex)
         {
             _ghostActive = true;
-            _iconHost.style.backgroundImage = UTKTextureSafe.ToBackground(tex);
+            // [274차 A] 고스트도 동일 크롭 적용 — 실아이콘과 동일 꽉참(일관성). 크롭 불가 시 기존 경로 폴백.
+            _iconHost.style.backgroundImage = ToFillBackground(tex);
             _iconHost.style.unityBackgroundScaleMode = ScaleMode.ScaleToFit;   // SetIcon 선례 — scale-and-crop 잘림 방지
             _iconHost.style.opacity = 0.35f;   // IStyle.opacity(StyleFloat) 유효 — slot 전체가 아닌 iconHost 한정
         }
@@ -275,6 +362,14 @@ namespace ProjectName.UI.Toolkit
             bool countFontMedium = false)
         {
             // ① 아이콘 호스트 — 인셋 균등 margin + 고정 크기(flex 유지, absolute 아님)
+            //    [274차 A] 생성자가 절대 오버레이(4면 인셋 4)를 기본으로 하므로, 본 opt-in API는
+            //    [242차] flex 흐름 계약(absolute 금지)을 유지하기 위해 먼저 절대 배치를 해제한다
+            //    (4면 인셋 Auto 상쇄 — 이하 margin/크기 지정과 합쳐 기존 렌더와 등가).
+            _iconHost.style.position = Position.Relative;
+            _iconHost.style.left = new StyleLength(StyleKeyword.Auto);
+            _iconHost.style.top = new StyleLength(StyleKeyword.Auto);
+            _iconHost.style.right = new StyleLength(StyleKeyword.Auto);
+            _iconHost.style.bottom = new StyleLength(StyleKeyword.Auto);
             _iconHost.style.flexGrow = 0f;
             _iconHost.style.width = iconSize;
             _iconHost.style.height = iconSize;

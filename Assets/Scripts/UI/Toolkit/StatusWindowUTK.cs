@@ -123,11 +123,11 @@ namespace ProjectName.UI.Toolkit
             public const float CompStatsHeight = 157.8f;    // 84:4 Stats 528×157.8
             public const float CompStatsGridHeight = 104.4f;// StatsGrid 360×104.4
             public const float CompStatsRowHeight = 26.1f;  // 104.4/4 — 구분선 없음
-            // ── 가독성 플루언트 토큰(251차: 제목22/부제14.4/버튼15.6/푸터12) ──
-            public const float FontTitleFluent = 22f;       // [255차 수리] 24→22
-            public const float FontSubtitleFluent = 14.4f;  // [255차 수리] 13.2→14.4
-            public const float FontButtonFluent = 15.6f;    // [255차 수리] 닫기버튼 미지정(≈12)→15.6
-            public const float FontFooterFluent = 12f;      // 푸터/SPECIAL VITALS/SYS_EQ_STABLE — 기존 정합
+            // ── 플루언트 타이포 토큰 — [274차 D] 원장 복원(진실원 docs/274_STATUS_FIGMA_DIGEST.txt — 단일 진실) ──
+            public const float FontTitleFluent = 24f;       // [274차 D] 원장 24 복원 — digest 83:21·103·84:175 '상태 정보'/'장착 장비' fs24.0/700(255차 22은 사용자 근거 부재 — 251차 토큰 역산)
+            public const float FontSubtitleFluent = 13.2f;  // [274차 D] 원장 13.2 복원 — digest 83:22·104·84:176 'CHARACTER STATUS'/'LOADOUT MATRIX' fs13.2/500(255차 14.4은 사용자 근거 부재)
+            public const float FontButtonFluent = 15.6f;    // [274차 D] 면제 기록 — 원장 CloseBtn은 x-circle 벡터 아이콘(83:24-26, 텍스트 fs 진실치 부재) → 수리할 원장 값 없음, 255차 가독성치 유지
+            public const float FontFooterFluent = 12f;      // 푸터/SPECIAL VITALS/SYS_EQ_STABLE — [274차 D] digest 83:61·84:138·84:177 fs12.0/400 정합 확인
         }
 
         private static class GitHubDark
@@ -320,8 +320,8 @@ namespace ProjectName.UI.Toolkit
                 figHeader.style.flexDirection = FlexDirection.Row;
                 figHeader.style.alignItems = Align.Center;
                 figHeader.style.height = 17f;
-                figHeader.Add(MkLabel("특수 상태 게이지", 14.4f, GitHubDark.TextMain, TextAnchor.MiddleLeft));
-                var sv = MkLabel("SPECIAL VITALS", 12, GitHubDark.TextSub, TextAnchor.MiddleRight);
+                figHeader.Add(MkLabel("특수 상태 게이지", 14.4f, GitHubDark.TextSub, TextAnchor.MiddleLeft));   // [274차 D] 색 TextMain→TextSub — digest 84:137 fs14.4/700 #8B949E(statusOnly route [144차 #41] 정합)
+                var sv = MkLabel("SPECIAL VITALS", 12, new Color32(0x48, 0x4F, 0x58, 0xFF), TextAnchor.MiddleRight);   // [274차 D] 색 TextSub→#484F58 — digest 84:138 fs12/400 #484F58(statusOnly route [144차 #41] 정합)
                 sv.style.flexGrow = 1f;
                 figHeader.Add(sv);
                 _figSpecialSection.Insert(0, figHeader);
@@ -393,10 +393,10 @@ namespace ProjectName.UI.Toolkit
             header.style.alignItems = Align.Center;
             header.style.height = 52.8f;
             header.style.minHeight = 52.8f;
-            var statusTitle = MkLabel("상태 정보", Figma255.FontTitleFluent, GitHubDark.TextMain, TextAnchor.MiddleLeft);   // [255차 P5-STATUS] 24→22 — 251차 플루언트 제목 토큰(§5 CharacterName 31px≈fs22 역산 동조)
+            var statusTitle = MkLabel("상태 정보", Figma255.FontTitleFluent, GitHubDark.TextMain, TextAnchor.MiddleLeft);   // [274차 D] 원장 24 복원 — digest 83:21 fs24.0/700
             statusTitle.style.unityFontStyleAndWeight = FontStyle.Bold;
             header.Add(statusTitle);
-            var headerSub = MkLabel("CHARACTER STATUS", Figma255.FontSubtitleFluent, GitHubDark.TextSub, TextAnchor.MiddleLeft);   // [255차 P5-STATUS] 13.2→14.4 — 부제 토큰
+            var headerSub = MkLabel("CHARACTER STATUS", Figma255.FontSubtitleFluent, GitHubDark.TextSub, TextAnchor.MiddleLeft);   // [274차 D] 원장 13.2 복원 — digest 83:22 fs13.2/500
             headerSub.style.marginLeft = 12f;
             headerSub.style.marginTop = 5f;
             headerSub.style.flexGrow = 1f;
@@ -645,9 +645,9 @@ namespace ProjectName.UI.Toolkit
             title.style.height = 52.8f;
             title.style.flexDirection = FlexDirection.Row;
             title.style.alignItems = Align.Center;
-            var titleText = MkLabel("상태 정보", Figma255.FontTitleFluent, GitHubDark.TextMain, TextAnchor.MiddleLeft);   // [255차 P5-STATUS] 24→22 — 251차 플루언트 제목 토큰
+            var titleText = MkLabel("상태 정보", Figma255.FontTitleFluent, GitHubDark.TextMain, TextAnchor.MiddleLeft);   // [274차 D] 원장 24 복원 — digest 84:103 fs24.0/700
             title.Add(titleText);
-            var subtitle = MkLabel("CHARACTER STATUS", Figma255.FontSubtitleFluent, GitHubDark.TextSub, TextAnchor.MiddleLeft);   // [255차 P5-STATUS] 13.2→14.4 — 부제 토큰
+            var subtitle = MkLabel("CHARACTER STATUS", Figma255.FontSubtitleFluent, GitHubDark.TextSub, TextAnchor.MiddleLeft);   // [274차 D] 원장 13.2 복원 — digest 84:104 fs13.2/500
             subtitle.style.marginLeft = 12f;
             title.Add(subtitle);
             var close = new Button(Close) { name = "StatusCloseButton", text = "×" };
@@ -731,10 +731,10 @@ namespace ProjectName.UI.Toolkit
             header.style.height = 52.8f;
             header.style.flexDirection = FlexDirection.Row;
             header.style.alignItems = Align.Center;
-            var title = MkLabel("장착 장비", Figma255.FontTitleFluent, GitHubDark.TextMain, TextAnchor.MiddleLeft);   // [255차 P5-STATUS] 24→22 — 251차 플루언트 제목 토큰
+            var title = MkLabel("장착 장비", Figma255.FontTitleFluent, GitHubDark.TextMain, TextAnchor.MiddleLeft);   // [274차 D] 원장 24 복원 — digest 84:175 fs24.0/700
             title.style.unityFontStyleAndWeight = FontStyle.Bold;
             header.Add(title);
-            var subtitle = MkLabel("LOADOUT MATRIX", Figma255.FontSubtitleFluent, GitHubDark.TextSub, TextAnchor.MiddleLeft);   // [255차 P5-STATUS] 13.2→14.4 — 부제 토큰
+            var subtitle = MkLabel("LOADOUT MATRIX", Figma255.FontSubtitleFluent, GitHubDark.TextSub, TextAnchor.MiddleLeft);   // [274차 D] 원장 13.2 복원 — digest 84:176 fs13.2/500
             subtitle.style.unityFontStyleAndWeight = FontStyle.Normal;
             subtitle.style.marginLeft = 10f;
             header.Add(subtitle);

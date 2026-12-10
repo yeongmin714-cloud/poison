@@ -243,7 +243,9 @@ namespace ProjectName.UI.Toolkit
             var caption = new Label("HOTKEY QUICK SLOTS · ACTIVE COMBAT MODE");
             caption.name = "HotbarCaption";
             caption.style.position = Position.Absolute;
-            caption.style.left = 394f;
+            // [273차 D2] 캡션 중앙 정정 — (FigmaWidth − 292)×0.5 = 305.2로 바 중앙 정렬(구 394는 바 중심보다 +88.8px 우측 쏠림).
+            //   캡션은 생성자 1회 배치(ApplyFigmaBounds 미취급)라 상수 트림으로 충분 — 스펙 docs/273_ROUND_SPEC.md §5 D2.
+            caption.style.left = (FigmaWidth - 292f) * 0.5f;   // 305.2 — [273차 D2]
             caption.style.top = 116f;
             caption.style.width = 292f;
             caption.style.height = 17f;
@@ -759,6 +761,17 @@ namespace ProjectName.UI.Toolkit
             if (item == null)
                 item = PlayerInventory.GetItemById(itemId);
 
+            // [269차 E] 전량 소모 폭탄 — 정적 정의 폴백 차단. 소진 폭탄은 정의가 남아 아이콘이
+            //   잔존하던 결함 수리: 인벤 수량 0이면 아이콘/수량/등급 전부 소멸 처리(재입수 시
+            //   OnInventoryChanged → RefreshAllIcons 기존 배선으로 자동 복귀). 무기/장비/재료 무손상.
+            if (IsBombItem(item) && GetInventoryCount(itemId) == 0)
+            {
+                slot.SetIcon(null);
+                slot.SetCount(0);
+                slot.SetRank("common");
+                return;
+            }
+
             if (item != null)
             {
                 slot.SetIcon(ItemIconDatabase.GetOrCreateIcon(item));
@@ -881,7 +894,11 @@ namespace ProjectName.UI.Toolkit
             float anchorY = rootSize.y / FigmaCanvasLayout.CanvasHeight;
             float k = Mathf.Min(anchorX, anchorY);
             style.position = Position.Absolute;
-            style.left = FigmaLeft * anchorX;
+            // [273차 D1] 루트 수평 중앙 고정 — Figma 캔버스 ax=630 분율 앵커(FigmaLeft×anchorX)는 16:9에서
+            //   바 시각 중심이 화면 중심보다 우측(+121px, 설계 56.3%)으로 쏠림(272차 Play 피드백 #5).
+            //   사용자 지시 "핫바 가운데 정렬"로 원장 23:68 ax 좌표 계약 면제([273차, 270차 패리티 면제 선례]).
+            //   스케일(k)/하단 앵커(Y) 로직 무손상 — 스케일 후 시각 폭 FigmaWidth×k의 중앙 배치.
+            style.left = (rootSize.x - FigmaWidth * k) * 0.5f;
             style.top = rootSize.y - FigmaHeight * k - HotbarBottomMarginPx;
             style.width = FigmaWidth;
             style.height = FigmaHeight;

@@ -98,6 +98,12 @@ namespace ProjectName.UI.Toolkit
         private static readonly Rect DetailImageLocalBounds = new Rect(24f, 190.8f, 528f, 384f);
         private static readonly Rect DetailDescriptionLocalBounds = new Rect(24f, 594f, 528f, 294f);
         private static readonly Rect StorageStatsLocalBounds = new Rect(24f, 96f, 456f, 24.6f);
+        // [270차 Phase A1] 스펙 §1 분류 칩 — 창별 규약(요리): 칩1 '재료' = 기존 필터 로직 그대로(262차 Phase D 전 아이템 표시 연속) /
+        // 칩2 '음식' = 결과 카테고리 Food. 진실원(지오메트리/색)은 CraftBenchBaseUTK.StorageChip* 단일소스.
+        private const string StorageChipPrimaryLabel = "재료";
+        private const string StorageChipSecondaryLabel = "음식";
+        private static readonly PlayerInventory.ItemCategory[] StorageChipSecondaryCategories =
+            { PlayerInventory.ItemCategory.Food };
         private static readonly Rect StorageGridLocalBounds = new Rect(24f, 139.8f, 456f, 537.6f);
         private static readonly Rect StorageFooterLocalBounds = new Rect(24f, 696.6f, 456f, 56f);
 
@@ -126,10 +132,10 @@ namespace ProjectName.UI.Toolkit
         private VisualElement _detailTierBadgeHost;  // [144차 P2-COOK C26] 등급 배지 호스트(UTKTheme.CreateTierBadge)
         // [144차 P2-COOK C14/C31] Figma 진실치 값색 — 64:65 #56D364 / 64:164 #FF7B72.
         private static readonly Color CookValueGreen = new Color(0x56 / 255f, 0xD3 / 255f, 0x64 / 255f, 1f);
-        private static readonly Color CookStatRed = new Color(0xFF / 255f, 0x7B / 255f, 0x72 / 255f, 1f);
+        // [270차 Phase C] CookStatRed 폐지 — StatsGrid 값색 전용이었다(서술형 전환으로 소비처 소멸).
         private static Font _geistMonoFont;          // [144차 P2-COOK C14/C19/C31] GeistMono 폴백 캐시
         private Label _detailLabel;
-        private Label _detailStats;
+        // [270차 Phase C] _detailStats 폐지 — 분리형 StatsGrid 행 제거(서술형 설명 1건 전환).
         private PlayerInventory.ItemData _selectedDetailItem;
         private VisualElement _recipeListHost;
         private VisualElement _ingGridHost;
@@ -139,8 +145,7 @@ namespace ProjectName.UI.Toolkit
         private VisualElement _storagePanel;
         private VisualElement _detailItemIcon;
         private Label _detailDescriptionLabel;
-        private Label _detailEffectsLabel;
-        private Label _detailIngredients;   // [Figma 64:2 StatsGrid] 레시피 재료 StatRow
+        // [270차 Phase C] _detailEffectsLabel/_detailIngredients 폐지 — 분리형 StatsGrid(효과·재료 StatRow) 제거, 서술형 설명 1건으로 전환.
         private Label _messageLabel;
         private IVisualElementScheduledItem _refreshTask;
         // ── [252차 P-D 후속] 프로브 전용 — 보유재료(저장고) 그리드 rect 실측 덤프 상태(로직/값/분기 무변경) ──
@@ -185,6 +190,10 @@ namespace ProjectName.UI.Toolkit
             _craftPanel = CreatePanel("cooking-craft-panel", "Craft", CraftingPanelBounds);
             _detailPanel = CreatePanel("cooking-detail-panel", "Detail", DetailPanelBounds);
             _storagePanel = CreatePanel("cooking-storage-panel", "Storage", StoragePanelBounds);
+            // [270차 A2] 코너 데칼 신설 — 원장 DecalTL/TR/BL/BR 14.4²×3패널(#58A6FF w1.8, 레거시 안쪽 모드)
+            UTKTheme.AddCornerDecals(_craftPanel, 14.4f, 1.8f, "#58A6FF", outsideCorner: false);
+            UTKTheme.AddCornerDecals(_detailPanel, 14.4f, 1.8f, "#58A6FF", outsideCorner: false);
+            UTKTheme.AddCornerDecals(_storagePanel, 14.4f, 1.8f, "#58A6FF", outsideCorner: false);
             _content.Add(_craftPanel);
             _content.Add(_detailPanel);
             _content.Add(_storagePanel);
@@ -250,6 +259,8 @@ namespace ProjectName.UI.Toolkit
             {
                 var closeButton = UTKButton.Create("✕", () => panel.style.display = DisplayStyle.None, UTKButton.Variant.Secondary);
                 closeButton.name = "cooking-close-button";
+                // [270차 A2] CloseBtn 채움 수리 — 원장 #FFFFFF@0.06(144차 전수 JSON @0.059 합동), Secondary 기본 채움 누락분
+                closeButton.style.backgroundColor = new StyleColor(new Color(1f, 1f, 1f, 0.06f));
                 closeButton.style.width = 31.2f;
                 closeButton.style.height = 31.2f;
                 header.Add(closeButton);
@@ -310,6 +321,45 @@ namespace ProjectName.UI.Toolkit
             return grid;
         }
 
+        // ── [270차 Phase A1] 분류 칩 — 클릭 토글 + 활성 스타일 + 창별 카테고리 매칭 ──
+
+        /// <summary>[270차 Phase A1] 칩 클릭 — 활성 인덱스 전환 + 활성 스타일 재적용 + 그리드 필터 전환(RefreshStoragePanel).</summary>
+        private void OnStorageChipClicked(int index)
+        {
+            if (_storageChipIndex == index) return;
+            _storageChipIndex = index;
+            ApplyStorageChipVisual();
+            RefreshStoragePanel();
+        }
+
+        /// <summary>[270차 Phase A1] 칩 활성 스타일 — 공용 진실원(CraftBenchBaseUTK.ApplyStorageChipActive) 단일소스.</summary>
+        private void ApplyStorageChipVisual()
+        {
+            if (_storageChips == null) return;
+            CraftBenchBaseUTK.ApplyStorageChipActive(_storageChips[0], _storageChipIndex == 0);
+            CraftBenchBaseUTK.ApplyStorageChipActive(_storageChips[1], _storageChipIndex == 1);
+        }
+
+        /// <summary>[270차 Phase A1] 칩2 카테고리 매칭 — 창별 StorageChipSecondaryCategories(요리=Food) 단일소스.</summary>
+        private static bool IsStorageChipCategory(PlayerInventory.ItemCategory category)
+        {
+            var cats = StorageChipSecondaryCategories;
+            for (int i = 0; i < cats.Length; i++)
+                if (cats[i] == category) return true;
+            return false;
+        }
+
+        /// <summary>[270차 Phase B] 조합 성공 → 결과 카테고리가 칩2(Food) 매칭이면 칩1(재료)에서 칩2로 자동 전환.
+        /// 이미 칩2면 무변경(멱등), 미매칭(도구/퀘스트 등)도 무변경 — 기존 칩1 필터 흐름 보존.</summary>
+        private void RouteCraftResultToSecondaryChip(PlayerInventory.ItemData result)
+        {
+            if (result == null || _storageChipIndex != 0) return;
+            if (!IsStorageChipCategory(result.category)) return;
+            _storageChipIndex = 1;
+            ApplyStorageChipVisual();
+            RefreshStoragePanel();
+        }
+
         private void RefreshStoragePanel()
         {
             if (_storageItemsHost == null) return;
@@ -329,6 +379,11 @@ namespace ProjectName.UI.Toolkit
                     occupiedSlots++;
                     // [262차 Phase D] 재료 전용 필터 제거 — 전 아이템 표시(요리 결과 포함).
                     // 재료가방(저장고 그리드)=PlayerInventory 뷰 — CraftCook 인벤 AddItem 결과가 그대로 뜬다.
+                    // [270차 Phase A1] 분류 칩 필터 — 칩1 '재료' = 재료 카테고리 필터 [270차 수리] / 칩2 '음식' = Food만 표출.
+                    // occupiedSlots/capacity는 필터 무관 가방 진실값(우측 '사용 슬롯' 표기 유지 계약).
+                    // [270차 수리] 칩1 '재료' = 재료 카테고리만(Herb+Meat+Material — 라벨-동작 일치). 칩2 = 창별 결과 카테고리.
+                    if (_storageChipIndex == 0 && !CraftBenchBaseUTK.IsStorageChipPrimaryCategory(slot.item.category)) continue;
+                    if (_storageChipIndex == 1 && !IsStorageChipCategory(slot.item.category)) continue;
                     items.Add(slot);
                 }
             }
@@ -480,24 +535,25 @@ namespace ProjectName.UI.Toolkit
         private Label _storageCapacityLabel;
         private VisualElement _storageCapacityFill;
         private readonly VisualElement[] _storageCells = new VisualElement[StoragePlaceholderCount];
+        // [270차 Phase A1] 분류 칩 상태 — 0=칩1 '재료'(기존 로직 그대로) / 1=칩2(창별 카테고리). 기본 활성 = 칩1.
+        private int _storageChipIndex;
+        private VisualElement[] _storageChips;
 
         private void BuildStoragePanelContents()
         {
-            // [144차 P2-COOK C35] 64:194 BadgeItem — r4.8 bg #FFFFFF@0.039 "보유 재료 리스트" 13.2/700 #F0F6FC
-            // (CreateCountBadge는 r7.2/#000@0.251 체계로 불일치 → 직접 구현).
+            // [270차 Phase A1] 64:193 StorageStats 행 — 구 BadgeItem(64:194 '보유 재료 리스트' 배지)은 원장에서 분류 칩
+            // 컨테이너로 승계(64:194 노드가 '재료' 칩으로 재이용) → 배지 채움/패딩/섹션 텍스트 폐지, 행 프레임은 무채움.
+            // 칩 지오메트리/색/클릭은 공용 진실원(CraftBenchBaseUTK.BuildStorageChipRow) 단일소스 — 우측 capacity 라벨은 기존 유지.
             var statsBadge = new VisualElement { name = "cooking-storage-stats-badge" };
             statsBadge.style.position = Position.Absolute;
             statsBadge.style.left = StorageStatsLocalBounds.x;
             statsBadge.style.top = StorageStatsLocalBounds.y;
-            statsBadge.style.backgroundColor = new StyleColor(new Color(1f, 1f, 1f, 0.039f));
-            UTKTheme.ApplyRadius(statsBadge, 4.8f);
-            statsBadge.style.paddingLeft = statsBadge.style.paddingRight = 9.6f;
-            statsBadge.style.paddingTop = statsBadge.style.paddingBottom = 4.8f;
-            var badgeText = new Label("보유 재료 리스트") { name = "cooking-storage-section-label" };
-            badgeText.style.fontSize = 13.2f;   // [C35] 12→13.2
-            badgeText.style.unityFontStyleAndWeight = FontStyle.Bold;
-            badgeText.style.color = new StyleColor(UTKColor.TextPrimary);   // #F0F6FC
-            statsBadge.Add(badgeText);
+            statsBadge.style.width = StorageStatsLocalBounds.width;
+            statsBadge.style.height = StorageStatsLocalBounds.height;
+            var chipRow = CraftBenchBaseUTK.BuildStorageChipRow(StorageChipPrimaryLabel, StorageChipSecondaryLabel, OnStorageChipClicked);
+            statsBadge.Add(chipRow);
+            _storageChips = new VisualElement[] { chipRow[0], chipRow[1] };
+            ApplyStorageChipVisual();   // [270차] 기본 활성 = 칩1 '재료'
             _storagePanel.Add(statsBadge);
             _storageCapacityLabel = new Label("사용 슬롯: 0 / 25") { name = "cooking-storage-capacity" };
             _storageCapacityLabel.style.position = Position.Absolute;
@@ -875,54 +931,15 @@ namespace ProjectName.UI.Toolkit
             detailTitle.style.unityFontStyleAndWeight = FontStyle.Bold;
             detailTitle.style.color = new StyleColor(UTKTheme.Accent);   // [144차 P2-COOK C30] #E3B341→#58A6FF
             description.Add(detailTitle);
-            // [144차 P2-COOK C31] 64:161-170 StatsGrid — 라벨:값 행 구조(라벨 15.6/400 #8B949E 좌측 +
-            // 값 GeistMono700 우측정렬 #FF7B72/#56D364/#BC8CFF). 데이터 판정(2026-10-31): 요리 스탯 필드 부재 →
-            // 위조 금지(D7): 값 "—" 슬롯 표기(실데이터 확보 시 값 라벨 갱신점만 연결).
-            var statsGrid = new VisualElement { name = "cooking-detail-stats-grid" };
-            statsGrid.style.marginTop = 14.8f;   // 64:161 desc-로컬 y52(헤딩 하단 기준)
-            statsGrid.style.flexDirection = FlexDirection.Column;
-            string[] statLabels = { "요리 분류", "레시피 재료", "효과" };
-            Color[] statValueColors = { CookStatRed, CookValueGreen, TierColorFor(3) };
-            Label[] statValues =
-            {
-                _detailStats = new Label("—"),
-                _detailIngredients = new Label("—") { name = "cooking-detail-ingredients" },
-                _detailEffectsLabel = new Label("—") { name = "cooking-detail-effect-label" },
-            };
-            string[] statValueNames = { "cooking-detail-stats", "cooking-detail-ingredients", "cooking-detail-effect-label" };
-            for (int i = 0; i < 3; i++)
-            {
-                var statRow = new VisualElement { name = "cooking-detail-stat-row-" + i };
-                statRow.style.height = 20f;
-                statRow.style.marginTop = i == 0 ? 0f : 9.6f;   // StatsGrid gap 9.6(64:161)
-                statRow.style.flexDirection = FlexDirection.Row;
-                statRow.style.alignItems = Align.Center;
-                statRow.style.justifyContent = Justify.SpaceBetween;
-                var statLabel = new Label(statLabels[i]) { pickingMode = PickingMode.Ignore };
-                statLabel.style.fontSize = UTKTheme.FontRowLabel;   // 15.6/400
-                statLabel.style.color = new StyleColor(UTKColor.TextSecondary);
-                statRow.Add(statLabel);
-                var statValue = statValues[i];
-                statValue.name = statValueNames[i];
-                statValue.style.fontSize = UTKTheme.FontRowLabel;
-                statValue.style.unityFont = GetGeistMonoFont();   // GeistMono700(UIFont 폴백)
-                statValue.style.unityFontStyleAndWeight = FontStyle.Bold;
-                statValue.style.color = new StyleColor(statValueColors[i]);
-                statValue.style.whiteSpace = WhiteSpace.NoWrap;
-                statRow.Add(statValue);
-                statsGrid.Add(statRow);
-            }
-            description.Add(statsGrid);
-            var descriptionDivider = new VisualElement { name = "cooking-detail-divider" };
-            descriptionDivider.style.height = 1.2f;
-            descriptionDivider.style.marginTop = 12f;
-            descriptionDivider.style.backgroundColor = new StyleColor(UTKTheme.BorderChrome);   // [144차 P2-COOK C32] Stroke→#30363D@0.502
-            description.Add(descriptionDivider);
+            // [270차 Phase C] 분리형 StatsGrid(요리 분류/레시피 재료/효과 StatRow)·divider 폐지 — 사용자 지시:
+            // 항목 분리 설명이 아니라 아이템 전체 서술 설명 1건 + 효과 키워드만 강조색(사용자 지시가 원장 StatsGrid에 우선 — Figma 역수정 없음).
+            // 서술형 설명 라벨 — 원장 StatsGrid 자리(desc-로컬 y≈51.6, 폭 489.6)부터 확장 배치 + rich text 강조.
             _detailDescriptionLabel = new Label("") { name = "cooking-detail-description" };
             _detailDescriptionLabel.style.whiteSpace = WhiteSpace.Normal;
             _detailDescriptionLabel.style.fontSize = 15.6f;   // [144차 P2-COOK C33] 13.2→15.6(lineH 23.4 설정 금지 — IStyle.lineHeight CS1061 함정)
             _detailDescriptionLabel.style.color = new StyleColor(UTKColor.TextSecondary);
-            _detailDescriptionLabel.style.marginTop = 12f;
+            _detailDescriptionLabel.style.marginTop = 14.8f;   // [270차 Phase C] StatsGrid 자리 y≈51.6 승계(구 64:161 marginTop 14.8)
+            _detailDescriptionLabel.enableRichText = true;     // [270차 Phase C] <color> 강조 태그 렌더(Unity 6 TextElement API — dll 실측 존재)
             description.Add(_detailDescriptionLabel);
 
             _ingGridHost = null; // Figma detail frame owns specs/description, not a second ingredient inventory.
@@ -1147,10 +1164,7 @@ namespace ProjectName.UI.Toolkit
                     _detailLabel.text = "레시피를 선택하세요.";
                     _detailItemIcon.style.backgroundImage = StyleKeyword.None;
                     _detailTierBadgeHost.Clear();   // [C26] 미선택 — 배지 숨김
-                    _detailStats.text = "—";
-                    _detailIngredients.text = "—";
-                    _detailEffectsLabel.text = "—";
-                    _detailDescriptionLabel.text = "";
+                    _detailDescriptionLabel.text = "";   // [270차 Phase C] StatsGrid 행 초기화 폐지 — 서술형 설명만 초기화
                 }
             }
 
@@ -1172,10 +1186,8 @@ namespace ProjectName.UI.Toolkit
                 "cooking-detail-tier-badge"));
             var icon = ItemIconDatabase.GetOrCreateIcon(dish);
             _detailItemIcon.style.backgroundImage = icon != null ? new StyleBackground(icon) : StyleKeyword.None;
-            _detailStats.text = CategoryKo(recipe.cats);
-            _detailIngredients.text = CategoryKo(recipe.cats);
-            _detailEffectsLabel.text = string.IsNullOrEmpty(dish.effects) ? "—" : dish.effects;
-            _detailDescriptionLabel.text = dish.description ?? "";
+            // [270차 Phase C] StatsGrid 행 갱신 폐지 — 서술형 설명 1건 + 효과 키워드 강조 리치텍스트.
+            _detailDescriptionLabel.text = CraftDescriptionHighlighter.BuildHighlighted(dish.description);
         }
 
         private static PlayerInventory.ItemData BuildDishItem(RecipeCatalog.RecipeDef recipe)
@@ -1503,8 +1515,8 @@ namespace ProjectName.UI.Toolkit
         }
 
         /// <summary>[246차] 재료 상세(좌클릭) — 가방 셀/입력 슬롯의 재료 정보를 중앙 상세창에 표기.
-        /// 기존 상세 렌더 어휘(_detailLabel/_detailTierBadgeHost/_detailItemIcon/_detailStats/_detailIngredients/
-        /// _detailEffectsLabel/_detailDescriptionLabel) 재사용 — 신규 노드 0. 우클릭 배치/제거 계약과 분리.</summary>
+        /// 기존 상세 렌더 어휘(_detailLabel/_detailTierBadgeHost/_detailItemIcon/_detailDescriptionLabel) 재사용 — 신규 노드 0.
+        /// [270차 Phase C] _detailStats/_detailIngredients/_detailEffectsLabel 폐지(StatsGrid 제거) — 설명은 강조 리치텍스트 1건. 우클릭 배치/제거 계약과 분리.</summary>
         private void ShowIngredientDetail(PlayerInventory.ItemData item)
         {
             if (item == null) return;
@@ -1516,12 +1528,8 @@ namespace ProjectName.UI.Toolkit
                 "cooking-detail-tier-badge"));
             var icon = ItemIconDatabase.GetOrCreateIcon(item);
             _detailItemIcon.style.backgroundImage = icon != null ? new StyleBackground(icon) : StyleKeyword.None;
-            _detailStats.text = item.category.ToString();
-            var inv = PlayerInventory.Instance;
-            int heldCount = inv != null ? inv.GetItemCount(item.id) : 0;
-            _detailIngredients.text = "보유 수량: " + heldCount;
-            _detailEffectsLabel.text = string.IsNullOrEmpty(item.effects) ? "—" : item.effects;
-            _detailDescriptionLabel.text = item.description ?? "";
+            // [270차 Phase C] StatsGrid 행 갱신 폐지 — 서술형 설명 1건 + 효과 키워드 강조 리치텍스트.
+            _detailDescriptionLabel.text = CraftDescriptionHighlighter.BuildHighlighted(item.description);
         }
 
         // =====================================================================
@@ -1681,6 +1689,7 @@ namespace ProjectName.UI.Toolkit
 
             PlayerInventory.ItemData dish = BuildDishItem(r);
             bool added = inv.AddItem(dish, 1);
+            if (added) RouteCraftResultToSecondaryChip(dish);   // [270차 Phase B] 결과(음식)가 칩2 매칭이면 보관함 분류 칩 자동 전환
 
             if (PlayerStats.Instance != null)
                 PlayerStats.Instance.AddExp(10);
@@ -1697,7 +1706,7 @@ namespace ProjectName.UI.Toolkit
 
             for (int i = 0; i < 3; i++) { _slots[i] = null; _ghostItems[i] = null; }
             _ghostRecipe = null;      // [246차] 고스트 프리뷰 해제
-            _detailOverride = null;   // [246차] 성공 토스트가 고스트 안내로 덮이는 것 방지
+            _detailOverride = dish;   // [270차 Phase C] 조합 성공 → 설명창(DetailPanel)에 결과 아이템 표출(구: 오버라이드 해제 후 고스트 안내 — 서술형 표출 지시로 대체, 폴링 갱신 유지)
             RefreshAll();
 
             // [241차] 요리 성공 3페이즈 연출 — 로직(차감/지급/책갈피/경험치/토스트/슬롯 해제/RefreshAll) 전부 실행 후 순수 장식 시작.

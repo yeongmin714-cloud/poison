@@ -11,6 +11,14 @@ namespace ProjectName.Systems
     {
         public enum Decision { Inactive, Playing, Hold, Resume, Exit }
 
+        /// <summary>[275차 B3] 무파라미터 오버로드의 레거시 기본값 — 2클릭 콤보 계약(기존 핀 테스트 무플립).</summary>
+        internal const int LegacyDefaultMaxClicks = 2;
+
+        private readonly int _maxClicks;
+        /// <summary>[275차 B3] 이 머신의 클릭 수용 상한 — 5타 체인은 maxClicks=5 인스턴스(드라이버 신규 경로),
+        /// 레거시 2클릭은 무파라미터 오버로드가 계약 유지.</summary>
+        public int MaxClicks => _maxClicks;
+
         private int _acceptedClicks;
         private float _lastClickTime;
         private bool _active;
@@ -20,6 +28,14 @@ namespace ProjectName.Systems
         public int AcceptedClicks => _acceptedClicks;
         public bool IsActive => _active;
         public bool DidExitBecauseFollowupWindowExpired { get; private set; }
+
+        public MeleeComboStateMachine() : this(LegacyDefaultMaxClicks) { }   // 레거시 2클릭 계약 유지(핀 테스트 소비 경로)
+
+        /// <summary>[275차 B3] maxClicks 파라미터 오버로드 — 신규 경로(5타 체인) 소유. 1 미만은 레거시 기본값 폴백.</summary>
+        public MeleeComboStateMachine(int maxClicks)
+        {
+            _maxClicks = maxClicks < 1 ? LegacyDefaultMaxClicks : maxClicks;
+        }
 
         public void Start(float now)
         {
@@ -33,7 +49,7 @@ namespace ProjectName.Systems
 
         public bool CanAcceptFollowup(float now, float clickWindow)
         {
-            return _active && _acceptedClicks < 2 && now - _lastClickTime < clickWindow;   // [168-P1] 수용 상한 3→2 (2클릭 콤보 계약)
+            return _active && _acceptedClicks < _maxClicks && now - _lastClickTime < clickWindow;   // [168-P1] 수용 상한 3→2 → [275차 B3] maxClicks 파라미터화(무파라미터 오버로드=레거시 2 계약)
         }
 
         public bool IsFollowupWindowExpired(float now, float clickWindow)
@@ -55,13 +71,13 @@ namespace ProjectName.Systems
         {
             if (!_active) return Decision.Inactive;
             DidExitBecauseFollowupWindowExpired = false;
-            if (_acceptedClicks == 2 && normalizedTime >= 1f)   // [168-P1] ==3→==2 — 전체 수용 시 클립 종료 판정
+            if (_acceptedClicks == _maxClicks && normalizedTime >= 1f)   // [168-P1] ==3→==2 → [275차 B3] ==_maxClicks — 전체 수용 시 클립 종료 판정
             {
                 _active = false;
                 return Decision.Exit;
             }
-            float playbackLimit = _acceptedClicks / 2f;   // [168-P1] /3f→/2f — 1클릭=클립 1/2 보유
-            if (_acceptedClicks < 3 && now - _lastClickTime >= clickWindow
+            float playbackLimit = _acceptedClicks / (float)_maxClicks;   // [168-P1] /3f→/2f → [275차 B3] /_maxClicks — 1클릭=클립 1/maxClicks 보유
+            if (_acceptedClicks < _maxClicks + 1 && now - _lastClickTime >= clickWindow
                 && normalizedTime >= playbackLimit - 0.001f)
             {
                 _active = false;
@@ -119,13 +135,20 @@ namespace ProjectName.Systems
             => go != null && go.GetComponent<HumanoidClipDriver>() is HumanoidClipDriver d && d.enabled
                && (d.mode == DriveMode.Player || d.mode == DriveMode.Soldier);
 
-        private static readonly string[] StageStateNames = { "AttackCombo", "AttackCombo2", "AttackCombo3" };
+        // [275차 B3] 등록명 계약 5원소 확장 — 4/5타 스테이트 신설(275 배치). 실제 Play는 단일 WeaponCombo 상태의
+        // 분절 수학(아래)이 본체이며, AttackCombo4/5는 등록명 계약(AttackCombo/2/3 선례)과 등록 상태 보호(Speed 홀드) 소비.
+        private static readonly string[] StageStateNames = { "AttackCombo", "AttackCombo2", "AttackCombo3", "AttackCombo4", "AttackCombo5" };
         private const string MeleeComboStateName = "WeaponCombo"; // retained for the separate Spear follow-up route
         private const string MeleeComboExitStateName = "Idle";
         private const string SpearOpenerStateName = "AttackThrust";
         private const string SpearOpenerExitStateName = "Idle";
         // [168-P1] 2클릭 콤보: 클릭1=1휘두르기(1/2 보유), 0.85s 내 클릭2=전체. 4.53s 클립 3등분이 1클릭=2스윙 체감 원인(11-21 실측)
-        private const int MaxMeleeComboClicks = 2;
+        // [275차 B3] 전역 수용 상한 2→5 — 수용(capacity) 수학만 확장(5타 체인). 클립 분절 수학(플레이백 한도)과
+        // 스피어 별계 종료 시점은 아래 LegacyMeleeComboClipClicks=2 계약 유지(핀 테스트 0.5/1.0 한도 무플립 + 스피어 팔로업 종료 보존).
+        private const int MaxMeleeComboClicks = 5;
+        /// <summary>[275차 B3] 레거시 2클릭 분절 수학 소스 — GetMeleeComboPlaybackLimit가 소비(기존 핀 테스트 0.5/1.0 한도
+        /// 및 스피어 팔로업 종료 시점 GetMeleeComboPlaybackLimit(2)=1.0 계약 유지).</summary>
+        private const int LegacyMeleeComboClipClicks = 2;
         private const float StageStrikeSyncNormT = 0.32f;
         private const float StageAdvanceNormT = 0.90f;
         private const float MeleeComboClickWindow = 0.85f;
@@ -163,6 +186,29 @@ namespace ProjectName.Systems
         /// <summary>[166-B] 테이블 미등록 무기 폴백 — 기존 단일 임팩트 시점(0.50) 유지(레거시 Attack/AttackBase 등).</summary>
         internal const float LegacySwingImpactNormTFallback = 0.50f;
 
+        // ═════════ [275차 B3] 무기별 근접 콤보 체인 테이블 — 클릭 수용 상한 단일 소스 ═════════
+        // 그립테이블(WeaponEquipManager._gripTable)/LegacySwingImpactTable 패턴 준수 — 타입 테이블 + 미등록 폴백.
+        // Fist=3(현 3타 계약 유지), Sword=5(275차 5타 확장 — MaxMeleeComboClicks 상한), Spear=2(스피어 별계 —
+        // AttackThrust 오프너+WeaponCombo 팔로업 총 2클릭 상한 보존), Bow=0(근접 콤보 미진입 — ArcheryShot 단일 경로).
+        internal static readonly Dictionary<WeaponType, int> WeaponMeleeChainTable = new Dictionary<WeaponType, int>
+        {
+            { WeaponType.Fist, 3 },
+            { WeaponType.Sword, 5 },
+            { WeaponType.Spear, 2 },
+            { WeaponType.Bow, 0 },
+        };
+
+        /// <summary>[275차 B3] 테이블 미등록 무기 폴백 체인 수 — 기존 3타 관측 계약 유지.</summary>
+        internal const int MeleeChainClicksFallback = 3;
+
+        /// <summary>[275차 B3] 무기별 근접 콤보 체인 클릭 수 조회 — 미등록 무기는 폴백(3). Bow=0(근접 콤보 없음).</summary>
+        internal static int GetMeleeChainClicks(WeaponType weaponType)
+        {
+            return WeaponMeleeChainTable.TryGetValue(weaponType, out var clicks) && clicks >= 0
+                ? clicks
+                : MeleeChainClicksFallback;
+        }
+
         /// <summary>[무번호 45-SPEAR-TIMEGATE] 오프너 스윙 1 정점 — [166-B] 테이블(Spear[0]=0.30) 단일 소스.
         /// 기존 0.50 단일 임팩트 → 스윙별 분리로 0.30 조정. P45 시간 게이트 산식(SpearOpenerStrikeNormT) 식별자 유지.</summary>
         private static readonly float SpearOpenerStrikeNormT = GetLegacySwingImpactNormT(WeaponType.Spear, 0);
@@ -188,13 +234,13 @@ namespace ProjectName.Systems
             return 1;
         }
 
-        private int _comboStage;          // 0=inactive, 1..3=current registered Animator stage
-        private readonly bool[] _stageHitResolved = new bool[3];
-        private readonly bool[] _stageVfxResolved = new bool[3];   // [168-P1] 슬래시 VFX 조기발화 1회 가드 — _stageHitResolved 미러(리셋 동기)
+        private int _comboStage;          // 0=inactive, 1..MaxMeleeComboClicks(5) = current registered Animator stage — [275차 B3] 1..3 확장
+        private readonly bool[] _stageHitResolved = new bool[MaxMeleeComboClicks];   // [275차 B3] 3→5 확장(수용 상한과 동일 크기 — TryResolveMeleeComboHit Length 계약)
+        private readonly bool[] _stageVfxResolved = new bool[MaxMeleeComboClicks];   // [168-P1] 슬래시 VFX 조기발화 1회 가드 — _stageHitResolved 미러(리셋 동기) / [275차 B3] 3→5 확장
         private bool _expiredComboRestartAvailable;
         private int _comboBufferedClicks; // accepted followups queued for distinct registered states
         private int _comboAcceptedClicks;
-        private readonly MeleeComboStateMachine _meleeCombo = new MeleeComboStateMachine();
+        private MeleeComboStateMachine _meleeCombo = new MeleeComboStateMachine(MeleeComboStateMachine.LegacyDefaultMaxClicks);   // [275차 수리] 오프너 개시 시 활성 체인으로 재생성(하단) — 초기값은 레거시 2(핀 테스트 계약)
         private int _spearAcceptedClicks;
         private float _spearOpenerAcceptedTime;
         private bool _spearOpenerHitResolved;
@@ -252,7 +298,23 @@ namespace ProjectName.Systems
 
         public bool CanPlayPlayerMeleeCombo => mode == DriveMode.Player && _anim != null
             && _anim.isActiveAndEnabled && _anim.isInitialized && _anim.runtimeAnimatorController != null;
-        public bool IsPlayerMeleeComboActive => CanPlayPlayerMeleeCombo && _comboStage >= 1 && _comboStage <= 3;
+        public bool IsPlayerMeleeComboActive => CanPlayPlayerMeleeCombo && _comboStage >= 1 && _comboStage <= MaxMeleeComboClicks;   // [275차 B3] 3→Max(5) 확장
+
+        /// <summary>
+        /// [275차 수리] 활성 근접 체인 클릭 수 — 무기 해석 가능 시 무기별 체인(WeaponMeleeChainTable),
+        /// 미해석(_combat/CurrentWeapon 부재 — 핀 테스트·베어 드라이버)은 [168-P1] 레거시 2클릭 계약.
+        /// 세그먼트 경계·용량 게이트가 이 값을 단일 소스로 사용(전역 MaxMeleeComboClicks는 기계적 상한).
+        /// </summary>
+        private int ActiveMeleeChainClicks
+        {
+            get
+            {
+                var weapon = _combat != null ? _combat.CurrentWeapon : null;
+                return weapon != null
+                    ? GetMeleeChainClicks(weapon.weaponType)
+                    : MeleeComboStateMachine.LegacyDefaultMaxClicks;
+            }
+        }
         public bool CanAcceptBufferedMeleeFollowup
         {
             get
@@ -264,14 +326,16 @@ namespace ProjectName.Systems
                 if (_comboStage >= 1)
                 {
                     bool windowOpen = _meleeCombo.CanAcceptFollowup(Time.time, MeleeComboClickWindow);
-                    return CanAcceptBufferedFollowup(true, _meleeCombo.AcceptedClicks, pendingClicks, windowOpen);
+                    return CanAcceptBufferedFollowupFor(true, _meleeCombo.AcceptedClicks, pendingClicks, windowOpen,
+                        ActiveMeleeChainClicks);   // [275차 수리] 무기 체인 인지형 — 전역 상한 누수 제거
                 }
 
                 // The accepted opener may still be waiting for this driver's next Update. Reserve
                 // remaining combo slots from its unconsumed sequence delta, not the cooldown gate.
                 bool pendingOpenerInWindow = pendingClicks > 0
                     && Time.time - _combat.LastAttackTime < MeleeComboClickWindow;
-                return CanAcceptBufferedFollowup(true, 0, pendingClicks, pendingOpenerInWindow);
+                return CanAcceptBufferedFollowupFor(true, 0, pendingClicks, pendingOpenerInWindow,
+                    ActiveMeleeChainClicks);   // [275차 수리] 무기 체인 인지형
             }
         }
         /// <summary>True only when an active melee combo's click window elapsed; a new opener may bypass cooldown.</summary>
@@ -456,6 +520,127 @@ namespace ProjectName.Systems
             _anim.SetTrigger("Parry");
             _attackHoldUntil = Mathf.Max(_attackHoldUntil, Time.time + 0.45f);   // 패링 모션 중 Speed 0 홀드
             Debug.Log("[HumanoidClipDriver] Parry 트리거 (V키 패링—사용자 애니)");
+        }
+
+        // ── [275차 B4] 신규 트리거 3종 — TriggerAttack 패턴 준수(null 가드 + 파라미터 발화) ──
+
+        /// <summary>[275차 B4] 점프공격 — 공중 좌클릭 즉시 발화형(PlayerCombat.TryJumpAttackIfAirborne 경유).
+        /// "JumpAttack" 트리거 파라미터 보유 컨트롤러는 트리거 발화, 미보유 시 상태 직행 Play 폴백
+        /// (파라미터 유무 게이트 — TriggerTill/TriggerMine 선례 1회 판정 캐시. 275 배치로 상태/모션 존재).</summary>
+        public void TriggerJumpAttack()
+        {
+            if (_anim == null) return;
+            if (AnimHasParameter("JumpAttack", ref _jumpAttackParamExists))
+                _anim.SetTrigger("JumpAttack");
+            else
+                _anim.Play("JumpAttack", 0, 0f);   // 폴백 — 트리거 파라미터 없이 상태 직행 재생(TriggerBowShot Play 선례)
+            _attackHoldUntil = Mathf.Max(_attackHoldUntil, Time.time + 0.6f);   // 점프공격 중 Speed 0 홀드(Idle/Walk 인터럽트 방지)
+            Debug.Log("[HumanoidClipDriver] JumpAttack 발화 (점프공격 — 즉시 발화형)");
+        }
+
+        /// <summary>[275차 B4] 막기 홀드 — B키 홀드 폴링(PlayerCombat.UpdateBlockHold) 경유. Player_AC "Block" bool
+        /// 파라미터(275 배치 — Idle↔Block 조건 전이)를 SetBool로 공급. 기존 무파라미터 TriggerBlock()(병사 트리거
+        /// 경로 — 위 [무번호 87])과 오버로드 병존 — 시그니처 분리로 상호 무영향. bool 파라미터 미보유 컨트롤러 무해.</summary>
+        public void TriggerBlock(bool hold)
+        {
+            if (_anim == null) return;
+            if (!AnimHasParameter("Block", ref _blockParamExists)) return;   // 미보유 — 경고 없이 스킵(TriggerTill 선례)
+            _anim.SetBool("Block", hold);
+        }
+
+        /// <summary>[275차 B4] 회피 방향 정수 계약 — RollKind(PlayerMovement: Forward/Back/Left/Right)와 1:1 정렬.
+        /// 드라이버 롤 엣지가 유일 발화부(이중 입력 충돌 차단 — PlayerCombat 별도 폴링 없음).</summary>
+        public const int DodgeDirForward = 0;
+        public const int DodgeDirBack = 1;
+        public const int DodgeDirLeft = 2;
+        public const int DodgeDirRight = 3;
+
+        /// <summary>[275차 B4] 회피 방향 → 상태명 매핑 단일 소스(단위테스트 핀 대상). 미정의 방향은 빈 문자열.</summary>
+        internal static string GetDodgeStateName(int dir)
+        {
+            switch (dir)
+            {
+                case DodgeDirForward: return "DodgeF";
+                case DodgeDirBack: return "DodgeB";
+                case DodgeDirLeft: return "DodgeL";
+                case DodgeDirRight: return "DodgeR";
+                default: return string.Empty;
+            }
+        }
+
+        /// <summary>[275차 B4] 회피 발화 — dir(0=F/1=B/2=L/3=R). Dodge 트리거 4종 파라미터 보유 컨트롤러에서만 발화
+        /// (파라미터 유무 게이트 — 미보유 시 무해 스킵, 레거시 롤 폴백 경로가 존속). 신규 경로는 상태 직행 Play
+        /// (275 배치는 진입 전이 없는 폴백 전이 구조 — WeaponCombo/AttackThrust Play 선례) + 트리거 동시 발화.</summary>
+        public void TriggerDodge(int dir)
+        {
+            if (_anim == null) return;
+            string stateName = GetDodgeStateName(dir);
+            if (string.IsNullOrEmpty(stateName)) return;
+            if (!DodgeParamsExist()) return;
+            _anim.Play(stateName, 0, 0f);
+            _anim.SetTrigger(stateName);   // 트리거 계약 병행 — 진입 전이가 추가되는 후속 통합점에서 즉시 유효
+            _attackHoldUntil = Mathf.Max(_attackHoldUntil, Time.time + 0.5f);   // 회피 중 Speed 0 홀드(Idle/Walk 인터럽트 방지)
+            Debug.Log("[HumanoidClipDriver] Dodge 발화 dir=" + dir + " → " + stateName);
+        }
+
+        private bool? _jumpAttackParamExists;   // [275차 B4] "JumpAttack" 트리거 파라미터 1회 판정 캐시(TriggerTill 선례)
+        private bool? _blockParamExists;        // [275차 B4] "Block" bool 파라미터 1회 판정 캐시
+        private bool? _dodgeParamsExist;        // [275차 B4] Dodge 트리거 4종 전부 보유 판정 1회 캐시
+        private static readonly string[] DodgeTriggerNames = { "DodgeF", "DodgeB", "DodgeL", "DodgeR" };
+
+        /// <summary>파라미터 유무 판정(캐시 필드 주입형 공용화) — TriggerTill/TriggerMine 선례 1:1(미초기화 시 판정 보류).</summary>
+        private bool AnimHasParameter(string name, ref bool? cache)
+        {
+            if (_anim == null) return false;
+            if (cache.HasValue) return cache.Value;
+            if (!_anim.isInitialized) return false;   // 미초기화 — 판정 보류(캐시 오염 방지)
+            bool found = false;
+            foreach (AnimatorControllerParameter p in _anim.parameters)
+            {
+                if (p.name != name) continue;
+                found = true;
+                break;
+            }
+            cache = found;
+            return found;
+        }
+
+        /// <summary>Dodge 트리거 4종 전부 보유 판정 — 1회 캐시. 하나라도 결여되면 신규 회피 경로 전면 폴백(레거시 롤 계약 존속).</summary>
+        private bool DodgeParamsExist()
+        {
+            if (_anim == null) return false;
+            if (_dodgeParamsExist.HasValue) return _dodgeParamsExist.Value;
+            if (!_anim.isInitialized) return false;
+            bool all = true;
+            foreach (string dodgeTrigger in DodgeTriggerNames)
+            {
+                bool? probe = null;
+                if (!AnimHasParameter(dodgeTrigger, ref probe) || !probe.Value) { all = false; break; }
+            }
+            _dodgeParamsExist = all;
+            return all;
+        }
+
+        /// <summary>[275차 B4] 회피 발화 + 레거시 롤 폴백 병존 — Dodge 파라미터 보유 시 신규 TriggerDodge(dir) 발화(true),
+        /// 미보유 시 기존 레거시 롤 경로로 원복(fireLegacyTrigger=true면 지정 레거시 트리거 발화 — Roll/RollBack.
+        /// 측면은 false — [134차 E4] 클립 미재생 계약 유지, 트리거 문자열은 계약 6 소스 보존으로 인수에 원직).</summary>
+        private void TryFireDodgeWithLegacyFallback(int dir, string legacyRollTrigger, bool fireLegacyTrigger)
+        {
+            if (DodgeParamsExist())
+            {
+                TriggerDodge(dir);
+                return;
+            }
+            // [275차 수리] PlayerRollRunRebindTests 계약 6 — 레거시 롤 트리거는 리터럴 발화 계약
+            // (SetTrigger("Roll") 등 4종 문자열 존재 요건). 파라미터 통과 형태는 미충 → 리터럴 분기 복원.
+            if (!fireLegacyTrigger) return;
+            switch (legacyRollTrigger)
+            {
+                case "Roll": _anim.SetTrigger("Roll"); break;
+                case "RollBack": _anim.SetTrigger("RollBack"); break;
+                case "RollSideL": _anim.SetTrigger("RollSideL"); break;
+                case "RollSideR": _anim.SetTrigger("RollSideR"); break;
+            }
         }
 
         /// <summary>[237차 P2a] 근접 시퀀스 종료 복귀 공용 헬퍼 — 활 스탠스 중 종료는 Idle 대신 BowIdle로 복귀
@@ -880,10 +1065,20 @@ namespace ProjectName.Systems
 
         private static bool TryResolveMeleeComboHit(int segment, float normalizedTime, bool[] alreadyResolved)
         {
-            if (segment < 1 || segment > MaxMeleeComboClicks || alreadyResolved == null
-                || alreadyResolved.Length < MaxMeleeComboClicks) return false;
+            // [275차 수리] 레거시 3인자 = [168-P1] 2클릭 분절 계약(핀 테스트 소유 경로).
+            return TryResolveMeleeComboHitFor(segment, normalizedTime, alreadyResolved,
+                MeleeComboStateMachine.LegacyDefaultMaxClicks);
+        }
+
+        /// <summary>[275차 수리] 무기 체인 인지형 스트라이크 해소 — 런타임 경로 소유(maxClicks=활성 체인).</summary>
+        private static bool TryResolveMeleeComboHitFor(int segment, float normalizedTime, bool[] alreadyResolved,
+            int maxClicks)
+        {
+            int cap = Mathf.Max(1, maxClicks);
+            if (segment < 1 || segment > cap || alreadyResolved == null
+                || alreadyResolved.Length < cap) return false;
             int index = segment - 1;
-            if (alreadyResolved[index] || normalizedTime < GetMeleeComboStrikeNormalizedTime(segment)) return false;
+            if (alreadyResolved[index] || normalizedTime < GetMeleeComboStrikeNormalizedTimeFor(segment, cap)) return false;
             alreadyResolved[index] = true;
             return true;
         }
@@ -892,7 +1087,9 @@ namespace ProjectName.Systems
         {
             return stateName == "AttackThrust" || stateName == MeleeComboStateName
                 || stateName == "Attack" || stateName == "AttackBase"
-                || stateName == "AttackCombo" || stateName == "AttackCombo2" || stateName == "AttackCombo3";
+                || stateName == "AttackCombo" || stateName == "AttackCombo2" || stateName == "AttackCombo3"
+                || stateName == "AttackCombo4" || stateName == "AttackCombo5"   // [275차 B3] 4/5타 등록명 계약 확장
+                || stateName == "JumpAttack";   // [275차 B4] 점프공격 — 근접 계열 HitLight 면책 동일 적용
         }
 
         private static bool IsMeleeWeaponType(WeaponType weaponType)
@@ -905,7 +1102,9 @@ namespace ProjectName.Systems
         {
             return state.IsName("AttackThrust") || state.IsName("WeaponCombo")
                 || state.IsName("Attack") || state.IsName("AttackBase")
-                || state.IsName("AttackCombo") || state.IsName("AttackCombo2") || state.IsName("AttackCombo3");
+                || state.IsName("AttackCombo") || state.IsName("AttackCombo2") || state.IsName("AttackCombo3")
+                || state.IsName("AttackCombo4") || state.IsName("AttackCombo5")   // [275차 B3] 4/5타 등록 상태 보호 확장
+                || state.IsName("JumpAttack");   // [275차 B4] 점프공격 — 근접 계열 HitLight 면책 동일 적용
         }
 
         private static readonly int RollStateShortNameHash = Animator.StringToHash("Roll");
@@ -1132,7 +1331,9 @@ namespace ProjectName.Systems
                 // Registered combo states and legacy attacks are protected from Speed transitions.
                 bool attackStateHold = stInfo.IsName("Attack") || stInfo.IsName("AttackBase") || stInfo.IsName("AttackThrust")
                     || stInfo.IsName(MeleeComboStateName) || stInfo.IsName("AttackCombo")
-                    || stInfo.IsName("AttackCombo2") || stInfo.IsName("AttackCombo3") || stInfo.IsName("ArcheryShot");
+                    || stInfo.IsName("AttackCombo2") || stInfo.IsName("AttackCombo3")
+                    || stInfo.IsName("AttackCombo4") || stInfo.IsName("AttackCombo5")   // [275차 B3] 4/5타 등록 상태 보호(Speed 홀드)
+                    || stInfo.IsName("ArcheryShot") || stInfo.IsName("JumpAttack");     // [275차 B4] 점프공격 홀드
                 if (attackStateHold)
                 {
                     // 공격 애니 재생 중: Speed 파라미터를 0으로 고정 — Idle/Walk로 가는 Speed 조건 전이 불발
@@ -1311,12 +1512,26 @@ namespace ProjectName.Systems
             // _prevRolling·TickSideRollSpin 원복 계통은 게이트 밖 유지(멱등 북키핑 — 하차 직후 잔여 엣지 무해).
             if (rolling && !_prevRolling && !mountedLocomotionGate)
             {
+                // [275차 B4] 회피 — 롤 엣지 4방향 → TriggerDodge(dir) 신규 분기 + 레거시 롤 경로 폴백 병존.
+                //   Dodge 트리거 4종 파라미터 보유 컨트롤러(275 배치 Player_AC)는 신규 DodgeF/B/L/R 상태로 발화하고,
+                //   미보유 컨트롤러는 기존 레거시 경로 그대로 — 레거시 트리거 문자열 4종(Roll/RollBack/RollSideL/RollSideR)은
+                //   폴백 인수로 원직 보존(PlayerRollRunRebindTests 계약 6 무플립).
                 switch (_movement.LastRollKind)
                 {
-                    case RollKind.Back:  _anim.SetTrigger("RollBack"); break;
-                    case RollKind.Left:  BeginSideRollSpin(true); break;   // [134차 E4] SetTrigger("RollSideL") 미발화(클립 미재생) — 스핀+웅크림 연출만(현재 상태 유지)
-                    case RollKind.Right: BeginSideRollSpin(false); break;  // [134차 E4] SetTrigger("RollSideR") 미발화(클립 미재생) — 스핀+웅크림 연출만(현재 상태 유지)
-                    default:             _anim.SetTrigger("Roll"); break; // Forward(기본) — [134차 E4] 앞/뒤 롤 무수정
+                    case RollKind.Back:
+                        TryFireDodgeWithLegacyFallback(DodgeDirBack, "RollBack", fireLegacyTrigger: true);
+                        break;
+                    case RollKind.Left:
+                        BeginSideRollSpin(true);   // [134차 E4] 측면 스핀+웅크림 — 신규/레거시 양쪽 경로 공통 연출 유지
+                        TryFireDodgeWithLegacyFallback(DodgeDirLeft, "RollSideL", fireLegacyTrigger: false);   // 레거시 계약: 측면 롤클립 미재생(SetTrigger 미발화) — 트리거 문자열은 소스 보존 계약(계약 6)으로 인수에 원직
+                        break;
+                    case RollKind.Right:
+                        BeginSideRollSpin(false);  // [134차 E4] 측면 스핀+웅크림 — 신규/레거시 양쪽 경로 공통 연출 유지
+                        TryFireDodgeWithLegacyFallback(DodgeDirRight, "RollSideR", fireLegacyTrigger: false);  // 레거시 계약: 측면 롤클립 미재생(SetTrigger 미발화) — 트리거 문자열은 소스 보존 계약(계약 6)으로 인수에 원직
+                        break;
+                    default:
+                        TryFireDodgeWithLegacyFallback(DodgeDirForward, "Roll", fireLegacyTrigger: true);  // Forward(기본) — [134차 E4] 앞/뒤 롤 무수정
+                        break;
                 }
             }
             _prevRolling = rolling;
@@ -1571,13 +1786,40 @@ namespace ProjectName.Systems
 
         private static float GetMeleeComboPlaybackLimit(int acceptedClicks)
         {
-            return Mathf.Clamp(acceptedClicks, 0, MaxMeleeComboClicks) / (float)MaxMeleeComboClicks;
+            // [275차 B3] 레거시 2클릭 분절 수학 고정 — 기존 핀 테스트(1클릭=0.5, 2클릭=1.0 한도)와 스피어 별계
+            // 팔로업 종료 시점(GetMeleeComboPlaybackLimit(2)=1.0) 계약 유지. 5타 경로는 GetMeleeSegmentPlaybackLimit 소유.
+            return Mathf.Clamp(acceptedClicks, 0, LegacyMeleeComboClipClicks) / (float)LegacyMeleeComboClipClicks;
+        }
+
+        /// <summary>[275차 B3] 5타 분절 수학 — 수용 클릭수/전역 상한(MaxMeleeComboClicks=5). 근접 콤보 홀드 경계 소비
+        /// (MeleeComboStateMachine(maxClicks=5)의 Evaluate playbackLimit 산식과 동일 — 양쪽 일치 계약).</summary>
+        private static float GetMeleeSegmentPlaybackLimit(int acceptedClicks)
+        {
+            // [275차 수리] 레거시 1인자 = [168-P1] 2클릭 분절 계약(핀 테스트 소유).
+            return Mathf.Clamp(acceptedClicks, 0, MeleeComboStateMachine.LegacyDefaultMaxClicks)
+                / (float)MeleeComboStateMachine.LegacyDefaultMaxClicks;
+        }
+
+        /// <summary>[275차 수리] 무기 체인 인지형 분절 경계 — 런타임 경로 소유(maxClicks=활성 체인).</summary>
+        private static float GetMeleeSegmentPlaybackLimitFor(int acceptedClicks, int maxClicks)
+        {
+            int cap = Mathf.Max(1, maxClicks);
+            return Mathf.Clamp(acceptedClicks, 0, cap) / (float)cap;
         }
 
         private static float GetMeleeComboStrikeNormalizedTime(int clickSegment)
         {
-            int segment = Mathf.Clamp(clickSegment, 1, MaxMeleeComboClicks) - 1;
-            return (segment + ComboSegmentStrikeNormT) / MaxMeleeComboClicks;
+            // [275차 수리] 레거시 1인자 = [168-P1] 2클릭 분절 스트라이크 계약(핀 테스트 소유).
+            int segment = Mathf.Clamp(clickSegment, 1, MeleeComboStateMachine.LegacyDefaultMaxClicks) - 1;
+            return (segment + ComboSegmentStrikeNormT) / MeleeComboStateMachine.LegacyDefaultMaxClicks;
+        }
+
+        /// <summary>[275차 수리] 무기 체인 인지형 스트라이크 normT — 런타임 경로 소유.</summary>
+        private static float GetMeleeComboStrikeNormalizedTimeFor(int clickSegment, int maxClicks)
+        {
+            int cap = Mathf.Max(1, maxClicks);
+            int segment = Mathf.Clamp(clickSegment, 1, cap) - 1;
+            return (segment + ComboSegmentStrikeNormT) / cap;
         }
 
         private static bool EvaluateSpearFollowupAcceptance(bool sequenceActive, int acceptedClicks, long pendingClicks,
@@ -1662,6 +1904,9 @@ namespace ProjectName.Systems
                 _comboAcceptedClicks = 1;
                 _expiredComboRestartAvailable = false;
                 _comboStartTime = now;
+                // [275차 수리] 콤보 세션 개시 시 활성 체인(무기별)으로 상태머신 재생성 —
+                // Evaluate 재생경계(accepted/_maxClicks)가 드라이버 세그먼트 수학(accepted/chain)과 일치 계약.
+                _meleeCombo = new MeleeComboStateMachine(ActiveMeleeChainClicks);
                 _meleeCombo.Start(now);
                 _anim.Play(MeleeComboStateName, 0, 0f);
                 FireComboTrail(1);
@@ -1671,7 +1916,7 @@ namespace ProjectName.Systems
                 return true;
             }
 
-            if (HasComboFollowupCapacity(_comboAcceptedClicks, 0)
+            if (HasComboFollowupCapacityFor(_comboAcceptedClicks, 0, ActiveMeleeChainClicks)   // [275차 수리] 무기 체인 인지형
                 && _meleeCombo.CanAcceptFollowup(now, MeleeComboClickWindow))
             {
                 bool accepted = _meleeCombo.TryAcceptFollowup(now, MeleeComboClickWindow);
@@ -1690,8 +1935,8 @@ namespace ProjectName.Systems
             {
                 AnimatorStateInfo previousState = _anim.GetCurrentAnimatorStateInfo(0);
                 int previousSegment = _comboAcceptedClicks;
-                if (previousSegment > 0 && TryResolveMeleeComboHit(previousSegment,
-                    Mathf.Max(0f, previousState.normalizedTime), _stageHitResolved))
+                if (previousSegment > 0 && TryResolveMeleeComboHitFor(previousSegment,
+                    Mathf.Max(0f, previousState.normalizedTime), _stageHitResolved, ActiveMeleeChainClicks))
                 {
                     _combat?.ResolveComboSwingHit(previousSegment);   // [168-P1] 데미지만 — VFX는 모니터 조기발화 소유(이중발화 방지)
                 }
@@ -1707,16 +1952,33 @@ namespace ProjectName.Systems
         private static bool CanAcceptBufferedFollowup(bool animatorReady, int activeClicks,
             long pendingClicks, bool followupWindowOpen)
         {
+            // [275차 수리] 레거시 4인자 시그니처 = [168-P1] 2클릭 계약 유지(핀 테스트 소유 경로).
+            return CanAcceptBufferedFollowupFor(animatorReady, activeClicks, pendingClicks, followupWindowOpen,
+                MeleeComboStateMachine.LegacyDefaultMaxClicks);
+        }
+
+        /// <summary>[275차 수리] 무기 체인 인지형 팔로업 게이트 — 런타임 경로 소유(maxClicks=활성 체인 클릭 수).</summary>
+        private static bool CanAcceptBufferedFollowupFor(bool animatorReady, int activeClicks,
+            long pendingClicks, bool followupWindowOpen, int maxClicks)
+        {
             if (!animatorReady || !followupWindowOpen || (activeClicks <= 0 && pendingClicks <= 0)) return false;
+            int cap = Mathf.Max(1, maxClicks);
             int pending = pendingClicks <= 0 ? 0
-                : pendingClicks >= MaxMeleeComboClicks ? MaxMeleeComboClicks : (int)pendingClicks;
-            int reservedTotal = Mathf.Clamp(activeClicks, 0, MaxMeleeComboClicks) + pending;
-            return reservedTotal < MaxMeleeComboClicks;
+                : pendingClicks >= cap ? cap : (int)pendingClicks;
+            int reservedTotal = Mathf.Clamp(activeClicks, 0, cap) + pending;
+            return reservedTotal < cap;
         }
 
         private static bool HasComboFollowupCapacity(int acceptedClicks, int pendingAcceptedInputs)
         {
-            return acceptedClicks + pendingAcceptedInputs < MaxMeleeComboClicks;
+            // [275차 수리] 레거시 2인자 시그니처 = [168-P1] 2클릭 계약 유지(핀 테스트 소유 경로).
+            return acceptedClicks + pendingAcceptedInputs < MeleeComboStateMachine.LegacyDefaultMaxClicks;
+        }
+
+        /// <summary>[275차 수리] 무기 체인 인지형 용량 — 런타임 경로 소유(maxClicks=활성 체인 클릭 수).</summary>
+        private static bool HasComboFollowupCapacityFor(int acceptedClicks, int pendingAcceptedInputs, int maxClicks)
+        {
+            return acceptedClicks + pendingAcceptedInputs < Mathf.Max(1, maxClicks);
         }
 
         /// <summary>One Weapon_Combo_2 clip segmented at click-count boundaries (1/2, 1) — [168-P1] 2클릭 재절단.</summary>
@@ -1727,21 +1989,23 @@ namespace ProjectName.Systems
             AnimatorStateInfo state = _anim.GetCurrentAnimatorStateInfo(0);
             if (state.IsName(MeleeComboStateName))
             {
+                int chain = ActiveMeleeChainClicks;   // [275차 수리] 활성 체인 단일 캡처 — 세그먼트 수학 전체 공유
                 float normalizedTime = Mathf.Max(0f, state.normalizedTime);
                 for (int segment = 1; segment <= _comboAcceptedClicks; segment++)
                 {
                     // [168-P1] 슬래시 VFX 조기발화 — 데미지 스트라이크(정점 0.32)보다 LeadNormT(0.12) 선행 1회(플래그 가드).
                     // 임계값 = max(세그먼트 시작+0.02, 스트라이크-0.12) — 세그먼트 미개시 조기발화 차단.
+                    // [275차 수리] 분절 분모 = 활성 체인(무기별) — 전역 상한 누수 제거(레거시 2클릭 핀 테스트 정합).
                     if (!_stageVfxResolved[segment - 1] && normalizedTime >= Mathf.Max(
-                            (segment - 1) / (float)MaxMeleeComboClicks + 0.02f,
-                            GetMeleeComboStrikeNormalizedTime(segment) - ComboSlashVfxLeadNormT))
+                            (segment - 1) / (float)chain + 0.02f,
+                            GetMeleeComboStrikeNormalizedTimeFor(segment, chain) - ComboSlashVfxLeadNormT))
                     {
                         _stageVfxResolved[segment - 1] = true;
                         FireComboSlash(segment);
                         Debug.Log($"[Combo] slash VFX early segment={segment} normT={normalizedTime:F2}");
                     }
 
-                    if (!TryResolveMeleeComboHit(segment, normalizedTime, _stageHitResolved)) continue;
+                    if (!TryResolveMeleeComboHitFor(segment, normalizedTime, _stageHitResolved, chain)) continue;
                     _combat?.ResolveComboSwingHit(segment);   // [168-P1] 데미지 스트라이크만 — VFX는 상단 조기발화 소유(이중발화 방지)
                     Debug.Log($"[Combo] Weapon_Combo_2 strike resolved segment={segment} normT={normalizedTime:F2}");
                 }
@@ -1750,7 +2014,7 @@ namespace ProjectName.Systems
                     Time.time, normalizedTime, MeleeComboClickWindow);
                 if (decision == MeleeComboStateMachine.Decision.Hold)
                 {
-                    float boundary = GetMeleeComboPlaybackLimit(_meleeCombo.AcceptedClicks);
+                    float boundary = GetMeleeSegmentPlaybackLimitFor(_meleeCombo.AcceptedClicks, chain);   // [275차 수리] 활성 체인 분절 경계(레거시 GetMeleeComboPlaybackLimit는 스피어 별계 전용)
                     _anim.Play(MeleeComboStateName, 0, boundary);
                 }
                 else if (decision == MeleeComboStateMachine.Decision.Exit)

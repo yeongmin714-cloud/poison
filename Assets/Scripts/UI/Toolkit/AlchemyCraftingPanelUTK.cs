@@ -10,8 +10,7 @@
 //   · 스토리지 배지 '보유 연금술 재료'(digest 64:188 — 스펙 §1 '보유 재료 리스트'는 63:5 혼용 표기, 전수 원장 우선).
 //   · 지오메트리: Combination y 152.4→151(캔버스 235) / RecipeList y 386.4→385 h 420.2(캔버스 469) /
 //     Divider top 366→365(캔버스 449) / 성공률 행 섹션 로컬 157(캔버스 392) / 스크롤 h 393.6(캔버스 496).
-//   · 스탯그리드 라벨 '회복량/지속 시간/부가 효과'(64:154-162) — 회복량·지속 시간 실측 필드 부재 → "—" 슬롯(위조 금지 D7),
-//     부가 효과 = 효과 텍스트 실데이터. 값색 digest 순서 #56D364/#58A6FF/#BC8CFF.
+//   · [270차 Phase C] 스탯그리드(64:154-162) 폐지 — 서술형 설명 1건 + 효과 키워드 강조색 #58A6FF(CraftDescriptionHighlighter)로 전환(사용자 지시가 원장에 우선).
 //   · 레시피 행 부제 = 효과 텍스트 실데이터 / 우측 배지 "LV. —" 슬롯(연금술 레벨 데이터 부재 — 위조 금지 D7).
 //
 // [259차 §3 데이터·로직 — AlchemyBenchUTK 체인 승계(재구현 금지)]
@@ -119,6 +118,12 @@ namespace ProjectName.UI.Toolkit
         private static readonly Rect DetailImageLocalBounds = new Rect(24f, 190.8f, 528f, 384f);     // 64:127 ItemImageSection (696,275)
         private static readonly Rect DetailDescriptionLocalBounds = new Rect(24f, 594f, 528f, 294f); // 64:152 DescriptionSection (696,678)
         private static readonly Rect StorageStatsLocalBounds = new Rect(24f, 96f, 456f, 24.6f);      // 64:185 StorageStats (1296,180)
+        // [270차 Phase A1] 스펙 §1 분류 칩 — 창별 규약(물약): 칩1 '재료' = 기존 필터 로직 그대로(262차 Phase D 전 아이템 표시 연속) /
+        // 칩2 '물약' = 결과 카테고리 Potion+Drug. 진실원(지오메트리/색)은 CraftBenchBaseUTK.StorageChip* 단일소스.
+        private const string StorageChipPrimaryLabel = "재료";
+        private const string StorageChipSecondaryLabel = "물약";
+        private static readonly PlayerInventory.ItemCategory[] StorageChipSecondaryCategories =
+            { PlayerInventory.ItemCategory.Potion, PlayerInventory.ItemCategory.Drug };
         private static readonly Rect StorageGridLocalBounds = new Rect(24f, 139.8f, 456f, 537.6f);   // 64:189 StorageGrid (1296,224)
         private static readonly Rect StorageFooterLocalBounds = new Rect(24f, 696.6f, 456f, 56f);    // 64:294 StorageFooter (1296,781)
         // ── [259차 §2] 물약 탭 기하 진실원(digest 64:23-33) — 활성 70 / 비활성 72.4 / 라벨 fs14.4 / h36.2 ──
@@ -169,7 +174,7 @@ namespace ProjectName.UI.Toolkit
         private static readonly Color AlchValueGreen = new Color(0x56 / 255f, 0xD3 / 255f, 0x64 / 255f, 1f);
         private static Font _geistMonoFont;          // GeistMono 폴백 캐시
         private Label _detailLabel;
-        private Label _detailStats;
+        // [270차 Phase C] _detailStats 폐지 — 분리형 StatsGrid 행 제거(서술형 설명 1건 전환).
         private PlayerInventory.ItemData _selectedDetailItem;
         private VisualElement _recipeListHost;
         private VisualElement _craftPanel;
@@ -178,8 +183,7 @@ namespace ProjectName.UI.Toolkit
         private VisualElement _storagePanel;
         private VisualElement _detailItemIcon;
         private Label _detailDescriptionLabel;
-        private Label _detailEffectsLabel;
-        private Label _detailIngredients;   // [Figma 64:154-162 StatsGrid] 회복량/지속 시간/부가 효과 StatRow
+        // [270차 Phase C] _detailEffectsLabel/_detailIngredients 폐지 — 분리형 StatsGrid(회복량/지속 시간/부가 효과 StatRow) 제거, 서술형 설명 1건으로 전환.
         private Label _messageLabel;
         private IVisualElementScheduledItem _refreshTask;
         private VisualElement _canvasLayoutRoot;
@@ -220,6 +224,10 @@ namespace ProjectName.UI.Toolkit
             _craftPanel = CreatePanel("alch-craft-panel", "Craft", CraftingPanelBounds);
             _detailPanel = CreatePanel("alch-detail-panel", "Detail", DetailPanelBounds);
             _storagePanel = CreatePanel("alch-storage-panel", "Storage", StoragePanelBounds);
+            // [270차 A2] 코너 데칼 신설 — 원장 DecalTL/TR/BL/BR 14.4²×3패널(#58A6FF w1.8, 레거시 안쪽 모드)
+            UTKTheme.AddCornerDecals(_craftPanel, 14.4f, 1.8f, "#58A6FF", outsideCorner: false);
+            UTKTheme.AddCornerDecals(_detailPanel, 14.4f, 1.8f, "#58A6FF", outsideCorner: false);
+            UTKTheme.AddCornerDecals(_storagePanel, 14.4f, 1.8f, "#58A6FF", outsideCorner: false);
             _content.Add(_craftPanel);
             _content.Add(_detailPanel);
             _content.Add(_storagePanel);
@@ -284,6 +292,8 @@ namespace ProjectName.UI.Toolkit
             {
                 var closeButton = UTKButton.Create("✕", () => panel.style.display = DisplayStyle.None, UTKButton.Variant.Secondary);
                 closeButton.name = "alch-close-button";
+                // [270차 A2] CloseBtn 채움 수리 — 원장 #FFFFFF@0.06(144차 전수 JSON @0.059 합동), Secondary 기본 채움 누락분
+                closeButton.style.backgroundColor = new StyleColor(new Color(1f, 1f, 1f, 0.06f));
                 closeButton.style.width = 31.2f;
                 closeButton.style.height = 31.2f;
                 header.Add(closeButton);
@@ -342,6 +352,45 @@ namespace ProjectName.UI.Toolkit
             return grid;
         }
 
+        // ── [270차 Phase A1] 분류 칩 — 클릭 토글 + 활성 스타일 + 창별 카테고리 매칭 ──
+
+        /// <summary>[270차 Phase A1] 칩 클릭 — 활성 인덱스 전환 + 활성 스타일 재적용 + 그리드 필터 전환(RefreshStoragePanel).</summary>
+        private void OnStorageChipClicked(int index)
+        {
+            if (_storageChipIndex == index) return;
+            _storageChipIndex = index;
+            ApplyStorageChipVisual();
+            RefreshStoragePanel();
+        }
+
+        /// <summary>[270차 Phase A1] 칩 활성 스타일 — 공용 진실원(CraftBenchBaseUTK.ApplyStorageChipActive) 단일소스.</summary>
+        private void ApplyStorageChipVisual()
+        {
+            if (_storageChips == null) return;
+            CraftBenchBaseUTK.ApplyStorageChipActive(_storageChips[0], _storageChipIndex == 0);
+            CraftBenchBaseUTK.ApplyStorageChipActive(_storageChips[1], _storageChipIndex == 1);
+        }
+
+        /// <summary>[270차 Phase A1] 칩2 카테고리 매칭 — 창별 StorageChipSecondaryCategories(물약=Potion+Drug) 단일소스.</summary>
+        private static bool IsStorageChipCategory(PlayerInventory.ItemCategory category)
+        {
+            var cats = StorageChipSecondaryCategories;
+            for (int i = 0; i < cats.Length; i++)
+                if (cats[i] == category) return true;
+            return false;
+        }
+
+        /// <summary>[270차 Phase B] 조합 성공 → 결과 카테고리가 칩2(Potion+Drug) 매칭이면 칩1(재료)에서 칩2로 자동 전환.
+        /// 이미 칩2면 무변경(멱등), 미매칭(도구/퀘스트 등)도 무변경 — 기존 칩1 필터 흐름 보존.</summary>
+        private void RouteCraftResultToSecondaryChip(PlayerInventory.ItemData result)
+        {
+            if (result == null || _storageChipIndex != 0) return;
+            if (!IsStorageChipCategory(result.category)) return;
+            _storageChipIndex = 1;
+            ApplyStorageChipVisual();
+            RefreshStoragePanel();
+        }
+
         private void RefreshStoragePanel()
         {
             if (_storageItemsHost == null) return;
@@ -362,6 +411,11 @@ namespace ProjectName.UI.Toolkit
                     // [262차 Phase D] 재료 전용 필터 제거 — 전 아이템 표시(음식/장비/약물 포함).
                     // 재료가방(저장고 그리드)=PlayerInventory 뷰 — 제작 결과(CraftAlchemy/CraftWeapon 인벤 AddItem)가
                     // 그대로 이 그리드에 뜬다(이중 지급 없음 — 데이터 소유자는 PlayerInventory 단일).
+                    // [270차 Phase A1] 분류 칩 필터 — 칩1 '재료' = 재료 카테고리 필터 [270차 수리] / 칩2 '물약' = Potion+Drug만 표출.
+                    // occupiedSlots/capacity는 필터 무관 가방 진실값(우측 '사용 슬롯' 표기 유지 계약).
+                    // [270차 수리] 칩1 '재료' = 재료 카테고리만(Herb+Meat+Material — 라벨-동작 일치). 칩2 = 창별 결과 카테고리.
+                    if (_storageChipIndex == 0 && !CraftBenchBaseUTK.IsStorageChipPrimaryCategory(slot.item.category)) continue;
+                    if (_storageChipIndex == 1 && !IsStorageChipCategory(slot.item.category)) continue;
                     items.Add(slot);
                 }
             }
@@ -445,24 +499,25 @@ namespace ProjectName.UI.Toolkit
         private Label _storageCapacityLabel;
         private VisualElement _storageCapacityFill;
         private readonly VisualElement[] _storageCells = new VisualElement[StoragePlaceholderCount];
+        // [270차 Phase A1] 분류 칩 상태 — 0=칩1 '재료'(기존 로직 그대로) / 1=칩2(창별 카테고리). 기본 활성 = 칩1.
+        private int _storageChipIndex;
+        private VisualElement[] _storageChips;
 
         private void BuildStoragePanelContents()
         {
-            // [259차 digest 64:186-188] BadgeItem — r4.8 bg #FFFFFF@0.039 '보유 연금술 재료' 13.2/700 #F0F6FC.
-            // (스펙 §1 표기 '보유 재료 리스트'는 63:5 혼용 — 64:337 전수 원장 우선.)
+            // [270차 Phase A1] 64:508 StorageStats 행 — 구 BadgeItem('보유 연금술 재료' 배지)은 원장에서 분류 칩 컨테이너로
+            // 승계(64:529 '재료' 칩) → 배지 채움/패딩/섹션 텍스트 폐지, 행 프레임은 무채움. 칩 지오메트리/색/클릭은
+            // 공용 진실원(CraftBenchBaseUTK.BuildStorageChipRow) 단일소스 — 우측 capacity 라벨은 기존 유지.
             var statsBadge = new VisualElement { name = "alch-storage-stats-badge" };
             statsBadge.style.position = Position.Absolute;
             statsBadge.style.left = StorageStatsLocalBounds.x;
             statsBadge.style.top = StorageStatsLocalBounds.y;
-            statsBadge.style.backgroundColor = new StyleColor(new Color(1f, 1f, 1f, 0.039f));
-            UTKTheme.ApplyRadius(statsBadge, 4.8f);
-            statsBadge.style.paddingLeft = statsBadge.style.paddingRight = 9.6f;
-            statsBadge.style.paddingTop = statsBadge.style.paddingBottom = 4.8f;
-            var badgeText = new Label("보유 연금술 재료") { name = "alch-storage-section-label" };
-            badgeText.style.fontSize = 13.2f;
-            badgeText.style.unityFontStyleAndWeight = FontStyle.Bold;
-            badgeText.style.color = new StyleColor(UTKColor.TextPrimary);   // #F0F6FC
-            statsBadge.Add(badgeText);
+            statsBadge.style.width = StorageStatsLocalBounds.width;
+            statsBadge.style.height = StorageStatsLocalBounds.height;
+            var chipRow = CraftBenchBaseUTK.BuildStorageChipRow(StorageChipPrimaryLabel, StorageChipSecondaryLabel, OnStorageChipClicked);
+            statsBadge.Add(chipRow);
+            _storageChips = new VisualElement[] { chipRow[0], chipRow[1] };
+            ApplyStorageChipVisual();   // [270차] 기본 활성 = 칩1 '재료'
             _storagePanel.Add(statsBadge);
             _storageCapacityLabel = new Label("사용 슬롯: 0 / 25") { name = "alch-storage-capacity" };
             _storageCapacityLabel.style.position = Position.Absolute;
@@ -879,54 +934,15 @@ namespace ProjectName.UI.Toolkit
             detailTitle.style.unityFontStyleAndWeight = FontStyle.Bold;
             detailTitle.style.color = new StyleColor(UTKTheme.Accent);
             description.Add(detailTitle);
-            // [259차 digest 64:154-162] StatsGrid — 라벨:값 행 구조(라벨 15.6/400 #8B949E 좌측 + 값 GeistMono700 우측정렬).
-            // 데이터 판정(2026-12-05): 회복량/지속 시간 실측 필드 부재 → 값 "—" 슬롯(위조 금지 D7).
-            // 부가 효과 = 레시피 효과 텍스트 실데이터. 값색 digest 순서 #56D364/#58A6FF/#BC8CFF.
-            var statsGrid = new VisualElement { name = "alch-detail-stats-grid" };
-            statsGrid.style.marginTop = 14.8f;   // 64:154 desc-로컬 y52(헤딩 하단 기준 — 64:2 동형)
-            statsGrid.style.flexDirection = FlexDirection.Column;
-            string[] statLabels = { "회복량", "지속 시간", "부가 효과" };
-            Color[] statValueColors = { AlchValueGreen, UTKTheme.Accent, TierColorFor(3) };
-            Label[] statValues =
-            {
-                _detailStats = new Label("—"),
-                _detailIngredients = new Label("—") { name = "alch-detail-ingredients" },
-                _detailEffectsLabel = new Label("—") { name = "alch-detail-effect-label" },
-            };
-            string[] statValueNames = { "alch-detail-stats", "alch-detail-ingredients", "alch-detail-effect-label" };
-            for (int i = 0; i < 3; i++)
-            {
-                var statRow = new VisualElement { name = "alch-detail-stat-row-" + i };
-                statRow.style.height = 20f;
-                statRow.style.marginTop = i == 0 ? 0f : 9.6f;   // StatsGrid gap 9.6(64:155/158)
-                statRow.style.flexDirection = FlexDirection.Row;
-                statRow.style.alignItems = Align.Center;
-                statRow.style.justifyContent = Justify.SpaceBetween;
-                var statLabel = new Label(statLabels[i]) { pickingMode = PickingMode.Ignore };
-                statLabel.style.fontSize = UTKTheme.FontRowLabel;   // 15.6/400
-                statLabel.style.color = new StyleColor(UTKColor.TextSecondary);
-                statRow.Add(statLabel);
-                var statValue = statValues[i];
-                statValue.name = statValueNames[i];
-                statValue.style.fontSize = UTKTheme.FontRowLabel;
-                statValue.style.unityFont = GetGeistMonoFont();   // GeistMono700(UIFont 폴백)
-                statValue.style.unityFontStyleAndWeight = FontStyle.Bold;
-                statValue.style.color = new StyleColor(statValueColors[i]);
-                statValue.style.whiteSpace = WhiteSpace.NoWrap;
-                statRow.Add(statValue);
-                statsGrid.Add(statRow);
-            }
-            description.Add(statsGrid);
-            var descriptionDivider = new VisualElement { name = "alch-detail-divider" };
-            descriptionDivider.style.height = 1.2f;
-            descriptionDivider.style.marginTop = 12f;
-            descriptionDivider.style.backgroundColor = new StyleColor(UTKTheme.BorderChrome);   // [144차 P2-COOK C32 선례] 64:164 #30363D@0.502
-            description.Add(descriptionDivider);
+            // [270차 Phase C] 분리형 StatsGrid(회복량/지속 시간/부가 효과 StatRow)·divider 폐지 — 사용자 지시:
+            // 항목 분리 설명이 아니라 아이템 전체 서술 설명 1건 + 효과 키워드만 강조색(사용자 지시가 원장 StatsGrid에 우선 — Figma 역수정 없음).
+            // 서술형 설명 라벨 — 원장 StatsGrid 자리(desc-로컬 y≈51.6, 폭 489.6)부터 확장 배치 + rich text 강조.
             _detailDescriptionLabel = new Label("") { name = "alch-detail-description" };
             _detailDescriptionLabel.style.whiteSpace = WhiteSpace.Normal;
             _detailDescriptionLabel.style.fontSize = 15.6f;   // [144차 P2-COOK C33 선례] 64:166 BioText 15.6/400(lineH 설정 금지 — IStyle.lineHeight CS1061 함정)
             _detailDescriptionLabel.style.color = new StyleColor(UTKColor.TextSecondary);
-            _detailDescriptionLabel.style.marginTop = 12f;
+            _detailDescriptionLabel.style.marginTop = 14.8f;   // [270차 Phase C] StatsGrid 자리 y≈51.6 승계(구 64:154 marginTop 14.8)
+            _detailDescriptionLabel.enableRichText = true;     // [270차 Phase C] <color> 강조 태그 렌더(Unity 6 TextElement API — dll 실측 존재)
             description.Add(_detailDescriptionLabel);
         }
 
@@ -1386,10 +1402,7 @@ namespace ProjectName.UI.Toolkit
                     _detailLabel.text = "레시피를 선택하세요.";
                     _detailItemIcon.style.backgroundImage = StyleKeyword.None;
                     _detailTierBadgeHost.Clear();   // 미선택 — 배지 숨김
-                    _detailStats.text = "—";
-                    _detailIngredients.text = "—";
-                    _detailEffectsLabel.text = "—";
-                    _detailDescriptionLabel.text = "";
+                    _detailDescriptionLabel.text = "";   // [270차 Phase C] StatsGrid 행 초기화 폐지 — 서술형 설명만 초기화
                 }
             }
 
@@ -1399,7 +1412,7 @@ namespace ProjectName.UI.Toolkit
         }
 
         /// <summary>[246차 선례] 레시피 상세 렌더 — 매칭/고스트 경로 공용.
-        /// 회복량·지속 시간은 실측 필드 부재 → "—" 슬롯(D7), 부가 효과 = 효과 텍스트 실데이터.</summary>
+        /// [270차 Phase C] StatsGrid 행 폐지 — 서술형 설명 1건(레시피 Description 원문) + 효과 키워드 강조 리치텍스트.</summary>
         private void RenderRecipeDetail(AlchRecipeRow row, PlayerInventory.ItemData item)
         {
             _detailLabel.text = row.ResultName;
@@ -1410,10 +1423,8 @@ namespace ProjectName.UI.Toolkit
                 "alch-detail-tier-badge"));
             var icon = ItemIconDatabase.GetOrCreateIcon(item);
             _detailItemIcon.style.backgroundImage = icon != null ? new StyleBackground(icon) : StyleKeyword.None;
-            _detailStats.text = "—";                 // 회복량 — 실측 데이터 부재(위조 금지 D7)
-            _detailIngredients.text = "—";           // 지속 시간 — 실측 데이터 부재(위조 금지 D7)
-            _detailEffectsLabel.text = string.IsNullOrEmpty(row.Effect) ? "—" : row.Effect;   // 부가 효과 — 실데이터
-            _detailDescriptionLabel.text = row.Description ?? "";
+            // [270차 Phase C] StatsGrid 행 갱신 폐지 — 서술형 설명 1건 + 효과 키워드 강조 리치텍스트(데이터 소스 = 기존 row.Description 유지).
+            _detailDescriptionLabel.text = CraftDescriptionHighlighter.BuildHighlighted(row.Description);
         }
 
         // =====================================================================
@@ -1580,8 +1591,8 @@ namespace ProjectName.UI.Toolkit
         }
 
         /// <summary>[246차 선례] 재료 상세(좌클릭) — 가방 셀/입력 슬롯의 재료 정보를 중앙 상세창에 표기.
-        /// 기존 상세 렌더 어휘(_detailLabel/_detailTierBadgeHost/_detailItemIcon/_detailStats/_detailIngredients/
-        /// _detailEffectsLabel/_detailDescriptionLabel) 재사용 — 신규 노드 0.</summary>
+        /// 기존 상세 렌더 어휘(_detailLabel/_detailTierBadgeHost/_detailItemIcon/_detailDescriptionLabel) 재사용 — 신규 노드 0.
+        /// [270차 Phase C] _detailStats/_detailIngredients/_detailEffectsLabel 폐지(StatsGrid 제거) — 설명은 강조 리치텍스트 1건.</summary>
         private void ShowIngredientDetail(PlayerInventory.ItemData item)
         {
             if (item == null) return;
@@ -1593,12 +1604,8 @@ namespace ProjectName.UI.Toolkit
                 "alch-detail-tier-badge"));
             var icon = ItemIconDatabase.GetOrCreateIcon(item);
             _detailItemIcon.style.backgroundImage = icon != null ? new StyleBackground(icon) : StyleKeyword.None;
-            _detailStats.text = item.category.ToString();
-            var inv = PlayerInventory.Instance;
-            int heldCount = inv != null ? inv.GetItemCount(item.id) : 0;
-            _detailIngredients.text = "보유 수량: " + heldCount;
-            _detailEffectsLabel.text = string.IsNullOrEmpty(item.effects) ? "—" : item.effects;
-            _detailDescriptionLabel.text = item.description ?? "";
+            // [270차 Phase C] StatsGrid 행 갱신 폐지 — 서술형 설명 1건 + 효과 키워드 강조 리치텍스트.
+            _detailDescriptionLabel.text = CraftDescriptionHighlighter.BuildHighlighted(item.description);
         }
 
         // =====================================================================
@@ -1693,13 +1700,15 @@ namespace ProjectName.UI.Toolkit
             SetMessage(message, ok ? UTKColor.GuildGreen : UTKColor.HealthRed);
             if (!ok) return;
 
+            RouteCraftResultToSecondaryChip(PlayerInventory.GetItemById(row.ResultId));   // [270차 Phase B] 결과(물약/마약)가 칩2 매칭이면 보관함 분류 칩 자동 전환
+
             // [144차 D6 승계] 연금 성공 징글 계약(133차-P2) — 벤치 OnCraftSuccess 체인(SFX_Acquire_Common 반2D).
             ProjectName.Systems.GatherFeedbackSystem.PlayAcquireJingle(0);
             Debug.Log($"[AlchPanel] 물약 제조 성공: {row.ResultName} ({row.ResultId})");
 
             for (int i = 0; i < 3; i++) { _slots[i] = null; _ghostItems[i] = null; }
             _ghostRecipe = null;      // 고스트 프리뷰 해제
-            _detailOverride = null;   // 성공 토스트가 고스트 안내로 덮이는 것 방지
+            _detailOverride = PlayerInventory.GetItemById(row.ResultId);   // [270차 Phase C] 조합 성공 → 설명창(DetailPanel)에 결과 아이템 표출(구: 오버라이드 해제 후 고스트 안내 — 서술형 표출 지시로 대체, 부재 시 null=기본 렌더)
             RefreshAll();
 
             // [241차] 물약 제조 성공 3페이즈 연출 — 로직(검증/소비/지급/토스트/슬롯 해제/RefreshAll) 전부 실행 후 순수 장식 시작.

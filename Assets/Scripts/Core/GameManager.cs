@@ -225,8 +225,7 @@ namespace ProjectName.Core
             // 13. DeathScreenUI (UI)
             CreateSystemIfMissing("DeathScreenUI");
 
-            // 14. MinimapUI (UI) — 우측 상단 원형 미니맵
-            CreateSystemIfMissing("MinimapUI");
+            // [273차 후속] 구식 uGUI 미니맵(MinimapUI — 온도/소음 게이지·날씨 아이콘 포함) 은퇴 — MinimapUTK(272차 리스킨) 단일 소스화, 이중 렌더 해소. GuardSquadHotbarUTK 은퇴 선례 준용.
 
             // 15. LoadingScreenUI + LoadingManager (same GameObject)
             CreateLoadingScreenSystemIfMissing();

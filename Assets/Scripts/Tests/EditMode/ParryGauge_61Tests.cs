@@ -7,6 +7,7 @@ namespace ProjectName.Tests.EditMode
     /// [무번호 61] 패망 고품질 잔여분 계약 — 47계획 §8 P3의 미착지 4항목.
     /// ①창 아크 게이지(UTKGaugeStripArc 배선 — HUDUTK) ②흰 단일 게이지([171차] 등급=강도)
     /// ③카메라 방향성 오프셋(37-H2 소화 — 고정 forward 폐기) ④실패/빈 패링 림 자연 페이드.
+    /// [272차] 핀 진화 — ①②(HUDUTK 게이지 클러스터)는 V홀드 제거 3건으로 철수 → 제거계약 단일 어서션 승계(선언부 접두 매칭).
     /// 소스계약(핀) 테스트 — 런타임 행위는 Play 게이트(별도).
     /// </summary>
     public static class ParryGauge_61Tests
@@ -23,20 +24,14 @@ namespace ProjectName.Tests.EditMode
         public static void Hud_ParryGauge_IsStripArc_Wired()
         {
             string src = Read("Assets/Scripts/UI/Toolkit/HUDUTK.cs");
-            // UTKGaugeStripArc 계약(84차 벡터메시 금지) — UTKCircularGauge 사용 금지.
-            Assert.That(src, Does.Contain("private UTKGaugeStripArc _parryGauge"),
-                "[61] 패망 게이지 = UTKGaugeStripArc(벡터메시 금지 84차 계약).");
-            Assert.That(src, Does.Contain("\"ParryWindowArc\""),
-                "[61] 게이지 요소명 핀 — PositionHost 기하 갱신 대상 식별.");
-            Assert.That(src, Does.Not.Contain("new UTKCircularGauge"),
-                "[61] 벡터메시 게이지 금지(84차) — 인스턴스화 없음(주석 언급은 계약 배경).");
-            // 50ms 고빈도 폴링 — 0.45s 창을 250ms 폴링으로는 2틱뿐.
-            Assert.That(src, Does.Contain("private const int ParryPollMs = 50"),
-                "[61] 창 0.45s 감지 — 50ms 고빈도 폴링.");
-            Assert.That(src, Does.Contain("schedule.Execute(UpdateParryGauge).Every(ParryPollMs)"),
-                "[61] 패망 폴링 스케줄 배선.");
-            Assert.That(src, Does.Contain("if (_parryPollTask != null)"),
-                "[61] StopPolling 짝 정리 — 폴링 누수 방지.");
+            // [272차] 패망 창 시간 UI 클러스터 철수(V홀드 제거 3건) — 구 [무번호 61] 아크 게이지 핀은 제거계약으로 승계.
+            //   선언부 접두 매칭 — _parryGauge/_parryTrack 토큰은 [272차] 철수 주석에 잔존하므로 선언형만 계약(오탐 방지).
+            Assert.That(src, Does.Not.Contain("private UTKGaugeStripArc _parryGauge")
+                .And.Not.Contain("private VisualElement _parryTrack")
+                .And.Not.Contain("ParryWindowGlow")
+                .And.Not.Contain("ParryWindowGlassPanel")
+                .And.Not.Contain("ParryWindowRim"),
+                "[272차] HUDUTK 패망 창 UI 클러스터 부재 — _parryGauge/_parryTrack/ParryWindowGlow/ParryWindowGlassPanel/ParryWindowRim 0건(제거계약).");
         }
 
         // ── ② PERFECT→GOOD 색 틱 — FXPalette 단일 소스 ──
@@ -45,13 +40,14 @@ namespace ProjectName.Tests.EditMode
         public static void Hud_ParryGauge_Tick_UsesPaletteSources()
         {
             string src = Read("Assets/Scripts/UI/Toolkit/HUDUTK.cs");
-            Assert.That(src, Does.Contain("FXPalette.ParryWhite"),
-                "[61] 게이지 색 = FXPalette.ParryWhite — 흰 단일([171차] 등급=강도).");
-            Assert.That(src, Does.Not.Contain("FXPalette.ParryCyan"),
-                "[171차] 청 틱 폐기 — 흰 단일 게이지.");
-            // [265차] 데드 색 틱 가드 제거 — 171차 흰 단일로 양분기 동일색(틱 무의미), 265_ROUND_SPEC §5 데드코드 정리.
-            Assert.That(src, Does.Not.Contain("_parryGaugePerfectPhase"),
-                "[265차] 데드 색 틱 필드 제거 — 흰 단일(등급=강도)로 색 전환 없음(구 [61] 틱 가드 승계 폐기).");
+            // [272차] 패망 창 시간 UI 클러스터 철수(V홀드 제거 3건) — 구 [61]/[171차] 게이지 색 틱 핀은 제거계약으로 승계.
+            //   선언부 접두 매칭 — _parryGauge/_parryTrack 토큰은 [272차] 철수 주석에 잔존하므로 선언형만 계약(오탐 방지).
+            Assert.That(src, Does.Not.Contain("private UTKGaugeStripArc _parryGauge")
+                .And.Not.Contain("private VisualElement _parryTrack")
+                .And.Not.Contain("ParryWindowGlow")
+                .And.Not.Contain("ParryWindowGlassPanel")
+                .And.Not.Contain("ParryWindowRim"),
+                "[272차] HUDUTK 패망 창 UI 클러스터 부재 — _parryGauge/_parryTrack/ParryWindowGlow/ParryWindowGlassPanel/ParryWindowRim 0건(제거계약).");
         }
 
         // ── ③ PlayerCombat 창 상태 노출 — HUD 소비 계약 ──

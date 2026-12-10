@@ -48,6 +48,11 @@ models/
 
 # Unity batchmode build logs
 buildlog*.txt
+
+# [274차] VARCO 캐릭터 에셋(36 FBX, 720MB) + 빌더 산출물(프리팹/컨트롤러) — git 금지(213차 LFS 계약),
+# Drive 백업 소관. 프리팹·컨트롤러는 FBX GUID 의존으로 빌더로 언제든 재생성 가능(스펙 §2-3 채택).
+Assets/VARCOCharacters/
+Assets/Resources/LordDaughter/
 run_batch.bat
 roll_make/*.log
 roll_make/prev*/
@@ -85,3 +90,6 @@ Assets/Resources/Models/
 
 # [262차] QA 런 잔재 락 — 재생성 파일
 .unity*qa.lock
+
+# [275차] VARCO 전투 클립 307MB — LFS 금지 계약(274차 선례), Drive 백업 소관
+Assets/VARCOCombatClips/

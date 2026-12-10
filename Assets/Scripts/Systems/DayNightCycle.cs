@@ -178,6 +178,11 @@ namespace ProjectName.Systems
             float ambientT = (-cosValue + 1f) / 2f;
             float smoothAmbientT = Mathf.SmoothStep(0f, 1f, ambientT);
 
+            // [270차 F] 실내 가드 — 실내 애디티브 씬 진입 시 DNC 전역 RenderSettings 기여 정지:
+            // 실내 씬 자체 Flat 앰비언트가 진실이므로 주간 팔레트 Lerp 덮어쓰기(실내 급밝아짐 근원)를 차단.
+            // CombatFXGate L142 IsIndoorScene 선례 동일. [270차] 사용자 지시 — 실외 동작 무손상.
+            if (ConstructionManager.IsIndoorScene()) return;
+
             RenderSettings.ambientLight = Color.Lerp(_nightAmbient, _dayAmbient, smoothAmbientT);
             RenderSettings.fogColor = Color.Lerp(_nightFogColor, _dayFogColor, smoothAmbientT);
             RenderSettings.fogDensity = Mathf.Lerp(_nightFogDensity, _dayFogDensity, smoothAmbientT);
@@ -293,7 +298,12 @@ namespace ProjectName.Systems
 #endif
 
             // 태양이 지평선 아래(밤)면 비활성화
-            _resolvedSun.enabled = _sunAngle > 5f && _sunAngle < 175f;
+            // [270차 F] 실내 가드 — 실내 진입 시 태양 Directional on 금지(실내 조명이 진실,
+            // 실외광 유입 차단). 실외는 기존 지평선 판정 그대로(무손상). [270차] 사용자 지시.
+            if (ConstructionManager.IsIndoorScene())
+                _resolvedSun.enabled = false;
+            else
+                _resolvedSun.enabled = _sunAngle > 5f && _sunAngle < 175f;
         }
 
         // ================================================================

@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="16" result="Failed(Child)" total="16" passed="15" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.6081285">
+  <test-suite type="TestSuite" id="1000" name="포이즌" fullname="포이즌" runstate="Runnable" testcasecount="3263" result="Failed" site="Child" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.608129" total="16" passed="15" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="4706" name="ProjectName.Tests.EditMode.dll" fullname="C:/Unity/code/Library/ScriptAssemblies/ProjectName.Tests.EditMode.dll" runstate="Runnable" testcasecount="3232" result="Failed" site="Child" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.583252" total="16" passed="15" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="1088" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="4707" name="ProjectName" fullname="ProjectName" runstate="Runnable" testcasecount="3223" result="Failed" site="Child" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.569109" total="16" passed="15" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="4708" name="Tests" fullname="ProjectName.Tests" runstate="Runnable" testcasecount="3223" result="Failed" site="Child" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.554321" total="16" passed="15" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="4709" name="EditMode" fullname="ProjectName.Tests.EditMode" runstate="Runnable" testcasecount="3036" result="Failed" site="Child" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.539292" total="16" passed="15" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="2046" name="DailyRoulette258Tests" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" testcasecount="16" result="Failed" site="Child" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.462383" total="16" passed="15" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="2047" name="Pin1_RosterChips_Palette_ChipBackgroundsConsumeEffectColor" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin1_RosterChips_Palette_ChipBackgroundsConsumeEffectColor" methodname="Pin1_RosterChips_Palette_ChipBackgroundsConsumeEffectColor" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" seed="2099289072" result="Failed" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.288837" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  [258차 v2] 칩 라벨 11px(349:325~338).
+  Expected: 11.0f +/- 0.0001d
+  But was:  11px
+]]></message>
+                  <stack-trace><![CDATA[at ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin1_RosterChips_Palette_ChipBackgroundsConsumeEffectColor () [0x00138] in C:\Unity\code\Assets\Scripts\Tests\EditMode\DailyRoulette258Tests.cs:141
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+]]></output>
+              </test-case>
+              <test-case id="2048" name="Pin2_GlyphDelegation_BuildGlyphWithColor_ReusesBarGlyphs" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin2_GlyphDelegation_BuildGlyphWithColor_ReusesBarGlyphs" methodname="Pin2_GlyphDelegation_BuildGlyphWithColor_ReusesBarGlyphs" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" seed="1796890093" result="Passed" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.039164" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+]]></output>
+              </test-case>
+              <test-case id="2049" name="Pin3_ScrollConstants_DecelCurve_Pinned" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin3_ScrollConstants_DecelCurve_Pinned" methodname="Pin3_ScrollConstants_DecelCurve_Pinned" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" seed="1249315686" result="Passed" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.011537" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+]]></output>
+              </test-case>
+              <test-case id="2051" name="Pin4_BandCoverage_ViewportAlwaysCovered" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin4_BandCoverage_ViewportAlwaysCovered" methodname="Pin4_BandCoverage_ViewportAlwaysCovered" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" seed="1588672894" result="Passed" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.000897" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+]]></output>
+              </test-case>
+              <test-case id="2050" name="Pin4_ReelConvergence_AllCellsLandUnderWinBar" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin4_ReelConvergence_AllCellsLandUnderWinBar" methodname="Pin4_ReelConvergence_AllCellsLandUnderWinBar" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" seed="1064844835" result="Passed" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.001214" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+]]></output>
+              </test-case>
+              <test-case id="2052" name="Pin4_ReelGeometry_PopOutWinBar_FitsThreeCells" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin4_ReelGeometry_PopOutWinBar_FitsThreeCells" methodname="Pin4_ReelGeometry_PopOutWinBar_FitsThreeCells" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" seed="1153889980" result="Passed" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.008169" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+]]></output>
+              </test-case>
+              <test-case id="2055" name="Pin5_Wiring_EarlyClose_FallbackNotifies_AndApplies" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin5_Wiring_EarlyClose_FallbackNotifies_AndApplies" methodname="Pin5_Wiring_EarlyClose_FallbackNotifies_AndApplies" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" seed="966175730" result="Passed" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.035226" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+[258차][Roulette] day=-2147483648 result=Slowness
+]]></output>
+              </test-case>
+              <test-case id="2054" name="Pin5_Wiring_EventOpensWindow_InWaitingState" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin5_Wiring_EventOpensWindow_InWaitingState" methodname="Pin5_Wiring_EventOpensWindow_InWaitingState" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" seed="782133112" result="Passed" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.009713" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+[258차][Roulette] day=-2147483648 result=Poisoning
+]]></output>
+              </test-case>
+              <test-case id="2056" name="Pin5_Wiring_ScrollCompletes_ResultState_WinBarRoster_Apply" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin5_Wiring_ScrollCompletes_ResultState_WinBarRoster_Apply" methodname="Pin5_Wiring_ScrollCompletes_ResultState_WinBarRoster_Apply" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" seed="706378057" result="Passed" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.010143" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+[258차][Roulette] day=-2147483648 result=Daze
+]]></output>
+              </test-case>
+              <test-case id="2053" name="Pin5_Wiring_SourcePins" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin5_Wiring_SourcePins" methodname="Pin5_Wiring_SourcePins" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" seed="871345077" result="Passed" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.008921" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+]]></output>
+              </test-case>
+              <test-case id="2060" name="Pin6_System_DurationTable_Uniform600" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin6_System_DurationTable_Uniform600" methodname="Pin6_System_DurationTable_Uniform600" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" seed="1957844188" result="Passed" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.009445" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+]]></output>
+              </test-case>
+              <test-case id="2057" name="Pin6_System_HourNine_Triggers_OncePerDay_GuardBlocksSameDay" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin6_System_HourNine_Triggers_OncePerDay_GuardBlocksSameDay" methodname="Pin6_System_HourNine_Triggers_OncePerDay_GuardBlocksSameDay" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" seed="98981998" result="Passed" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.004026" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+[258차][Roulette] day=0 result=Bleeding
+]]></output>
+              </test-case>
+              <test-case id="2061" name="Pin6_System_NotifyFinished_AppliesEffect_StrayGuards" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin6_System_NotifyFinished_AppliesEffect_StrayGuards" methodname="Pin6_System_NotifyFinished_AppliesEffect_StrayGuards" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" seed="335151722" result="Passed" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.001789" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+[258차][Roulette] day=-2147483648 result=Burn
+]]></output>
+              </test-case>
+              <test-case id="2059" name="Pin6_System_Pool_FourteenUniformDistinct_PurePick" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin6_System_Pool_FourteenUniformDistinct_PurePick" methodname="Pin6_System_Pool_FourteenUniformDistinct_PurePick" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" seed="1628688486" result="Passed" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.002888" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+]]></output>
+              </test-case>
+              <test-case id="2058" name="Pin6_System_SkippedNine_NoTrigger_UntilNextDayNine" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin6_System_SkippedNine_NoTrigger_UntilNextDayNine" methodname="Pin6_System_SkippedNine_NoTrigger_UntilNextDayNine" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" seed="199911403" result="Passed" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.002444" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+[258차][Roulette] day=1 result=Poisoning
+]]></output>
+              </test-case>
+              <test-case id="2062" name="Pin6_System_SourcePins_SchedulerWiring_AndMarker" fullname="ProjectName.Tests.EditMode.DailyRoulette258Tests.Pin6_System_SourcePins_SchedulerWiring_AndMarker" methodname="Pin6_System_SourcePins_SchedulerWiring_AndMarker" classname="ProjectName.Tests.EditMode.DailyRoulette258Tests" runstate="Runnable" seed="1543272916" result="Passed" start-time="2026-12-05 11:31:27Z" end-time="2026-12-05 11:31:27Z" duration="0.004035" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+Saving results to: C:/Users/korea/AppData/LocalLow/DefaultCompany/포이즌\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

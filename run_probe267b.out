@@ -1,0 +1,13 @@
+read failed 9: Bad file descriptor
+
+Aborting batchmode due to fatal error:
+d3d12: Unrecoverable GPU device error! Run with -force-d3d12-debug and see logs for more info.
+UnityEngine.Rendering.RenderPipeline:SubmitRenderRequest<UnityEngine.Rendering.RenderPipeline/StandardRequest> (UnityEngine.Camera,UnityEngine.Rendering.RenderPipeline/StandardRequest)
+ProjectName.Systems.MagentaSentinel:ScreenScan () (at Assets/Scripts/Systems/MagentaSentinel.cs:395)
+ProjectName.Systems.MagentaSentinel:Sweep () (at Assets/Scripts/Systems/MagentaSentinel.cs:332)
+ProjectName.Systems.MagentaSentinel/SentinelRunner:Update () (at Assets/Scripts/Systems/MagentaSentinel.cs:161)
+
+
+PROBE_EXIT=1
+PROBE-MISSING
+CHAIN-END

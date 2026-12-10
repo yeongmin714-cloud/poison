@@ -10,29 +10,21 @@ namespace ProjectName.Tests.EditMode
     {
         private static string Read(string p) => System.IO.File.ReadAllText(p);
 
-        // ── PI3: 트리플 링 3박 — +0.12s 서드 원거리 링 ──
+        // ── PI3: 트리플 링 3박 — [273차 C3] 철수(핀 진화: 존재 핀 → 철수 핀) ──
         [Test]
         public void Source_36PI3_TripleRing()
         {
             string src = Read("Assets/Scripts/Systems/PlayerCombat.cs");
-            // [264차c 핀 진화] 구 36-PI3 절차 3박 계약 → 팩 쇼크웨이브 교체 계약(사용자 지시 "패링시에도 원형대신 쇼크웨이브 에셋").
-            //   ShockwaveWhiteTint264Tests 핀4와 동일 계약의 호출측 교차핀 — 구현 무손상, 핀만 승계.
-            Assert.That(src, Does.Contain("[무번호 36-PI3] 트리플 링 3박 — PERFECT 지면 링에 +0.12s 서드 원거리 잔광 링 추가."),
-                "[36-PI3] 루틴 헤더 마커([264차c] 갱신 판).");
-            Assert.That(src, Does.Contain("[264차c] 셋째 박 링도 팩 쇼크웨이브(Big, 화이트 틴트) 교체"),
-                "[264차c] 셋째 박 에셋 교체 근거 마커.");
-            Assert.That(src, Does.Contain("private System.Collections.IEnumerator ParryThirdRingRoutine(Vector3 groundP)"),
-                "[36-PI3] 루틴 시그니처.");
-            Assert.That(src, Does.Contain("yield return new WaitForSecondsRealtime(0.12f);"),
-                "[36-PI3] unscaled 대기 — 히트스톱 중 리듬 유지(23-X1 선례).");
-            Assert.That(src, Does.Contain("if (!ShockwaveRingFX.TrySpawnParryShockwave(groundP, true))"),
-                "[264차c] 셋째 박 — 팩 쇼크웨이브(Big) 우선, 절차 Spawn은 폴백으로 강등.");
-            Assert.That(src, Does.Contain("ShockwaveRingFX.Spawn(groundP, 4.4f, new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, 0.45f), 0.75f);"),
-                "[36-P1] 서드 링 폴백 — 로드 실패 시 3박 리듬 유지(264차c 계약).");
+            // [273차 핀 진화] 트리플 링 3박 철수 — 세로 파동 전환(Vertical)으로 지면 링 이원화 해소
+            //   (267차 '지면 FX = 팩 에셋 단독 위계' 승계). 리듬 역할은 Vertical 프리팹 자체 지속 애니로 승계.
+            Assert.That(src, Does.Not.Contain("ParryThirdRingRoutine"),
+                "[273차 C3] 서드 링 루틴 완전 철수(정의+호출부) — 구 36-PI3 존재 핀 소멸.");
+            Assert.That(src, Does.Not.Contain("[무번호 36-PI3] 트리플 링 3박"),
+                "[273차 C3] 36-PI3 훅 마커 철수(철수 주석에 근거 승계 표기만 잔존).");
+            Assert.That(src, Does.Contain("[273차 C3] 트리플 링 3박 철수"),
+                "[273차 C3] 철수 근거 주석 존재 — 이력 추적성.");
             Assert.That(src, Does.Not.Contain("ShockwaveRingFX.Spawn(groundP, 3.3f"),
-                "[264차c] PERFECT 아우터 링(3.3m) 폐기 — 에셋 확산 애니가 잔광 역할 흡수.");
-            Assert.That(src, Does.Contain("StartCoroutine(ParryThirdRingRoutine(groundP));"),
-                "[36-PI3] 호출부 배선 존재 — EditMode 미발화 가드 상세는 264차 핀 소관.");
+                "[264차c 승계] PERFECT 아우터 링(3.3m) 폐기 유지.");
         }
 
         // ── PS2: 반격 식별 링 — 배율 적용 타 한정 ──

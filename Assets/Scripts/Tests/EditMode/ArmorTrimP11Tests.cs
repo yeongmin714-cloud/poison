@@ -15,8 +15,8 @@ namespace ProjectName.Tests.EditMode
         {
             string src = ReadSystem();
             Assert.That(src, Does.Contain("[무번호 29-P11]"), "[29-P11] 마커.");
-            Assert.That(src, Does.Contain("internal const float HelmetSizeTrim = 1.25f;"),
-                "[29-P12 갱신] 헬멧 트림 상수(+25% — 1차 1.15 승격, 여전히 작음 피드백).");
+            Assert.That(src, Does.Contain("internal const float HelmetSizeTrim = 1.0f;"),
+                "[269차] 29-P12 트림 승계 폐기 — 268차 skinK 정정과 이중 곱(Probe260 FitDump 0.841m=목표×1.255, vision 2/5).");
             Assert.That(src, Does.Contain("ApplySlotSizeTrim(slot, t)"),
                 "[29-P11] GetTargetSize 읽기 경로 트림 적용(부착+재정규화 동시 일관).");
             Assert.That(src, Does.Contain("0.34f * BodyScale"),

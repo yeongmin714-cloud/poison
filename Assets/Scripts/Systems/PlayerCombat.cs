@@ -79,6 +79,11 @@ namespace ProjectName.Systems
         private const float ParryWindow = 0.45f;         // 패링 모션과 공격 입력을 분리하는 단일 방어 창(실시간 초)
         private const int MaxQueuedWeaponAttacks = 3;    // 패링 방어 창 중 보존할 최대 근접 클릭 수
         [SerializeField] private KeyCode _parryKey = KeyCode.V; // KeyBindings에는 전투 액션이 없어 인스펙터에서 변경 가능
+        // ===== [269차 D] V 홀드 = 지속 막기 상태 — 홀드 추적 + 피격마다 지면 쇼크웨이브(FX 전용) =====
+        private bool _parryHoldActive;                     // V 물리 홀드 중 여부(눌림 프레임 → ON, 이탈 폴링 → OFF)
+        private float _nextParryPoseRetriggerTime;         // [269차 D2] 홀드 중 Parry 포즈 재트리거 스로틀(unscaled)
+        // [272차] _nextBlockImpactFxTime/BlockImpactFxCooldown 철수 — [269차 D5] 홀드 피격 링 스팸 가드
+        //   (0.25s 쿨다운)가 NotifyBlockImpact 발화부 제거로 무용화(V홀드 제거 3건).
         private float _chargeHeldTime;                   // 우클릭 홀드 누적 시간
         private bool _charging;                          // 차지 충전 중 여부
         private bool _parryActive;                       // 패링 방어 창 활성 여부
@@ -119,6 +124,17 @@ namespace ProjectName.Systems
         private const float ParryFovRestoreSeconds = 0.25f;  // [95차 F3] 복원 지속(실시간 초)
         private const float ParryCameraShakeImpulse = 0.25f; // [95차 F3] 미세 셰이크 — 공격 펀치(0.4~0.7) 대비 소형 강도
         private float _pendingCounterAttackMultiplier = 1f;  // [95차 F1] PERFECT 반격 1타 배율 — AttackTarget 소비형(적용 후 1 리셋)
+
+        // ── [275차 B4] 점프공격 / B키 홀드 막기 ──
+        private float _pendingJumpAttackMultiplier = 1f;   // [275차 B4] 점프공격 1회 배율 — 반격 배율(위) 선례 동형 소비형 훅(AttackTarget에서 적용 후 리셋)
+        private bool _blockHoldActive;                     // [275차 B4] B키 홀드 막기 활성 — TriggerBlock(bool) 공급 + 감산 훅 게이트
+        private bool _blockDamageHookInstalled;            // [275차 B4] 감산 훅 1회 설치 가드 — 기존 IncomingDamageModifier 델리게이트 중복 랩 방지
+        private PlayerMovement _jumpCheckMovement;         // [275차 B4] 공중 판정용 캐시 — GetComponentInParent 지연 1회
+        /// <summary>[275차 B4] 점프공격 배율 1.5× — PERFECT 반격 배율(_pendingCounterAttackMultiplier 선례) 동형 계수.</summary>
+        internal const float JumpAttackDamageMultiplier = 1.5f;
+        /// <summary>[275차 B4] 홀드 막기 피해 감산 0.5(50% 절감) — 근거: 패링(피해 0, 무적 1회) 대비 지속형 완화 선택지의
+        /// 기본 기댓값(체감 절반). Play 실측 튜닝 대기 상수 — BlockDamageReduction 단일 소스.</summary>
+        internal const float BlockDamageReduction = 0.5f;
         private Coroutine _parryCameraPunchRoutine;          // [95차 F3] FOV 펀치 코루틴
         private Coroutine _parryRimFadeRoutine;              // [무번호 61] 실패/빈 패링 림 자연 페이드 코루틴
         private GameObject _parryRimFadeTarget;              // [무번호 61] 페이드 진행 중 림 캡처 참조(재패링 시 즉시 해제용)
@@ -139,6 +155,87 @@ namespace ProjectName.Systems
         internal static ParryGrade EvaluateParryGrade(float elapsed)
         {
             return elapsed <= ParryPerfectWindow ? ParryGrade.Perfect : ParryGrade.Good;
+        }
+
+        // ── [275차 B4] B키 홀드 막기 — TriggerBlock(bool) + PlayerHealth 감산 훅 ──
+
+        /// <summary>B키 홀드 폴링(Update 경유) — 에지에서 TriggerBlock(bool) 발화(Player_AC "Block" bool 파라미터
+        /// — 275 배치 Idle↔Block 조건 전이 소비). 패링 검사 선행 유지: PlayerHealth.TakeDamage 파이프라인은
+        /// 패링 → TryBlockOnce → IncomingDamageModifier 순이라 이 감산 훅은 항상 패링 뒤에 적용된다(위계 무수정).
+        /// V키 패링 홀드 폴링 선례 동형(Keyboard.current 직접 폴링 — UI 호버 중 막기 전환 방지).</summary>
+        private void UpdateBlockHold()
+        {
+            bool held = Keyboard.current != null && Keyboard.current.bKey.isPressed
+                && !ProjectName.Core.UITransitionState.PointerOverUI;
+            if (held == _blockHoldActive) return;
+            _blockHoldActive = held;
+            if (held) InstallBlockDamageHook();
+            _clipDriver?.TriggerBlock(held);
+            Debug.Log("[PlayerCombat] [275차 B4] 홀드 막기 " + (held ? "ON (B 홀드)" : "OFF (B 이탈)"));
+        }
+
+        /// <summary>PlayerHealth.IncomingDamageModifier 감산 훅 — 기존 델리게이트(이계카드 감쇠 선례:
+        /// AfterlifeCardSystem.IncomingDamageFactor) 체인 보존 후 홀드 중에만 감산 적용. 감산 0.5 근거:
+        /// 패링(피해 0 — 무적 1회)과 중간 난이도의 지속형 방어 선택지로서 50% 절감 기본값
+        /// (BlockDamageReduction 단일 소스 — Play 실측 튜닝 대기).</summary>
+        private void InstallBlockDamageHook()
+        {
+            if (_blockDamageHookInstalled) return;
+            _blockDamageHookInstalled = true;
+            var previous = PlayerHealth.IncomingDamageModifier;
+            PlayerHealth.IncomingDamageModifier = damage =>
+            {
+                float modified = previous != null ? previous(damage) : damage;
+                return _blockHoldActive ? modified * BlockDamageReduction : modified;
+            };
+            Debug.Log("[PlayerCombat] [275차 B4] 홀드 막기 감산 훅 설치 (×0.5 — 기존 IncomingDamageModifier 체인 보존)");
+        }
+
+        // ── [275차 B4] 점프공격 — 공중 좌클릭 즉시 발화형 ──
+
+        /// <summary>게이트 단일 판정(순수 함수 — 단위테스트 핀): 공중 + 쿨다운 통과 + 비막기 상태에서만 발화.</summary>
+        internal static bool ShouldFireJumpAttack(bool airborne, bool cooldownReady, bool blockHoldActive)
+        {
+            return airborne && cooldownReady && !blockHoldActive;
+        }
+
+        /// <summary>공중 판정 — PlayerMovement.IsJumping(드라이버 점프 엣지와 동일 소스). 캐시 부재 시 지연 탐색.</summary>
+        private bool IsAirborneForJumpAttack()
+        {
+            if (_jumpCheckMovement == null) _jumpCheckMovement = GetComponentInParent<PlayerMovement>();
+            return _jumpCheckMovement != null && _jumpCheckMovement.IsJumping;
+        }
+
+        /// <summary>[275차 B4] 점프공격 진입 — 좌클릭 공중 판정 통과 시 즉시 발화.
+        /// 정책(즉시 발화 택일) 근거: 공중 체공은 패링 큐잉의 지상 창 대비 극히 짧아 큐 해방 시점엔
+        /// 게이트(공중 여부)가 뒤집혀 반영이 무의미 → 지연 없이 즉시 발화로 확정. 쿨다운(CanAttack —
+        /// 무기별 attackSpeed)과 빈 스윙 계약은 지상 TryAttack과 동일하게 존중한다.
+        /// 배율 1.5× — AttackTarget 소비형 1회 훅(_pendingJumpAttackMultiplier) = 반격 배율 선례 동형.</summary>
+        private bool TryJumpAttackIfAirborne()
+        {
+            if (_currentWeapon == null) return false;
+            if (!ShouldFireJumpAttack(IsAirborneForJumpAttack(), CanAttack, _blockHoldActive)) return false;
+
+            _lastAttackTime = Time.time;   // 쿨다운 개시 — 무기별 attackSpeed 계약 존중(지상 공격과 동일 게이트)
+
+            IDamageable target = FindTargetInCursorDirection();
+            if (target == null) target = MeleeSweepFallback();
+            if (target != null && target.IsAlive && !IsOwnSoldier(target))
+            {
+                _currentTarget = target;
+                StartFaceTarget(target);
+                _pendingJumpAttackMultiplier = JumpAttackDamageMultiplier;   // 소비형 1회 배율 — AttackTarget에서 적용 후 리셋
+                AttackTarget(target);
+            }
+            else
+            {
+                LastHitValid = false;      // 빈 스윑(미스) — 십자가 VFX 스킵 계약(TryAttack 폴백 동형)
+                TriggerCameraEffects();
+            }
+
+            _clipDriver?.TriggerJumpAttack();   // 애니 — JumpAttack 상태(275 배치, 드라이버 파라미터 게이트)
+            Debug.Log($"[PlayerCombat] [275차 B4] 점프공격 발화 — 배율 {JumpAttackDamageMultiplier}× target={(target != null ? "적중" : "빈 스윙")}");
+            return true;
         }
         public string ChargedClipName = "Charged_Upward_Slash"; // [Phase 1-1] 차지 클립 플러그인 — FBX 확보 시 클립명만 갱신
         public string ParryClipName = "Sword_Parry_Backward_1"; // [Phase 1-2] 패링 클립 플러그인 — FBX 확보 시 클립명만 갱신
@@ -463,11 +560,38 @@ namespace ProjectName.Systems
             EnsureParryClipsWired();
 
             // A dedicated, remappable keyboard action starts parry only; hovering UI suppresses it like world clicks.
+            // [269차 D] V 홀드 추적 — 이탈 폴링은 UI 게이트 밖에서 수행(홀드 중 UI 호버로 플래그 고착 방지).
+            if (_parryHoldActive)
+            {
+                var heldKey = Keyboard.current != null && _parryKey != KeyCode.None
+                    ? Keyboard.current.FindKeyOnCurrentKeyboardLayout(_parryKey.ToString().ToLowerInvariant())
+                    : null;
+                if (heldKey == null || !heldKey.isPressed)
+                    _parryHoldActive = false;   // 키 이탈 → 홀드 OFF(이미 개방된 창은 기존 위계대로 자연 만료)
+            }
+
             if (!ProjectName.Core.UITransitionState.PointerOverUI
                 && Keyboard.current != null
                 && _parryKey != KeyCode.None
                 && Keyboard.current.FindKeyOnCurrentKeyboardLayout(_parryKey.ToString().ToLowerInvariant())?.wasPressedThisFrame == true)
+            {
+                _parryHoldActive = true;   // [269차 D] 홀드 시작 — 탭/홀드 공통(기존 0.45s 창 개방 로직 무수정)
                 TryStartParry();
+            }
+
+            // [269차 D2] 홀드 중 블록 자세 지속 — Parry 상태가 끝나면(창 만료/성공 소비 후) 재트리거해
+            //   방패 들기 포즈를 유지한다. 패링 창 재개·흡수 로직의 재사용이 아니라 포즈 전용 재발화(무간섭).
+            //   절차 애니(TriggerAction "parry")와 클립 드라이버(SetTrigger "Parry") 양쪽 활성 경로 동시 처리.
+            if (_parryHoldActive && !_parryActive && Application.isPlaying
+                && Time.unscaledTime >= _nextParryPoseRetriggerTime)
+            {
+                _proceduralAnim?.TriggerAction("parry");
+                _clipDriver?.TriggerParry();
+                _nextParryPoseRetriggerTime = Time.unscaledTime + ParryWindow;
+            }
+
+            // [275차 B4] B키 홀드 막기 — TriggerBlock(bool) 공급 + PlayerHealth 감산 훅(패링 검사 선행 유지 — 아래 주석)
+            UpdateBlockHold();
 
             // 타겟 상태 업데이트 (사망 또는 범위 이탈 체크)
             UpdateTargetState();
@@ -619,6 +743,10 @@ namespace ProjectName.Systems
                     _clipDriver?.TriggerBowDraw();
                     AttackSoundLayerManager.PlayBowDraw();
                 }
+                else if (TryJumpAttackIfAirborne())
+                {
+                    // [275차 B4] 공중 좌클릭 = 점프공격 즉시 발화 — 지상 TryAttack 대체(정책: 즉시 발화 택일)
+                }
                 else
                 {
                     TryAttack();
@@ -644,17 +772,15 @@ namespace ProjectName.Systems
 
             _parryActive = true;
             _parryActiveUntil = Time.unscaledTime + ParryWindow;
+            _nextParryPoseRetriggerTime = Time.unscaledTime + ParryWindow;   // [269차 D2] 개방 프레임 포즈 1회 발화 — 재트리거 주기 기준점
             RestoreParryCounterSlotBeforeParry();   // [95차 후속] 반격 슬롯 임시 교체 진행 중 신규 패링 → 방어 클립 슬롯 즉시 복원
             _proceduralAnim?.TriggerAction("parry");
             _clipDriver?.TriggerParry();
-            // [패링D1] 창 개방 즉시 피드백 — 흰 소형 확산링(플레이어 흡수점 근방). 성공 FX(금/청 대형 링+히트스톱)와 무간섭.
-            //   근거: V 입력만으로는 화면 변화가 없어 "패링 시스템이 살아있는지" 판별 불가(사용자 보고 "전혀 실행된 게 없어").
+            // [272차] V 개방 큐 FX 철수(V홀드 제거 3건) — [패링D1] 창 개방 즉시 확산링 피드백이 [269차 D4]에 지면 팩
+            //   쇼크웨이브(Small)+절차 Spawn 폴백(TrySpawnParryShockwave(cueGround,false)/Spawn(cueP,0.8f,ParryWhite,0.3f))으로
+            //   교체됐던 개방 큐 링 블록을 전면 제거. 개방 피드백은 림 부착·맥동(AttachParryGuardRim·UpdateParryGuardRim)으로 승계.
             if (Application.isPlaying)
             {
-                Vector3 cueP = transform.position + transform.forward * 0.8f + Vector3.up * 0.9f;
-                // [무번호 36-PW3] 개방 링 = 골드 — 창 초반(ParryPerfectWindow)이 PERFECT 구간임을 행동 전에 학습시키는 신호.
-                //   GOOD 구간 전환은 UpdateParryGuardRim의 맥동(1회)이 이어받는다.
-                ShockwaveRingFX.Spawn(cueP, 0.8f, new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, 0.5f), 0.3f);
                 _parryGoodTickDone = false;   // [무번호 36-PW3] 경계 틱 1회 플래그 리셋
                 // [무번호 61] 페이드 진행 중 재패링 — 구 림 페이드 중단 + 즉시 해제(이중 림 방지).
                 if (_parryRimFadeRoutine != null)
@@ -668,6 +794,18 @@ namespace ProjectName.Systems
                 Debug.Log($"[PlayerCombat] 🛡️ 패링 창 개방 — {ParryWindow:0.00}s (V) [패망D1]");
             }
             return true;
+        }
+
+        /// <summary>
+        /// [269차 D3] V 홀드 중 피격 FX 전용 진입점이었다 — 홀드 지속 중 피격마다 지면 쇼크웨이브(Small)를
+        /// 발화했으나 [272차] V홀드 제거 3건으로 발화부 전면 철수. 피해량/흡수 처리는 PlayerHealth 기존 경로 그대로.
+        /// PlayerHealth(Core)가 리플렉션으로 호출(TryParryReflection 선례 — Core→Systems 제약).
+        /// </summary>
+        public void NotifyBlockImpact()
+        {
+            // [272차] 본문 early-return — 홀드 가드·[269차 D5] 0.25s 스팸 가드(_nextBlockImpactFxTime/BlockImpactFxCooldown)·
+            //   EditMode 게이트·지면 Small 쇼크웨이브+절차 Spawn 폴백 전부 철수. 시그니처 유지 — PlayerHealth 리플렉션 호출점 존속.
+            return;
         }
 
         /// <summary>[Phase 1-1] 차지 해제 — 충전 보너스 반영 강공 1타.</summary>
@@ -1064,16 +1202,9 @@ namespace ProjectName.Systems
             _parryRimFadeTarget = null;
         }
 
-        /// <summary>[무번호 36-PI3] 트리플 링 3박 — PERFECT 지면 링에 +0.12s 서드 원거리 잔광 링 추가.
-        ///  unscaled 대기 — 히트스톱 프리징 중에도 리듬 유지(23-X1 WaitForSecondsRealtime 선례).
-        ///  EditMode는 호출부 가드로 미발화(테스트 안전).
-        ///  [264차c] 셋째 박 링도 팩 쇼크웨이브(Big, 화이트 틴트) 교체 — 로드 실패 시 기존 절차 Spawn 폴백(3박 리듬 유지).</summary>
-        private System.Collections.IEnumerator ParryThirdRingRoutine(Vector3 groundP)
-        {
-            yield return new WaitForSecondsRealtime(0.12f);
-            if (!ShockwaveRingFX.TrySpawnParryShockwave(groundP, true))
-                ShockwaveRingFX.Spawn(groundP, 4.4f, new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, 0.45f), 0.75f);
-        }
+        // [273차 C3] 트리플 링 3박 철수 — 서드 원거리 잔광 링 코루틴(정의+호출부) 삭제.
+        //   세로 파동 전환으로 지면 링 이원화 해소(267차 '지면 FX = 팩 에셋 단독 위계' 승계).
+        //   리듬 역할은 Vertical 프리팹 자체 지속 애니로 승계. [무번호 36-PI3] 근거 승계.
 
         private void ResumeQueuedParryAction()
         {
@@ -1336,6 +1467,9 @@ namespace ProjectName.Systems
         private void OnDisable()
         {
             _parryActive = false;
+            _parryHoldActive = false;          // [269차 D] 홀드 플래그 정리 — 재활성 시 고착 방지
+            _nextParryPoseRetriggerTime = 0f;  // [269차 D2] 포즈 재트리거 스로틀 리셋
+            // [272차] _nextBlockImpactFxTime 리셋 철수 — 스팸 가드 필드가 NotifyBlockImpact 발화부 제거로 무용화(V홀드 제거 3건).
             if (_parryRimFadeRoutine != null)   // [무번호 61] 페이드 중 비활성화 — 구 림 즉시 해제
             {
                 StopCoroutine(_parryRimFadeRoutine);
@@ -1444,16 +1578,23 @@ namespace ProjectName.Systems
                     // [무번호 23-V2] 패링 PERFECT 흰 비네트 — 판정 피드백의 화면 언어(월드 FX와 별개 계층).
                     if (grade == ParryGrade.Perfect)
                     {
-                        var vc = _mainCamera != null ? _mainCamera : Camera.main;
-                        ScreenVignetteFX.Begin(vc, new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, 0.25f), 0.4f, 0.05f, 0.08f, 0.3f);
-                        // [176차] 크로매틱 수차 스파이크 철수 — RGB 프린지(RGB 채널 분리)가 화이트 플래시를 청백으로 왜곡.
-                        //   완벽 패막 화면 순백 계약: 비네트(ParryWhite)/라이트(ParryWhite)/화이트 프레임(Color.white)/블룸(무채색 강도)만 유지.
-                        // [무번호 33-A2] 패망 PERFECT 흰 라이트 — 흡수점(플레이어 앞 1m) 실광 펄스
-                        //   (시퀀서 wave0 연동, 색=FXPalette.ParryWhite 단일 소스, 동시 상한 3 예산 가드).
-                        FxImpactLight.Spike(transform.position + transform.forward * 1f + Vector3.up * 0.9f,
-                            FXPalette.ParryWhite, 2.4f, 4f, 0.3f);
-                        // [무번호 33-B1] 블룸 임팩트 펄스 — 글로벌 블룸 위 스파이크(별도 볼륨 프로필 — CA 볼륨과 파라미터 충돌 없음).
-                        ScreenBloomFX.Spike(vc, 2.2f, 0.12f);
+                        // [270차 F] 실내 가드(266차 CombatFXGate 실광 가드 선례) — 실외 무손상:
+                        // 비네트/실광 라이트/블룸 3종은 실내에서 스킵(실내 조명 계약 보존).
+                        // 화이트 프레임(SpawnParryScreenFlash)은 화면 계층 연출로 가드 대상 아님 —
+                        // 본 블록 밖 기존 경로 그대로 발화. [270차] 사용자 지시.
+                        if (!ConstructionManager.IsIndoorScene())
+                        {
+                            var vc = _mainCamera != null ? _mainCamera : Camera.main;
+                            ScreenVignetteFX.Begin(vc, new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, 0.25f), 0.4f, 0.05f, 0.08f, 0.3f);
+                            // [176차] 크로매틱 수차 스파이크 철수 — RGB 프린지(RGB 채널 분리)가 화이트 플래시를 청백으로 왜곡.
+                            //   완벽 패막 화면 순백 계약: 비네트(ParryWhite)/라이트(ParryWhite)/화이트 프레임(Color.white)/블룸(무채색 강도)만 유지.
+                            // [무번호 33-A2] 패망 PERFECT 흰 라이트 — 흡수점(플레이어 앞 1m) 실광 펄스
+                            //   (시퀀서 wave0 연동, 색=FXPalette.ParryWhite 단일 소스, 동시 상한 3 예산 가드).
+                            FxImpactLight.Spike(transform.position + transform.forward * 1f + Vector3.up * 0.9f,
+                                FXPalette.ParryWhite, 2.4f, 4f, 0.3f);
+                            // [무번호 33-B1] 블룸 임팩트 펄스 — 글로벌 블룸 위 스파이크(별도 볼륨 프로필 — CA 볼륨과 파라미터 충돌 없음).
+                            ScreenBloomFX.Spike(vc, 2.2f, 0.12f);
+                        }
                     }
                 }
 
@@ -1471,21 +1612,19 @@ namespace ProjectName.Systems
                 {
                     // [159차 P3] 지면 링 파동 — PERFECT=금색 2겹(스태거)/GOOD=청색 1겹(축소 반경).
                     //   [172차 P2] PERFECT 확산링 알파 하향 0.75→0.45 — 보유 에셋 FX+레이어드 증가분 과포화 완화.
-                    //   [264차c] 팩 쇼크웨이브 교체 — PERFECT=Teal Big/GOOD=Teal Small 화이트 틴트 스폰 우선,
+                    //   [264차c] 팩 쇼크웨이브 교체 — PERFECT=Big/GOOD=Small 팩 프리팹 스폰 우선,
                     //     로드 실패 시 기존 절차 Spawn 행 폴백(반경/색 계약 무손상).
-                    if (!ShockwaveRingFX.TrySpawnParryShockwave(groundP, grade == ParryGrade.Perfect))
+                    //     [272차] 경로가 White 원본으로 전환(ShockwaveRingFX) — 화이트 틴트 불요(원본 화이트).
+                    //   [273차 C2] 세로 파동 전환 — 스폰 위치 groundP→p(접촉점: 공격자 방향 1m + up 0.9),
+                    //     회전 sparkDir(공격자 방향 정면 수직 링 — 방패에서 파동이 퍼져나가는 체감, C-1 판정 3번).
+                    if (!ShockwaveRingFX.TrySpawnParryShockwave(p, grade == ParryGrade.Perfect, sparkDir))
                     {
+                        // 절차 폴백은 지면 절차 링이므로 groundP 그대로 유지(로드 실패 시에만 발화 — [273차 C2]).
                         ShockwaveRingFX.Spawn(groundP, grade == ParryGrade.Perfect ? 2.2f : 1.2f,
                             new Color(FXPalette.ParryWhite.r, FXPalette.ParryWhite.g, FXPalette.ParryWhite.b, grade == ParryGrade.Perfect ? 0.45f : 0.6f), 0.55f);
                     }
-                    if (grade == ParryGrade.Perfect)
-                    {
-                        // [264차c] PERFECT 아우터 링(Spawn 3.3m) 폐기 — 교체 팩 에셋(VFX_Shockwave_06_Teal_Big_1s)이
-                        //   자체 1s 확산 애니로 잔광 역할을 흡수(기존 0.75s 절차 아우터와의 이중 잔광 과포 해소).
-                        // [무번호 36-PI3] 트리플 링 3박 — +0.12s 서드 원거리 잔광 링(파열 리듬의 셋째 박) — 리듬 유지.
-                        if (Application.isPlaying)
-                            StartCoroutine(ParryThirdRingRoutine(groundP));
-                    }
+                    // [273차 C3] 트리플 링 3박 철수 — 세로 파동 전환으로 지면 링 이원화 해소(267차 '지면 FX = 팩 에셋 단독 위계' 승계).
+                    //   리듬 역할은 Vertical 프리팹 자체 지속 애니로 승계. [무번호 36-PI3] 근거 승계.
                     // [267차 폐기] 수렴-역전 링 철수 — 사용자 지시 "패링시 완벽패링이
                     //   아니더라도 쇼크웨이브가 지금 현재의 원형 파동을 대체". 지면 FX = 팩 에셋(Big/Small,
                     //   264차c) 단독 위계(구 172차 P3-L2 2페이즈 링 — 에셋 전환으로 원형 파동 이원화 해소).
@@ -2061,7 +2200,11 @@ namespace ProjectName.Systems
             float counterMultiplier = _pendingCounterAttackMultiplier;
             if (counterMultiplier != 1f) _pendingCounterAttackMultiplier = 1f;
 
-            float damage = CalculateDamage() * counterMultiplier;
+            // [275차 B4] 점프공격 1회 배율 — 반격 배율 선례 동형 소비형 훅(적용 후 즉시 리셋).
+            float jumpAttackMultiplier = _pendingJumpAttackMultiplier;
+            if (jumpAttackMultiplier != 1f) _pendingJumpAttackMultiplier = 1f;
+
+            float damage = CalculateDamage() * counterMultiplier * jumpAttackMultiplier;
             Vector3 hitDirection = Vector3.zero;
 
             // 타겟 방향 계산

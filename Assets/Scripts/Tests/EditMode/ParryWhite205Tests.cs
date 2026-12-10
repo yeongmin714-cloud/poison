@@ -83,8 +83,10 @@ namespace ProjectName.Tests.EditMode
                 "[264차c 승계] 지면 링 폴백 Spawn 잔존(로드 실패 계약).");
             Assert.That(combat, Does.Not.Contain("ShockwaveRingFX.SpawnParryConvergeRing"),
                 "[267차] 수렴-역전 링 폐기 — 원형 파동 에셋 단독 위계.");
-            Assert.That(combat, Does.Contain("ParryThirdRingRoutine"),
-                "[205차] 트리플 링 3박 무손상.");
+            // [273차 핀 진화] 트리플 링 3박 철수 — 세로 파동 전환으로 지면 링 이원화 해소([273차 C3],
+            //   리듬은 Vertical 프리팹 자체 지속 애니로 승계).
+            Assert.That(combat, Does.Not.Contain("ParryThirdRingRoutine"),
+                "[273차 C3] 트리플 링 3박 철수 — 205차 '무손상' 핀 소멸.");
             Assert.That(combat, Does.Contain("FxRimOverlay.AttachRimStatic"),
                 "[205차] 패링 가드/무기 림 오버레이 무손상.");
             Assert.That(combat, Does.Contain("ParryAssetFX.Spawn"),
