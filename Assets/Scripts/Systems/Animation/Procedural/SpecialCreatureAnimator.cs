@@ -622,7 +622,19 @@ namespace ProjectName.Systems.Animation.Procedural
             {
                 _strikeFired = true;
                 LungeStrike?.Invoke();
+                if (Application.isPlaying) SpawnStrikeFx(); // [615차] EditMode 시임 오염 방지(126차 함정) — FX는 Play 전용
             }
+        }
+
+        /// <summary>[615차] 러지 타격 임팩트 FX — SpawnStrikeFx: ShockwaveRingFX 재사용(프리미티브 계약, 벡터메시 금지).
+        /// 은은한 착지 링+전방 스파크(과장 금지 — 은신 라운드 FX 절제 방침 준용).
+        /// EditMode 금지 — Application.isPlaying 가드는 호출부(AdvanceLunge) 소유.</summary>
+        void SpawnStrikeFx()
+        {
+            Vector3 origin = transform.position + transform.forward * 0.5f + Vector3.up * 0.15f;
+            var tint = new Color(1f, 0.85f, 0.55f); // 흙먼지 톤
+            ShockwaveRingFX.Spawn(origin, 0.7f, tint, 0.28f);
+            ShockwaveRingFX.SpawnDirectionalSpark(origin, transform.forward, tint, 0.22f);
         }
 
         // ════════════════════════ 캐싱 / 정리 (49차) ════════════════════════

@@ -979,24 +979,30 @@ namespace ProjectName.EditorTools
                 if (leafMap.Count == 0)
                 { Log("PHASEE", $"[boneN] 유효 매핑 0개 — {rt.monster} 제외(기존 walk/run 유지)"); continue; }
 
-                // 소스 세트: BabyBoar(horse 신규 4키) / BabyFawn(deer 신규 2키) — 각 대상의 매핑표 source_fbx_prefix 기준
+                // 소스 세트: BabyBoar(horse 신규 4키) / BabyFawn(deer 신규 2키) — 각 대상의 매핑표 source_fbx_prefix 기준.
+                // [615차] deer 소스에 사망 키 부재(QUADRUPED_ACTION deer_* 사망 없음) → horse 소스(BabyBoar) 차용 —
+                // RETARGET_MAP 실측(39본 deer/horse 동일 명명·체인)으로 리바인드 동일 성립.
                 var srcPrefix = rt.source_fbx_prefix;
                 var wanted = srcPrefix == "BabyBoar"
                     ? new[]
                     {
-                        ("horse_death_front", "Death", false), ("horse_startled_left", "Hit", false),
-                        ("horse_idle_1", "Idle", true), ("horse_rear_up", "Roar", false),
+                        ("BabyBoar", "horse_death_front",   "Death", false),
+                        ("BabyBoar", "horse_startled_left", "Hit",   false),
+                        ("BabyBoar", "horse_idle_1",        "Idle",  true),
+                        ("BabyBoar", "horse_rear_up",       "Roar",  false),
                     }
                     : new[]
                     {
-                        ("deer_idle_1", "Idle", true), ("deer_startled_left", "Hit", false),
+                        ("BabyFawn", "deer_idle_1",        "Idle", true),
+                        ("BabyFawn", "deer_startled_left", "Hit",  false),
+                        ("BabyBoar", "horse_death_front",  "Death", false), // [615차] 사망 horse 소스 차용
                     };
 
                 var sp = new PhaseECtrlSpec { Monster = rt.monster, FbxPrefix = rt.monster, SwapIdle = false };
                 var wired = new List<string>();
-                foreach (var (src, suffix, loop) in wanted)
+                foreach (var (srcPfx, src, suffix, loop) in wanted)
                 {
-                    var clip = BuildRetargetClip(rt.monster, src, srcPrefix, leafMap, modelPaths, softFail: true);
+                    var clip = BuildRetargetClip(rt.monster, src, srcPfx, leafMap, modelPaths, softFail: true);
                     if (clip == null)
                     { Log("PHASEE", $"[boneN] 리타깃 제외: {rt.monster}/{src} — 소프트 실패(§0 보고 대상)"); continue; }
                     if (loop) ApplyLoopSetting(clip, true);

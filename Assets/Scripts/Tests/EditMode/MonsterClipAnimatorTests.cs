@@ -893,5 +893,26 @@ namespace ProjectName.Tests.EditMode
             Assert.That(comp2.LastTriggerRequested, Is.EqualTo("Roar"),
                 "주변 합세 개체 Alert 진입 → TriggerRoar SetTrigger 경로(§4).");
         }
+
+        [Test]
+        public void PhaseE615_DeerSourceDeathBorrow_SourcePinned()
+        {
+            // [615차] 소스계약 — deer 소스(BabyFawn)에 사망 키 부재 → horse 소스(BabyBoar)의 horse_death_front 차용.
+            // 스코프 오판 회피(176차 선례): 파일 전체 소스에서 두 키 동시 존재만 어서션(분기 위치·형식 비검증).
+            string src = System.IO.File.ReadAllText("Assets/Editor/MonsterAnimImportBatch.cs");
+            Assert.That(src.Contains("horse_death_front"), Is.True,
+                "[615차] deer 분기 사망 차용 — horse_death_front 소스 부재(차용 계약 붕괴).");
+            Assert.That(src.Contains("deer_startled_left"), Is.True,
+                "[615차] deer 소스 계약 — deer_startled_left 소스 부재(기존 deer 세트 붕괴 의심).");
+        }
+
+        [Test]
+        public void PhaseE615_StrikeFx_PlayOnlyGuard_SourcePinned()
+        {
+            // [615차] 소스계약 — 러지 타격 FX의 EditMode 안전 가드(도달성 핀: 가드 문자열까지 포함).
+            string src = System.IO.File.ReadAllText("Assets/Scripts/Systems/Animation/Procedural/SpecialCreatureAnimator.cs");
+            Assert.That(src.Contains("if (Application.isPlaying) SpawnStrikeFx()"), Is.True,
+                "[615차] StrikeFx Play 전용 가드 소스 부재 — EditMode 시임 오염(126차 함정) 재발 의심.");
+        }
     }
 }
