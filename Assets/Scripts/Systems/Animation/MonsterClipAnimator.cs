@@ -16,6 +16,9 @@ namespace ProjectName.Systems.Animation
     ///     피드한다 — 걷기 밴드 [0,0.5], 뛰기 밴드 (0.5,1] 매핑(아래 NormalizeSpeed 근거 주석 참조).
     ///  3) TriggerAttack()/TriggerDeath() → Animator SetTrigger. 컨트롤러에 해당 파라미터가 없으면
     ///     무시(경고 스팸 방지). LastTriggerRequested로 실제 SetTrigger 호출 경로를 노출(테스트 계약).
+    ///  3+) [Phase E 풍성화 — 614 위임서 §4] TriggerHit()/TriggerRoar() 동일 패턴 — 컨트롤러 확장분
+    ///     (Death/Hit/Roar 상태, RunPhaseE 배치)과 짝. 피격 훅은 AnimalAI.TakeDamage(몬스터별 1.5s 인스턴스
+    ///     게이트), 포효 훅은 MonsterAggroSystem의 Alert 진입 지점에서 호출한다. 절차 애니 종(컨트롤러 부재)은 no-op.
     ///  4) 사망 훅: AnimalAI.Die()는 private이므로(파일 예산상 AnimalAI 무수정) Update에서
     ///     AnimalAI.IsDead 폴링 → 1회 TriggerDeath(). 1단계 컨트롤러에는 Death 상태/트리거가 없어
     ///     가드에 의해 no-op이며, 2단계에서 Death 상태가 추가되면 코드 변경 없이 즉시 동작한다.
@@ -35,6 +38,9 @@ namespace ProjectName.Systems.Animation
         public const string SpeedParam = "Speed";
         public const string AttackParam = "Attack";
         public const string DeathParam = "Death";
+        // [Phase E 풍성화 — 614 위임서 §4] 피격/포효 트리거 — 컨트롤러 확장(RunPhaseE)과 동일 문자열 계약.
+        public const string HitParam = "Hit";
+        public const string RoarParam = "Roar";
         public const float WalkRunThreshold = 0.5f;   // 컨트롤러 Walk↔Run 전이 임계와 동일
         public const float IdleWalkThreshold = 0.05f; // 컨트롤러 Idle↔Walk 전이 임계와 동일
 
@@ -205,6 +211,11 @@ namespace ProjectName.Systems.Animation
 
         public void TriggerAttack() => RequestTrigger(AttackParam);
         public void TriggerDeath() => RequestTrigger(DeathParam);
+
+        // [Phase E 풍성화 — 614 위임서 §4] 피격/포효 트리거 — 기존 TriggerAttack 패턴 준용:
+        // 파라미터 부재 컨트롤러는 경고 스팸 방지 no-op, 가드 통과 시에만 LastTriggerRequested 기록(계약 확장).
+        public void TriggerHit() => RequestTrigger(HitParam);
+        public void TriggerRoar() => RequestTrigger(RoarParam);
 
         // ================================================================
         // 정적 유틸 — ModelAnimatorAssigner 분기·테스트 공용

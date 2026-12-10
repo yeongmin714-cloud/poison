@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using ProjectName.Core;
+// [Phase E 풍성화 — 614 위임서 §4] Alert 진입 포효 훅 — MonsterClipAnimator.TriggerRoar 호출용
+using ProjectName.Systems.Animation;
 
 namespace ProjectName.Systems
 {
@@ -32,7 +34,9 @@ namespace ProjectName.Systems
                 {
                     var go = new GameObject("MonsterAggroSystem");
                     _instance = go.AddComponent<MonsterAggroSystem>();
-                    DontDestroyOnLoad(go);
+                    // [614 QA 수리] EditMode(테스트)에서는 DontDestroyOnLoad가 InvalidOperationException을 던진다(254차 선례) —
+                    // Play 전용 연산으로 isPlaying 가드. 런타임 동작 무변경.
+                    if (Application.isPlaying) DontDestroyOnLoad(go);
                 }
                 return _instance;
             }
@@ -105,6 +109,8 @@ namespace ProjectName.Systems
             if (!attackedAggro.IsInCombat)
             {
                 attackedAggro.SetAggroTarget(attacker);
+                // [Phase E 풍성화] Alert 진입 포효 훅 — 시각화 이전 진입 시점에 1회 발화
+                TriggerRoarOnAlertEnter(attackedAggro);
                 // [Phase A] 어그로 시각화 표시
                 ShowAggroVisual(attackedAggro, AggroState.Alert);
             }
@@ -125,10 +131,26 @@ namespace ProjectName.Systems
                 if (sqrDist <= sqrRange)
                 {
                     monster.SetAggroTarget(attacker);
+                    // [Phase E 풍성화] Alert 진입 포효 훅 — 합세 개체도 진입 시점에 1회 발화
+                    TriggerRoarOnAlertEnter(monster);
                     // [Phase A] 어그로 시각화 표시
                     ShowAggroVisual(monster, AggroState.Alert);
                 }
             }
+        }
+
+        /// <summary>
+        /// [Phase E 풍성화 — 614 위임서 §4] Alert 진입 포효 훅 — 해당 몬스터의 MonsterClipAnimator.TriggerRoar() 1회.
+        ///  · 발화 지점: NotifyAttack의 !IsInCombat 게이트 내 Alert 진입 경로(공격받은 개체 + 주변 합세 개체).
+        ///    Combat 재진입 시 재발화 허용(Alert '진입' 때마다 — 전투 중 재피격엔 발화하지 않는다).
+        ///  · 컴포넌트 부재 종(절차 애니 6종 등)은 조용히 no-op(GetComponent null 스킵 — TriggerRoar 내부 가드와 이중 방어).
+        /// </summary>
+        private static void TriggerRoarOnAlertEnter(IAggroable monster)
+        {
+            var mb = monster as MonoBehaviour;
+            if (mb == null) return;
+            var clipAnim = mb.GetComponent<MonsterClipAnimator>();
+            if (clipAnim != null) clipAnim.TriggerRoar();
         }
 
         /// <summary>

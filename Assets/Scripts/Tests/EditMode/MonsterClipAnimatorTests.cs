@@ -1,10 +1,12 @@
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
 using ProjectName.Core;
+using ProjectName.Systems;
 using ProjectName.Systems.Animation;
 
 namespace ProjectName.Tests.EditMode
@@ -43,6 +45,8 @@ namespace ProjectName.Tests.EditMode
             foreach (var go in _spawned)
                 if (go != null) Object.DestroyImmediate(go);
             _spawned.Clear();
+            // [Phase E] 피격/포효 훅 테스트가 생성하는 어그로 싱글톤 정리(교차 테스트 오염 방지 — 부재 시 no-op)
+            MonsterAggroSystem.ResetInstance();
         }
 
         GameObject Spawn(string name)
@@ -99,7 +103,13 @@ namespace ProjectName.Tests.EditMode
                 var walk = sm.states.Select(s => s.state).FirstOrDefault(s => s.name == "Walk");
                 var run = sm.states.Select(s => s.state).FirstOrDefault(s => s.name == "Run");
                 Assert.That(idle != null && walk != null && run != null, $"[{monster}] Idle/Walk/Run 상태 부재");
-                Assert.That(sm.defaultState, Is.EqualTo(idle), $"[{monster}] 디폴트 상태는 Idle이어야 한다");
+                // [Phase E 갱신 — 614 위임서 §3] 인간형 7종은 default state가 SpawnRise로 교체됨(스폰 즉시 기상 1회 재생).
+                // 기존 "디폴트=Idle" 단정은 Phase E 상태 추가로 §0 "무코드 활성"된 계약 — 확장 대상만 SpawnRise로 판정 변경.
+                var expectedDefault = PhaseEHumanoids.Any(t => t.monster == monster)
+                    ? sm.states.Select(s => s.state).First(s => s.name == "SpawnRise")
+                    : idle;
+                Assert.That(sm.defaultState, Is.EqualTo(expectedDefault),
+                    $"[{monster}] 디폴트 상태 계약(Phase E 인간형 7종=SpawnRise, 그 외=Idle)");
                 Assert.That(Mathf.Abs(idle.speed) < 0.0001f, $"[{monster}] Idle speed=0(빈 pose 대용) 계약 유실");
 
                 // Idle↔Walk — Speed 0.05 양방향(디폴트 Idle 탈출/복귀 경로)
@@ -240,10 +250,11 @@ namespace ProjectName.Tests.EditMode
             clipAnim.TriggerAttack();
             Assert.That(clipAnim.LastTriggerRequested, Is.EqualTo("Attack"), "Attack 트리거 SetTrigger 경로 실행.");
 
-            // TriggerDeath — 1단계 컨트롤러에 Death 파라미터 없음 → 가드 no-op(기록 변화 없음)
+            // TriggerDeath — [Phase E 갱신 — 614 위임서 §0/§3] 컨트롤러에 Death 상태·파라미터가 추가되어
+            // "무코드 활성"됨(기존 1단계 계약 "Death 파라미터 부재 → no-op"은 Phase E 상태 추가로 소멸).
             clipAnim.TriggerDeath();
-            Assert.That(clipAnim.LastTriggerRequested, Is.EqualTo("Attack"),
-                "Death 파라미터 부재 → SetTrigger 가드 no-op(경고 스팸 방지 계약).");
+            Assert.That(clipAnim.LastTriggerRequested, Is.EqualTo("Death"),
+                "Death 파라미터 존재(Phase E) → SetTrigger 경로 실행(§0 무코드 활성).");
 
             // 멱등 — 재호출 시 동일 결과
             Assert.That(clipAnim.TryAttachController(), Is.True, "재부착 멱등.");
@@ -503,6 +514,384 @@ namespace ProjectName.Tests.EditMode
             Assert.That(go2.GetComponent<MonsterClipAnimator>(), Is.Null, "빈 Hint Apply는 재정렬 no-op.");
             Assert.That(assigner2.QuadrupedController != null || assigner2.ProceduralController != null,
                 "빈 Hint — 절차 경로 보존.");
+        }
+
+        // ── [Phase E 풍성화 — 614 위임서 §2/§3/§4/§5] 사망·피격·포효·스폰기상 컨트롤러 확장 + 배선 계약 ──
+
+        // §2/§3 매핑 — MonsterAnimImportBatch.PhaseESpecs와 동기(테스트 어셈블리는 Editor 어셈블리 미참조로 로컬 재기술).
+        // 컨트롤러명 → 클립 자산 접두(FBX 접두와 동일 — §2 {M} 계약).
+        static readonly (string monster, string fbxPrefix)[] PhaseEHumanoids =
+        {
+            ("Armored_Minotaur", "ArmoredMinotaur"),
+            ("Shadow_Assassin", "ShadowAssassin"),
+            ("Spectral_Banshee", "SpectralBanshee"),
+            ("Wooden_Forest_Spirit", "WoodenForestSpirit"),
+            ("Mossy_Stone_Golem", "MossyStoneGolem"),
+            ("Wild_Troll", "WildTroll"),
+            ("Swamp_Ogre", "SwampOgre"),
+        };
+
+        static AnimationClip LoadPhaseEClip(string assetName) =>
+            AssetDatabase.LoadAssetAtPath<AnimationClip>($"Assets/Resources/Animation/MonsterClips/{assetName}.asset");
+
+        static void AssertPhaseETriggerParams(AnimatorController ac, string monster, params string[] triggers)
+        {
+            foreach (var p in triggers)
+                Assert.That(ac.parameters.Any(x => x.name == p && x.type == AnimatorControllerParameterType.Trigger),
+                    $"[{monster}] {p}(trigger) 파라미터 부재(Phase E §3)");
+        }
+
+        static void AssertNoTriggerParam(AnimatorController ac, string monster, string p)
+        {
+            Assert.That(ac.parameters.Any(x => x.name == p), Is.False,
+                $"[{monster}] {p} 파라미터가 있어선 안 된다(클립 미보유 — Trigger no-op 계약 유지)");
+        }
+
+        static AnimatorState AssertPhaseEState(AnimatorStateMachine sm, string name, string clipAsset, string monster)
+        {
+            var st = sm.states.Select(s => s.state).FirstOrDefault(s => s.name == name);
+            Assert.That(st, Is.Not.Null, $"[{monster}] {name} 상태 부재(Phase E §3)");
+            var clip = LoadPhaseEClip(clipAsset);
+            Assert.That(clip, Is.Not.Null, $"[{monster}] 클립 자산 부재: MonsterClips/{clipAsset}.asset");
+            Assert.That(st.motion, Is.EqualTo(clip), $"[{monster}] {name} 모션=MonsterClips/{clipAsset}.asset 연결");
+            return st;
+        }
+
+        static void AssertTriggerTransition(AnimatorState from, string toState, string param, string monster)
+        {
+            var t = from.transitions.FirstOrDefault(x => x.destinationState != null && x.destinationState.name == toState
+                && !x.hasExitTime && x.conditions.Any(c => c.mode == AnimatorConditionMode.If && c.parameter == param));
+            Assert.That(t, Is.Not.Null, $"[{monster}] {from.name}→{toState}({param} 트리거, 즉시) 전이 부재");
+        }
+
+        static void AssertExitToIdle(AnimatorState from, string monster, string label)
+        {
+            var t = from.transitions.FirstOrDefault(x => x.destinationState != null && x.destinationState.name == "Idle"
+                && x.hasExitTime && x.conditions.Length == 0);
+            Assert.That(t, Is.Not.Null, $"[{monster}] {label}→Idle(exit time) 복귀 전이 부재");
+        }
+
+        static void AssertLoop(AnimatorState state, string clipAsset, bool expected, string monster)
+        {
+            var clip = LoadPhaseEClip(clipAsset);
+            Assert.That(clip, Is.Not.Null, $"[{monster}] 클립 자산 부재: {clipAsset}");
+            Assert.That(state.motion, Is.EqualTo(clip), $"[{monster}] {state.name} 모션={clipAsset}");
+            Assert.That(clip.isLooping, Is.EqualTo(expected), $"[{monster}] {clipAsset} loop={expected} 계약(§2 — Idle만 루프)");
+        }
+
+        [Test]
+        public void PhaseE_Humanoid7_Controllers_DeathHitRoarSpawnRise_Wired()
+        {
+            foreach (var (monster, prefix) in PhaseEHumanoids)
+            {
+                var ac = LoadCtrl(monster);
+                Assert.That(ac, Is.Not.Null, $"[{monster}] 컨트롤러 로드 실패");
+                var sm = ac.layers[0].stateMachine;
+                var idle = sm.states.Select(s => s.state).First(s => s.name == "Idle");
+                var walk = sm.states.Select(s => s.state).First(s => s.name == "Walk");
+                var run = sm.states.Select(s => s.state).First(s => s.name == "Run");
+
+                // §3 파라미터 — Death/Hit/Roar 트리거 추가
+                AssertPhaseETriggerParams(ac, monster, "Death", "Hit", "Roar");
+
+                // §2/§3 상태 + 모션 + 루프 계약(Idle만 루프, 나머지 1회성)
+                var death = AssertPhaseEState(sm, "Death", $"{prefix}_Death", monster);
+                var hit = AssertPhaseEState(sm, "Hit", $"{prefix}_Hit", monster);
+                var roar = AssertPhaseEState(sm, "Roar", $"{prefix}_Roar", monster);
+                var rise = AssertPhaseEState(sm, "SpawnRise", $"{prefix}_SpawnRise", monster);
+                AssertLoop(idle, $"{prefix}_Idle", true, monster);
+                AssertLoop(death, $"{prefix}_Death", false, monster);
+                AssertLoop(hit, $"{prefix}_Hit", false, monster);
+                AssertLoop(roar, $"{prefix}_Roar", false, monster);
+                AssertLoop(rise, $"{prefix}_SpawnRise", false, monster);
+
+                // Death — 최종 상태(출구 전이 없음)
+                Assert.That(death.transitions, Is.Empty, $"[{monster}] Death는 최종 상태 — 출구 전이 금지(§3)");
+
+                // Hit/Roar/Death — Idle/Walk/Run 어디서든 트리거 수신
+                foreach (var src in new[] { idle, walk, run })
+                {
+                    AssertTriggerTransition(src, "Death", "Death", monster);
+                    AssertTriggerTransition(src, "Hit", "Hit", monster);
+                    AssertTriggerTransition(src, "Roar", "Roar", monster);
+                }
+
+                // Hit/Roar/SpawnRise 종료 → Idle 복귀(exit time)
+                AssertExitToIdle(hit, monster, "Hit");
+                AssertExitToIdle(roar, monster, "Roar");
+                AssertExitToIdle(rise, monster, "SpawnRise");
+
+                // SpawnRise — default state(스폰 즉시 1회 재생, 코드 0 계약) + 즉시 탈출 경로
+                Assert.That(sm.defaultState, Is.EqualTo(rise), $"[{monster}] 디폴트 상태=SpawnRise(§3)");
+                Assert.That(rise.transitions.Any(t => t.destinationState?.name == "Run" && !t.hasExitTime
+                        && t.conditions.Any(c => c.mode == AnimatorConditionMode.Greater && c.parameter == "Speed"
+                            && Mathf.Abs(c.threshold - 0.5f) < 0.0001f)),
+                    $"[{monster}] SpawnRise→Run(Speed>0.5 즉시 탈출) 부재");
+                Assert.That(rise.transitions.Any(t => t.destinationState?.name == "Walk" && !t.hasExitTime
+                        && t.conditions.Any(c => c.mode == AnimatorConditionMode.Greater && c.parameter == "Speed"
+                            && Mathf.Abs(c.threshold - 0.05f) < 0.0001f)),
+                    $"[{monster}] SpawnRise→Walk(Speed>0.05 즉시 탈출) 부재");
+                Assert.That(rise.transitions.Any(t => t.destinationState?.name == "Attack" && !t.hasExitTime
+                        && t.conditions.Any(c => c.mode == AnimatorConditionMode.If && c.parameter == "Attack")),
+                    $"[{monster}] SpawnRise→Attack(트리거 즉시 탈출) 부재");
+            }
+        }
+
+        [Test]
+        public void PhaseE_QuadrupedAndIdentity_Controllers_Wired()
+        {
+            // ── Baby_Boar — horse 세트: Death/Hit/Roar + Idle 교체. SpawnRise 클립 미보유 → 확장 없음(디폴트 Idle 유지).
+            {
+                const string m = "Baby_Boar", p = "BabyBoar";
+                var ac = LoadCtrl(m);
+                Assert.That(ac, Is.Not.Null, $"[{m}] 컨트롤러 로드 실패");
+                var sm = ac.layers[0].stateMachine;
+                AssertPhaseETriggerParams(ac, m, "Death", "Hit", "Roar");
+                var death = AssertPhaseEState(sm, "Death", $"{p}_Death", m);
+                var hit = AssertPhaseEState(sm, "Hit", $"{p}_Hit", m);
+                var roar = AssertPhaseEState(sm, "Roar", $"{p}_Roar", m);
+                var idle = sm.states.Select(s => s.state).First(s => s.name == "Idle");
+                var walk = sm.states.Select(s => s.state).First(s => s.name == "Walk");
+                var run = sm.states.Select(s => s.state).First(s => s.name == "Run");
+                AssertLoop(idle, $"{p}_Idle", true, m);
+                AssertLoop(death, $"{p}_Death", false, m);
+                AssertLoop(hit, $"{p}_Hit", false, m);
+                AssertLoop(roar, $"{p}_Roar", false, m);
+                Assert.That(sm.defaultState, Is.EqualTo(idle), $"[{m}] 디폴트=Idle 유지(SpawnRise 클립 미보유)");
+                Assert.That(sm.states.Select(s => s.state).Any(s => s.name == "SpawnRise"), Is.False,
+                    $"[{m}] SpawnRise 클립 미보유 — 상태 미생성 계약");
+                Assert.That(death.transitions, Is.Empty, $"[{m}] Death는 최종 상태");
+                foreach (var src in new[] { idle, walk, run })
+                {
+                    AssertTriggerTransition(src, "Death", "Death", m);
+                    AssertTriggerTransition(src, "Hit", "Hit", m);
+                    AssertTriggerTransition(src, "Roar", "Roar", m);
+                }
+                AssertExitToIdle(hit, m, "Hit");
+                AssertExitToIdle(roar, m, "Roar");
+            }
+
+            // ── Baby_Fawn — deer Idle/Hit 자체 + Death=BabyBoar_Death 공유(§3 39/39). Roar/SpawnRise 없음.
+            {
+                const string m = "Baby_Fawn";
+                var ac = LoadCtrl(m);
+                Assert.That(ac, Is.Not.Null, $"[{m}] 컨트롤러 로드 실패");
+                var sm = ac.layers[0].stateMachine;
+                AssertPhaseETriggerParams(ac, m, "Death", "Hit");
+                AssertNoTriggerParam(ac, m, "Roar");
+                var death = AssertPhaseEState(sm, "Death", "BabyBoar_Death", m);
+                var hit = AssertPhaseEState(sm, "Hit", "BabyFawn_Hit", m);
+                var idle = sm.states.Select(s => s.state).First(s => s.name == "Idle");
+                var walk = sm.states.Select(s => s.state).First(s => s.name == "Walk");
+                var run = sm.states.Select(s => s.state).First(s => s.name == "Run");
+                AssertLoop(idle, "BabyFawn_Idle", true, m);
+                AssertLoop(death, "BabyBoar_Death", false, m);
+                AssertLoop(hit, "BabyFawn_Hit", false, m);
+                Assert.That(sm.defaultState, Is.EqualTo(idle), $"[{m}] 디폴트=Idle 유지");
+                Assert.That(death.transitions, Is.Empty, $"[{m}] Death는 최종 상태");
+                foreach (var src in new[] { idle, walk, run })
+                {
+                    AssertTriggerTransition(src, "Death", "Death", m);
+                    AssertTriggerTransition(src, "Hit", "Hit", m);
+                }
+                AssertExitToIdle(hit, m, "Hit");
+            }
+
+            // ── Fiery_Baby_Salamander — dog 세트: Death/Hit + Idle 교체. Roar/SpawnRise 없음(파라미터도 없음 — no-op 계약).
+            {
+                const string m = "Fiery_Baby_Salamander", p = "FieryBabySalamander";
+                var ac = LoadCtrl(m);
+                Assert.That(ac, Is.Not.Null, $"[{m}] 컨트롤러 로드 실패");
+                var sm = ac.layers[0].stateMachine;
+                AssertPhaseETriggerParams(ac, m, "Death", "Hit");
+                AssertNoTriggerParam(ac, m, "Roar");
+                var death = AssertPhaseEState(sm, "Death", $"{p}_Death", m);
+                var hit = AssertPhaseEState(sm, "Hit", $"{p}_Hit", m);
+                var idle = sm.states.Select(s => s.state).First(s => s.name == "Idle");
+                var walk = sm.states.Select(s => s.state).First(s => s.name == "Walk");
+                var run = sm.states.Select(s => s.state).First(s => s.name == "Run");
+                AssertLoop(idle, $"{p}_Idle", true, m);
+                AssertLoop(death, $"{p}_Death", false, m);
+                AssertLoop(hit, $"{p}_Hit", false, m);
+                Assert.That(sm.defaultState, Is.EqualTo(idle), $"[{m}] 디폴트=Idle 유지");
+                Assert.That(death.transitions, Is.Empty, $"[{m}] Death는 최종 상태");
+                foreach (var src in new[] { idle, walk, run })
+                {
+                    AssertTriggerTransition(src, "Death", "Death", m);
+                    AssertTriggerTransition(src, "Hit", "Hit", m);
+                }
+                AssertExitToIdle(hit, m, "Hit");
+            }
+
+            // ── §3 identity 공유 3종(무료) — Salamander 클립 직결(29/29): Death/Hit + Idle 교체
+            foreach (var m in new[] { "Baby_Wolf", "Electric_Spine_Hedgehog", "Molten_Fire_Lizard" })
+            {
+                var ac = LoadCtrl(m);
+                Assert.That(ac, Is.Not.Null, $"[{m}] 컨트롤러 로드 실패");
+                var sm = ac.layers[0].stateMachine;
+                AssertPhaseETriggerParams(ac, m, "Death", "Hit");
+                AssertNoTriggerParam(ac, m, "Roar");
+                var death = AssertPhaseEState(sm, "Death", "FieryBabySalamander_Death", m);
+                var hit = AssertPhaseEState(sm, "Hit", "FieryBabySalamander_Hit", m);
+                var idle = sm.states.Select(s => s.state).First(s => s.name == "Idle");
+                var walk = sm.states.Select(s => s.state).First(s => s.name == "Walk");
+                var run = sm.states.Select(s => s.state).First(s => s.name == "Run");
+                AssertLoop(idle, "FieryBabySalamander_Idle", true, m);
+                AssertLoop(death, "FieryBabySalamander_Death", false, m);
+                AssertLoop(hit, "FieryBabySalamander_Hit", false, m);
+                Assert.That(sm.defaultState, Is.EqualTo(idle), $"[{m}] 디폴트=Idle 유지");
+                Assert.That(death.transitions, Is.Empty, $"[{m}] Death는 최종 상태");
+                foreach (var src in new[] { idle, walk, run })
+                {
+                    AssertTriggerTransition(src, "Death", "Death", m);
+                    AssertTriggerTransition(src, "Hit", "Hit", m);
+                }
+                AssertExitToIdle(hit, m, "Hit");
+            }
+        }
+
+        [Test]
+        public void PhaseE_BoneN_RetargetedNewClips_Wired_WhenApplied()
+        {
+            // §0 — bone_N 3종 신규 클립 리타깃 소프트 재적용. 검증은 리타깃 자산 존재 분에 한해 적용(제외 종은 기존 계약 유지).
+            // Baby_Manticore(horse 소스): Death/Hit/Roar 상태 연결. Idle 모션·디폴트는 기존 1단계 계약 유지(교체 없음).
+            var mapPath = "Assets/VARCOMonsterAnims_Raw/RETARGET_MAP.json";
+            Assert.That(File.Exists(mapPath), $"매핑표 부재: {mapPath}");
+
+            var manticoreDeath = LoadPhaseEClip("Baby_Manticore_horse_death_front");
+            if (manticoreDeath != null) // 리타깃 적용분 — 상태·트리거·전이 연결 검증
+            {
+                var ac = LoadCtrl("Baby_Manticore");
+                Assert.That(ac, Is.Not.Null, "[Baby_Manticore] 컨트롤러 로드 실패");
+                var sm = ac.layers[0].stateMachine;
+                AssertPhaseETriggerParams(ac, "Baby_Manticore", "Death", "Hit", "Roar");
+                var death = AssertPhaseEState(sm, "Death", "Baby_Manticore_horse_death_front", "Baby_Manticore");
+                var hit = AssertPhaseEState(sm, "Hit", "Baby_Manticore_horse_startled_left", "Baby_Manticore");
+                var roar = AssertPhaseEState(sm, "Roar", "Baby_Manticore_horse_rear_up", "Baby_Manticore");
+                AssertLoop(death, "Baby_Manticore_horse_death_front", false, "Baby_Manticore");
+                AssertLoop(hit, "Baby_Manticore_horse_startled_left", false, "Baby_Manticore");
+                AssertLoop(roar, "Baby_Manticore_horse_rear_up", false, "Baby_Manticore");
+                var idle = sm.states.Select(s => s.state).First(s => s.name == "Idle");
+                var walk = sm.states.Select(s => s.state).First(s => s.name == "Walk");
+                var run = sm.states.Select(s => s.state).First(s => s.name == "Run");
+                Assert.That(sm.defaultState, Is.EqualTo(idle), "[Baby_Manticore] 디폴트=Idle 유지(bone_N 기존 계약)");
+                Assert.That(idle.motion, Is.EqualTo(
+                        AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Resources/Animation/MonsterClips/Baby_Manticore_horse_walk.asset")),
+                    "[Baby_Manticore] Idle 모션=기존 리타깃 walk 유지(§0 기존 walk/run 계약)");
+                Assert.That(death.transitions, Is.Empty, "[Baby_Manticore] Death는 최종 상태");
+                foreach (var src in new[] { idle, walk, run })
+                {
+                    AssertTriggerTransition(src, "Death", "Death", "Baby_Manticore");
+                    AssertTriggerTransition(src, "Hit", "Hit", "Baby_Manticore");
+                    AssertTriggerTransition(src, "Roar", "Roar", "Baby_Manticore");
+                }
+                AssertExitToIdle(hit, "Baby_Manticore", "Hit");
+                AssertExitToIdle(roar, "Baby_Manticore", "Roar");
+            }
+
+            // Swamp_Alligator/Fantasy_Rabbit(deer 소스): Hit 상태(리타깃 적용분). Idle/디폴트 기존 계약 유지.
+            foreach (var m in new[] { "Swamp_Alligator", "Fantasy_Rabbit" })
+            {
+                var hitClip = LoadPhaseEClip($"{m}_deer_startled_left");
+                if (hitClip == null) continue; // 리타깃 제외 종 — 기존 walk/run 유지(§0 보고 대상)
+                var ac = LoadCtrl(m);
+                Assert.That(ac, Is.Not.Null, $"[{m}] 컨트롤러 로드 실패");
+                var sm = ac.layers[0].stateMachine;
+                AssertPhaseETriggerParams(ac, m, "Hit");
+                AssertNoTriggerParam(ac, m, "Roar"); // deer 세트에는 포효 클립 없음
+                var hit = AssertPhaseEState(sm, "Hit", $"{m}_deer_startled_left", m);
+                AssertLoop(hit, $"{m}_deer_startled_left", false, m);
+                var idle = sm.states.Select(s => s.state).First(s => s.name == "Idle");
+                var walk = sm.states.Select(s => s.state).First(s => s.name == "Walk");
+                var run = sm.states.Select(s => s.state).First(s => s.name == "Run");
+                foreach (var src in new[] { idle, walk, run })
+                    AssertTriggerTransition(src, "Hit", "Hit", m);
+                AssertExitToIdle(hit, m, "Hit");
+            }
+        }
+
+        [Test]
+        public void PhaseE_TriggerHitRoar_Constants_GuardAndRecording()
+        {
+            // §5 — HitParam/RoarParam 상수 계약(기존 Speed/Attack/Death와 동일 스타일)
+            Assert.That(MonsterClipAnimator.HitParam, Is.EqualTo("Hit"));
+            Assert.That(MonsterClipAnimator.RoarParam, Is.EqualTo("Roar"));
+
+            // 컨트롤러 부재 — no-op(무해, 기록 없음)
+            var go = Spawn("Monster_stone_golem_00001");
+            var comp = go.AddComponent<MonsterClipAnimator>();
+            Assert.That(comp.TryAttachController(), Is.False, "스폰형 이름 매칭 실패.");
+            Assert.DoesNotThrow(() => comp.TriggerHit(), "컨트롤러 부재 상태 피격 요청 무해.");
+            Assert.DoesNotThrow(() => comp.TriggerRoar(), "컨트롤러 부재 상태 포효 요청 무해.");
+            Assert.That(comp.LastTriggerRequested, Is.Null, "SetTrigger 경로 미실행.");
+
+            // 컨트롤러 존재 + 파라미터 존재(Phase E 확장분) — 기록 + SetTrigger 경로
+            var go2 = Spawn("Mossy_Stone_Golem");
+            var comp2 = go2.AddComponent<MonsterClipAnimator>();
+            Assert.That(comp2.TryAttachController(), Is.True);
+            comp2.TriggerHit();
+            Assert.That(comp2.LastTriggerRequested, Is.EqualTo("Hit"), "TriggerHit SetTrigger 경로 실행(§4).");
+            comp2.TriggerRoar();
+            Assert.That(comp2.LastTriggerRequested, Is.EqualTo("Roar"), "TriggerRoar SetTrigger 경로 실행(§4).");
+
+            // 파라미터 부재 컨트롤러 — Roar no-op(Salamander는 Roar 클립 미보유 → 파라미터 없음 → no-op 계약)
+            var go3 = Spawn("Fiery_Baby_Salamander");
+            var comp3 = go3.AddComponent<MonsterClipAnimator>();
+            Assert.That(comp3.TryAttachController(), Is.True);
+            comp3.TriggerRoar();
+            Assert.That(comp3.LastTriggerRequested, Is.Null, "Roar 파라미터 부재 컨트롤러 — no-op(기록 없음).");
+        }
+
+        [Test]
+        public void PhaseE_DamageHook_HitAnimSpamGate_1point5s()
+        {
+            // §5 — 피격 스팸 방지: 1.5s 내 2회 데미지 → TriggerHit SetTrigger 1회만(public 계약 관찰).
+            var go = Spawn("Mossy_Stone_Golem");
+            var comp = go.AddComponent<MonsterClipAnimator>();
+            Assert.That(comp.TryAttachController(), Is.True, "컨트롤러 부착(Hit 파라미터 보유).");
+            var ai = go.AddComponent<AnimalAI>();
+            // EditMode 규약 — Start 미호출로 _currentHP=0. 히트 훅 관찰을 위해 HP만 확보(리플렉션 — 기존 선례 계열).
+            typeof(AnimalAI).GetField("_currentHP", BindingFlags.NonPublic | BindingFlags.Instance)
+                ?.SetValue(ai, 10f);
+
+            Assert.That(ai.CanTriggerHitAnim, Is.True, "초기 게이트 열림(마지막 발화 없음).");
+            ai.TakeDamage(1f, Vector3.zero);
+            Assert.That(comp.LastTriggerRequested, Is.EqualTo("Hit"), "첫 데미지 → TriggerHit SetTrigger 경로(§4).");
+            Assert.That(ai.CanTriggerHitAnim, Is.False, "발화 직후 1.5s 게이트 닫힘(인스턴스 간격 계약 — 정적 금지).");
+
+            ai.TakeDamage(1f, Vector3.zero); // 게이트 닫힘 → 발화 억제
+            Assert.That(ai.CanTriggerHitAnim, Is.False,
+                "1.5s 내 재피격 — 게이트 유지(2회차 SetTrigger 미발생).");
+            Assert.That(comp.LastTriggerRequested, Is.EqualTo("Hit"),
+                "마지막 발화는 여전히 1회차(억제된 히트는 기록 갱신 없음).");
+        }
+
+        [Test]
+        public void PhaseE_AggroAlert_TriggersRoarOnEntry()
+        {
+            // §4 — MonsterAggroSystem Alert 진입(공격받은 개체 + 주변 합세 개체) → TriggerRoar 1회.
+            var attacker = Spawn("AttackerDummy");
+            var go1 = Spawn("Mossy_Stone_Golem");
+            var comp1 = go1.AddComponent<MonsterClipAnimator>();
+            Assert.That(comp1.TryAttachController(), Is.True);
+            var ai1 = go1.AddComponent<AnimalAI>();
+
+            var go2 = Spawn("Mossy_Stone_Golem"); // 같은 종(기본 _monsterId=rabbit 동일) — 합세 대상
+            var comp2 = go2.AddComponent<MonsterClipAnimator>();
+            Assert.That(comp2.TryAttachController(), Is.True);
+            var ai2 = go2.AddComponent<AnimalAI>();
+
+            var sys = MonsterAggroSystem.Instance;
+            sys.RegisterMonster(ai1);
+            sys.RegisterMonster(ai2);
+
+            Assert.DoesNotThrow(() => sys.NotifyAttack(go1, attacker),
+                "NotifyAttack 전체 경로(포효 훅 포함) 무해 실행.");
+
+            Assert.That(comp1.LastTriggerRequested, Is.EqualTo("Roar"),
+                "공격받은 개체 Alert 진입 → TriggerRoar SetTrigger 경로(§4).");
+            Assert.That(comp2.LastTriggerRequested, Is.EqualTo("Roar"),
+                "주변 합세 개체 Alert 진입 → TriggerRoar SetTrigger 경로(§4).");
         }
     }
 }

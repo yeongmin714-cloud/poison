@@ -6,6 +6,8 @@ using ProjectName.Core;
 using ProjectName.Core.Data;
 // [2026-09-14(50차)] 2족 절차 애니 연결 — IVelocityProvider/ProceduralAnimationController 참조용
 using ProjectName.Systems.Animation.Procedural;
+// [Phase E 풍성화 — 614 위임서 §4] 피격 애니 훅 — MonsterClipAnimator.TriggerHit 호출용
+using ProjectName.Systems.Animation;
 #pragma warning disable 0414
 
 namespace ProjectName.Systems
@@ -78,6 +80,10 @@ namespace ProjectName.Systems
 
         // Rig animation
         private RigAnimationController _rigAnim;
+
+        // [6.13 후속] 특수형(6종 절차 몬스터) 러지 디스패치용 캐시 — 스폰러 후속 부착 대응으로
+        // 사용처(TryAttack)에서 null 재해석 폴백을 둔다.
+        private SpecialCreatureAnimator _specialAnim;
         private AnimationRiggingSetup _rigSetup;
 
         // [2026-09-14(49차)] 4족 절차 애니메이션 연결 — AI 이동 속도를 애니에 피드(다리 미동작 수리).
@@ -183,6 +189,10 @@ namespace ProjectName.Systems
             // Rig animation setup — only for rigged GLB models with actual Animator controller
             _rigAnim = GetComponent<RigAnimationController>();
             _rigSetup = GetComponent<AnimationRiggingSetup>();
+
+            // [6.13 후속] 특수형(6종 절차 몬스터) 러지 애니메이터 캐시 — 스폰러 후속 부착 시
+            // TryAttack 사용처의 null 재해석 폴백으로 커버한다.
+            _specialAnim = GetComponent<SpecialCreatureAnimator>();
 
             // Animator가 있고 실제 controller가 있는 경우에만 RigAnimationController 추가
             if (_rigAnim == null)
@@ -769,24 +779,38 @@ namespace ProjectName.Systems
             _lastAttackTime = Time.time;
 
             // 애니메이션: Attack
-            if (_rigAnim != null)
+            // [6.13 후속] 특수형(6종 절차 몬스터) 러지 우선 디스패치 — 이 블록(애니 디스패치)만 수정.
+            // SpecialCreatureAnimator 보유 시 TriggerLunge() 성공(true)이면 아래 rig/quad/경고 분기 전부 스킵.
+            // false(러지 쿨다운 중 재공격)여도 특수형은 rig/quad가 모두 없어 기존 경고 경로로 떨어지면
+            // 재공격마다 스팸 → 특수형 보유 시 경고 억제 가드(기존 분기 진입은 특수형 미보유일 때만).
+            // 러지는 시각 전용 오버레이 — 데미지는 아래 텔레그래프 파이프라인(예고 0.5s 후 타격) 계약 그대로.
+            // 타이밍 실측: 텔레그래프 데미지 = TryAttack 후 0.5s, 러지 타격 모먼트 = SwingEnd(0.6875)×0.8s
+            // = 0.55s — 50ms 차이는 시각 동기 오차로 허용(균형 계약 보존: 데미지 파이프라인 재배선 없음).
+            if (_specialAnim == null) _specialAnim = GetComponent<SpecialCreatureAnimator>(); // 지연 재해석(스폰러 후속 부착 대응)
+            bool specialHandled = _specialAnim != null && _specialAnim.TriggerLunge();
+            if (!specialHandled && _specialAnim == null)
             {
-                _rigAnim.SetState(AnimationState.Attack);
-            }
-            else
-            {
-                // 4족 몬스터: QuadrupedProceduralAnimation.RequestAttack() 시도
-                var quadAnim = GetComponent<QuadrupedProceduralAnimation>();
-                if (quadAnim != null)
+                // ── 기존 분기(특수형 미보유 몬스터 — 16종 클립/기존 몬스터 계약 무변경) ──
+                if (_rigAnim != null)
                 {
-                    quadAnim.RequestAttack();
+                    _rigAnim.SetState(AnimationState.Attack);
                 }
                 else
                 {
-                    // 애니메이션 컨트롤러 없는 몬스터 — 공격 모션 누락 가능
-                    Debug.LogWarning($"[AnimalAI] ⚠️ {_monsterId}: RigAnimationController/QuadrupedProceduralAnimation 없음 → 공격 애니메이션 미출력");
+                    // 4족 몬스터: QuadrupedProceduralAnimation.RequestAttack() 시도
+                    var quadAnim = GetComponent<QuadrupedProceduralAnimation>();
+                    if (quadAnim != null)
+                    {
+                        quadAnim.RequestAttack();
+                    }
+                    else
+                    {
+                        // 애니메이션 컨트롤러 없는 몬스터 — 공격 모션 누락 가능
+                        Debug.LogWarning($"[AnimalAI] ⚠️ {_monsterId}: RigAnimationController/QuadrupedProceduralAnimation 없음 → 공격 애니메이션 미출력");
+                    }
                 }
             }
+            // else: 특수형 보유 — 러지 발동 성공(디스패치 완료) 또는 쿨다운 중(조용히 생략, 경고 스팸 억제).
 
             // 🐉 MonsterSkillSystem: 스킬이 있는 몬스터는 스킬 우선 사용
             if (MonsterSkillSystem.Instance != null)
@@ -1248,6 +1272,15 @@ namespace ProjectName.Systems
             return damageable;
         }
 
+        // [Phase E 풍성화 — 614 위임서 §4] 피격 애니 훅 게이트 — 몬스터별 최소 간격.
+        // 반드시 인스턴스 필드(정적 금지 — 개체별 스팸 방지 계약). 발화 시점만 기록(억제된 히트는 간격 연장 안 함).
+        internal const float HitAnimMinInterval = 1.5f;
+        private float _lastHitAnimTime = -999f;
+
+        /// <summary>[Phase E] 피격 애니(TriggerHit) 발화 가능 여부 — 마지막 발화 후 HitAnimMinInterval 경과.
+        /// 스팸 방지 게이트의 public 관찰 계약(테스트가 SetTrigger 발화 횟수를 간접 검증하는 유일한 창구).</summary>
+        public bool CanTriggerHitAnim => Time.time - _lastHitAnimTime >= HitAnimMinInterval;
+
         /// <summary>
         /// IDamageable.TakeDamage 구현 — 데미지 + 타격 반응 + 사망 처리
         /// 플레이어 공격에 의해 데미지 받음
@@ -1261,6 +1294,18 @@ namespace ProjectName.Systems
 
             _currentHP -= amount;
             Debug.Log($"{MonsterDatabase.Get(_monsterId)?.displayName ?? _monsterId}가(이) {amount} 데미지! HP={_currentHP}/{_maxHP}");
+
+            // === [Phase E 풍성화 — 614 위임서 §4] 피격 애니메이션 훅 ===
+            // MonsterClipAnimator.TriggerHit → 컨트롤러 Hit 상태(Idle/Walk/Run 어디서든 트리거 수신).
+            //  · 스팸 방지: 몬스터별 최소 간격 1.5s(인스턴스 필드 — 정적 금지 계약). 게이트 닫힌 히트는 무시.
+            //  · 사망 중(IsDead) 발화 금지 — 진입부 _isDead 가드 + 치명타(HP<=0)는 Death 표현 우선으로 Hit 미발화.
+            //  · 컴포넌트 부재 종(절차 애니 6종 등)은 no-op(TriggerHit 내부 가드 — 경고 스팸 없음).
+            if (_currentHP > 0 && CanTriggerHitAnim)
+            {
+                _lastHitAnimTime = Time.time;
+                var hitClipAnim = GetComponent<MonsterClipAnimator>();
+                if (hitClipAnim != null) hitClipAnim.TriggerHit();
+            }
 
             // === G2-04: 카메라 타격 이펙트 ===
             // FX 체인 격리: 이펙트 예외가 아래 사망 판정(Die()) 도달을 차단하지 않도록 감쌈.

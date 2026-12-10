@@ -246,8 +246,8 @@ namespace ProjectName.Tests.EditMode
                 "쿨다운 상수 = 러지 총 진행시간 + 휴식 0.4s(= 1.2s) 유도식 핀");
             Assert.That(s, Does.Contain("if (_lungeTimer < 0f && Time.time - _lastLungeTime > LungeCooldown)"),
                 "발동 가드: 러지 비활성 + 쿨다운 경과 2중 조건 — 쿨다운 내 2연속 호출은 상태 변경 없음");
-            Assert.That(s, Does.Contain("public void TriggerLunge()"),
-                "TriggerLunge public API 계약(CreatureAttackModules.cs 헤더 지정 이름)");
+            Assert.That(s, Does.Contain("public bool TriggerLunge()"),
+                "TriggerLunge public API 계약(CreatureAttackModules.cs 헤더 지정 이름) — [6.13 후속] bool 반환 계약");
         }
 
         [Test]
@@ -259,6 +259,86 @@ namespace ProjectName.Tests.EditMode
                 "None이 아니면 모듈 경로 디스패치(기존 49차 스위치 앞 분기)");
             Assert.That(s, Does.Contain("UpdateLunge();"),
                 "러지 오버레이 — 모듈/기존 모션 적용 후 호출");
+        }
+
+        [Test]
+        public void TriggerLunge_CooldownBoolContract_FirstTrueThenFalse()
+        {
+            // [6.13 후속] bool 반환 계약 갱신: 첫 호출 true(발동 성공) / 직후 재호출 false(러지 활성 중 — 연타 차단).
+            var go = new GameObject("TestLungeBool");
+            try
+            {
+                SpecialCreatureAnimator anim = go.AddComponent<SpecialCreatureAnimator>();
+                Assert.That(anim.TriggerLunge(), Is.True, "첫 발동 — 성공 true");
+                Assert.That(anim.TriggerLunge(), Is.False, "러지 활성 중 재발동 — false");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void LungeStrike_FiresExactlyOncePerLunge_AtStrikeWindowEntry()
+        {
+            // [6.13 후속] AdvanceLunge 주입 진행으로 LungeStrike 계약 검증 — 리플렉션 금지, Play 의존 금지.
+            // 타격 창 = phase01 ∈ [SwingEnd-0.06, SwingEnd) = 시간 [0.502, 0.55)s — 0.1s 스텝으로는
+            // 창을 건너뛰므로(0.5→0.6 샘플) 창을 복수 샘플로 통과시키는 0.01s 스텝을 사용한다
+            // (가드 없으면 다발 발화 → '러지당 정확히 1회' 검증 강도 확보).
+            var go = new GameObject("TestLungeStrike");
+            try
+            {
+                SpecialCreatureAnimator anim = go.AddComponent<SpecialCreatureAnimator>();
+                int fired = 0;
+                anim.LungeStrike += () => fired++;
+
+                // ── 러지 1회차 ──
+                Assert.That(anim.TriggerLunge(), Is.True, "러지 1회차 발동");
+
+                // Charge 구간(0~0.25s) — 타격 창 진입 전: 이벤트 0회 확인(미발화 구간 계약).
+                for (int i = 0; i < 5; i++) anim.AdvanceLunge(0.05f);   // 총 0.25s = ChargeEnd
+                Assert.That(fired, Is.EqualTo(0), "Charge 구간 — LungeStrike 미발화");
+
+                // Swing(타격 창 포함)+Recovery — 0.01s 스텝으로 창 [0.502, 0.55)s를 복수 샘플로 통과,
+                // 총 0.25 + 0.60 = 0.85s > 0.8s(TotalDuration) 완주.
+                for (int i = 0; i < 60; i++) anim.AdvanceLunge(0.01f);
+                Assert.That(fired, Is.EqualTo(1), "타격 창 통과 — 러지 1회당 정확히 1회 발화");
+
+                // 완주 후 잔여 진행 + 쿨다운 내 재발동 시도 — 추가 발화 없음.
+                for (int i = 0; i < 2; i++) anim.AdvanceLunge(0.1f);
+                Assert.That(anim.TriggerLunge(), Is.False, "완주 직후 재발동 — 쿨다운 내 false");
+                Assert.That(fired, Is.EqualTo(1), "완주 후 — 무발화 유지");
+
+                // ── 러지 2회차(러지당 1회 계약 — 시작 시 가드 리셋 검증) ──
+                // EditMode는 Time.time이 진행하지 않아 쿨다운 경과 대기가 불가 → ForTest 시임으로 리셋
+                // (리플렉션 금지 계약 대안). 창 통과 진행은 1회차와 동일.
+                anim.ResetLungeCooldownForTest();
+                Assert.That(anim.TriggerLunge(), Is.True, "쿨다운 리셋 후 재발동 — true");
+                for (int i = 0; i < 5; i++) anim.AdvanceLunge(0.05f);
+                Assert.That(fired, Is.EqualTo(1), "러지 2회차 Charge 구간 — 여전히 1회");
+                for (int i = 0; i < 60; i++) anim.AdvanceLunge(0.01f);
+                Assert.That(fired, Is.EqualTo(2), "러지 2회차 — 다시 정확히 1회(러지당 1회 계약)");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void LungeStrikeHook_SourcePinned()
+        {
+            // [6.13 후속] 히트 훅 + 테스트 시임 시그니처 컴파일 계약 핀(기존 SourcePinned 스타일 준용).
+            string s = ReadAnimator();
+            Assert.That(s, Does.Contain("public event System.Action LungeStrike;"), "히트 훅 이벤트 계약");
+            Assert.That(s, Does.Contain("if (CreatureAttackMath.IsStrikeMoment(phase01) && !_strikeFired)"),
+                "창 진입 상승 에지 + 1회 발화 가드 조건");
+            Assert.That(s, Does.Contain("_strikeFired = true;"), "가드 선행 — 이벤트 1회 보장");
+            Assert.That(s, Does.Contain("LungeStrike?.Invoke();"), "이벤트 발화");
+            Assert.That(s, Does.Contain("_strikeFired = false;"), "러지 시작 시 가드 리셋(러지당 1회)");
+            Assert.That(s, Does.Contain("internal void AdvanceLunge(float deltaTime)"),
+                "테스트 시임 — deltaTime 주입(Time 의존 제거)");
+            Assert.That(s, Does.Contain("AdvanceLunge(Time.deltaTime);"), "UpdateLunge는 시임 위임만");
         }
     }
 }

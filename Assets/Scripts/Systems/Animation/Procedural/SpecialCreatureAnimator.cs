@@ -73,6 +73,10 @@ namespace ProjectName.Systems.Animation.Procedural
         // 마지막 발동 시각(Time.time) — 쿨다운 = 러지 총 진행 + 휴식 0.4s. 초기값 -999로 첫 발동 항상 허용.
         float _lastLungeTime = -999f;
 
+        // ── [6.13 후속] 러지 히트 훅 상태 — LungeStrike 1회 발화 가드.
+        // 러지 시작(TriggerLunge 성공) 시 false 리셋, 타격 모먼트 창 진입 상승 에지에서 정확히 1회 발화.
+        bool _strikeFired;
+
         // ── [6.13 확장] 머리 스냅용 본 캐시(러지 공격) — 본 부재 시 null로 스냅 생략.
         Transform _head;
         Quaternion _headBaseRot;
@@ -535,34 +539,62 @@ namespace ProjectName.Systems.Animation.Procedural
         public static readonly float LungeCooldown = CreatureAttackMath.TotalDuration + 0.4f;
 
         /// <summary>
+        /// [6.13 후속] 러지 타격 훅 — 러지 1회당 정확히 1회, 타격 모먼트 창(IsStrikeMoment, phase01 ∈
+        /// [SwingEnd-0.06, SwingEnd)) 진입 상승 에지에서 발화. 히트 이펙트/사운드 등 소비자 연결용
+        /// 이벤트 계약(시각 전용 — 데미지 파이프라인과 무관, 텔레그래프 0.5s 데미지 계약 유지).
+        /// </summary>
+        public event System.Action LungeStrike;
+
+        /// <summary>
         /// [6.13 확장] 러지 공격 발동(public API — CreatureAttackModules.cs 헤더 지정 계약).
+        /// [6.13 후속] 반환 계약 변경: 발동 성공 true / 쿨다운 중·이미 활성 false(AnimalAI 특수형 분기 판단용).
         /// 러지 비활성 중 && 쿨다운 경과 시에만 발동. 연타로 이전 러지가 끊기지 않도록 비활성 조건 필수.
         /// </summary>
-        public void TriggerLunge()
+        public bool TriggerLunge()
         {
             if (_lungeTimer < 0f && Time.time - _lastLungeTime > LungeCooldown)
             {
                 _lungeTimer = 0f;
                 _lastLungeTime = Time.time;
+                _strikeFired = false; // [6.13 후속] 러지당 1회 계약 — 시작 시 히트 발화 가드 리셋
+                return true;
             }
+            return false;
         }
+
+        /// <summary>[6.13 후속] EditMode 테스트 전용 시임 — Time.time이 진행하지 않는 에디트 모드에서
+        /// '러지당 1회' 계약 재검증용 쿨다운 리셋(리플렉션 금지 계약 대안, ResetThrustCooldownForTest 선례 준용).
+        /// 런타임 호출 금지 — 쿨다운 기준 시각을 초기 센티널(-999)로 되돌린다.</summary>
+        internal void ResetLungeCooldownForTest() => _lastLungeTime = -999f;
 
         /// <summary>
         /// [6.13 확장] 러지 진행 오버레이 — 모듈/기존 모션 적용 '후' 호출(Update 흐름 계약).
         /// 러지 활성 중 몸 위치의 최종 소유자로 _body.localPosition을 마지막에 쓴다.
-        /// 단일 소스 = CreatureAttackMath(LungeForward/Crouch/HeadSnapDeg/IsStrikeMoment/TotalDuration).
+        /// [6.13 후속] Time 의존 제거 시임 — 본체는 AdvanceLunge(deltaTime) 위임만 수행.
         /// </summary>
         void UpdateLunge()
         {
+            AdvanceLunge(Time.deltaTime);
+        }
+
+        /// <summary>
+        /// [6.13 후속] 러지 진행 본체 — deltaTime 주입(Time 의존 제거, EditMode 테스트 시임).
+        /// internal 접근은 ProjectName.Systems → ProjectName.Tests.EditMode InternalsVisibleTo
+        /// (동일 어셈블리 기존 선언 선례: NPCDialogueAdapter.cs/PlayerStatusEffectSystem.cs/HorseGaitSynth.cs).
+        /// 단일 소스 = CreatureAttackMath(LungeForward/Crouch/HeadSnapDeg/IsStrikeMoment/TotalDuration).
+        /// </summary>
+        internal void AdvanceLunge(float deltaTime)
+        {
             if (_lungeTimer < 0f) return;
 
-            _lungeTimer += Time.deltaTime;
+            _lungeTimer += deltaTime;
             float phase01 = _lungeTimer / CreatureAttackMath.TotalDuration;
 
             if (phase01 >= 1f)
             {
                 // 종료 — 바디/머리 base 원복 + 비활성화
-                if (!_bodyIsSelf) _body.localPosition = _bodyBasePos;
+                // (_body null 가드: EditMode 시임에서는 Start/CacheBody 미호출 — 런타임 경로는 Start에서 항상 캐시)
+                if (_body != null && !_bodyIsSelf) _body.localPosition = _bodyBasePos;
                 if (_head != null) _head.localRotation = _headBaseRot;
                 _lungeTimer = -1f;
                 return;
@@ -570,7 +602,7 @@ namespace ProjectName.Systems.Animation.Procedural
 
             // 전방 러지 — 자식 바디만(_bodyIsSelf면 위치 쓰기 금지 → 머리 스냅만 적용).
             // 전방 벡터: 루트 forward를 바디 부모 로컬로 변환(루트 transform 쓰기 없음).
-            if (!_bodyIsSelf && _body.parent != null)
+            if (_body != null && !_bodyIsSelf && _body.parent != null)
             {
                 Vector3 fwdLocal = _body.parent.InverseTransformDirection(transform.forward);
                 _body.localPosition = _bodyBasePos
@@ -583,8 +615,14 @@ namespace ProjectName.Systems.Animation.Procedural
             if (_head != null)
                 _head.localRotation = _headBaseRot * Quaternion.Euler(CreatureAttackMath.HeadSnapDeg(phase01), 0f, 0f);
 
-            // [후속 훅 위치] IsStrikeMoment — phase01 ∈ [SwingEnd-0.06, SwingEnd) 프레임에서
-            // 히트 판정 콜백 연결 예정(이번 라운드는 훅 없음 — 마킹만).
+            // [6.13 후속] 히트 훅 — 타격 모먼트 창(IsStrikeMoment, phase01 ∈ [SwingEnd-0.06, SwingEnd))
+            // 진입 상승 에지에서 러지 1회당 정확히 1회 발화. 60fps에서 창은 약 3프레임 — 가드 플래그로 1회 보장.
+            // 시각 전용 이벤트 계약(데미지는 텔레그래프 0.5s 계약 그대로 — 파이프라인 재배선 없음).
+            if (CreatureAttackMath.IsStrikeMoment(phase01) && !_strikeFired)
+            {
+                _strikeFired = true;
+                LungeStrike?.Invoke();
+            }
         }
 
         // ════════════════════════ 캐싱 / 정리 (49차) ════════════════════════
