@@ -86,6 +86,19 @@ namespace ProjectName.Systems
         /// <summary>인스턴스 파괴 예약 시간 (고정).</summary>
         private const float DESTROY_AFTER = 3f;
 
+        /// <summary>[618차 B2] Free Slash 반원 전방 돌출 깊이 — 에셋 파티클 발화 좌표가 원점 뒤(로컬 -Z)로
+        /// 1.12m 퍼짐(arcbounds618.log [ArcProbe618] 파티클 0.15s 시뮬 결합 min.z=-1.120 실측). 진행 방향
+        /// 오프셋으로 소비(몸 안쪽 반원 → 바깥쪽 반원). 스타일라이즈드 폴백 경로도 동일 상수 공용.</summary>
+        private const float ArcForwardBulgeDepth = 1.12f;
+
+        /// <summary>[618차 B2] 전방 오프셋 마진 — 돌출분 제거 후 여유.</summary>
+        private const float ArcForwardClearMargin = 0.05f;
+
+        /// <summary>[618차 B3] 반원 볼록 방향 Yaw 보정 — 에셋 반원이 로컬 -X(좌)로 볼록(파티클 실측 편측
+        /// arcbounds618.log)이므로 LookRotation(dir) 후 월드 Y 회전으로 볼록을 타겟 방향으로 정렬.
+        /// Play 프레임 판정 후 0/90/180 트림 대상(618차 계획 §1). 스타일라이즈드 폴백 경로 무수정.</summary>
+        private const float SlashArcYawDegrees = 90f;
+
         /// <summary>
         /// [2026-09-12 스트로크 미러 플립] 사용자 실측(테스트 영상 4): 빌보드 정면 뷰에서도 아크 진행이
         /// 좌우 반대로(우→좌) 읽힘 → X 미러로 스트로크 방향 플립(쿼드 로컬 X 반전 = 아크 진행 좌우 반전).
@@ -422,9 +435,22 @@ namespace ProjectName.Systems
                     if (Mathf.Abs(roll) > 0.01f)
                         instance.transform.Rotate(0f, 0f, roll, Space.Self);
 
+                    // ④-2 [618차 B3] 반원 볼록 방향 보정 — Free Slash 에셋의 반원은 로컬 -X(좌)로 볼록
+                    //   (arcbounds618.log 파티클 실측: X -1.732~0.000 편측, Z ±1.1 대칭)라 LookRotation(dir)만으론
+                    //   볼록이 타겟을 향하지 않는다(사용자 Play 피드백: 반원이 플레이어 쪽으로 향함).
+                    //   수리: 롤 적용 후 월드 Y +90° — 볼록(-X)이 타겟 방향(+Z)으로 정렬. 상수 트림 규격
+                    //   (Play 프레임 판정 후 0/90/180 조정 — 618차 계획 §1).
+                    instance.transform.Rotate(0f, SlashArcYawDegrees, 0f, Space.World);
+
                     // ⑤ 스케일 — 사거리 기반 동적 스케일 (스타일라이즈드와 동일: RangeOf * 0.15f, 클램프 0.3~0.7)
                     float scale = Mathf.Clamp(RangeOf(WeaponEquipManager.CurrentType) * 0.15f, 0.3f, 0.7f);
                     instance.transform.localScale = Vector3.one * scale;
+
+                    // [618차 B2] 반원 전방 정렬 — Free Slash 파티클 발자국이 원점 뒤(로컬 -Z) 1.12m까지 퍼져
+                    //   (arcbounds618.log [ArcProbe618] 결합 min.z=-1.120 — 파티클 0.15s 시뮬 실측) 스폰 원점(무기 팁)
+                    //   기준 몸 안쪽에 반원이 생긴다(사용자 Play 피드백). 수리: 진행 방향으로 돌출분×스케일+마진 만큼
+                    //   밀어 아크 전체를 몸 밖(바깥쪽 반원)으로. 회전/롤/스케일 계약 무수정 — 위치 보정만.
+                    instance.transform.position += dir * (ArcForwardBulgeDepth * scale + ArcForwardClearMargin);
 
                     // [수정] 색상 흰색 고정 (stageTint 무시)
                     TintParticles(instance, CoreTint, 0.1f);

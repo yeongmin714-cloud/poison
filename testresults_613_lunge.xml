@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="23" result="Passed" total="23" passed="23" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.4892084">
+  <test-suite type="TestSuite" id="1000" name="포이즌" fullname="포이즌" runstate="Runnable" testcasecount="3444" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.489208" total="23" passed="23" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="4914" name="ProjectName.Tests.EditMode.dll" fullname="C:/Unity/code/Library/ScriptAssemblies/ProjectName.Tests.EditMode.dll" runstate="Runnable" testcasecount="3413" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.385988" total="23" passed="23" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="11196" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="4915" name="ProjectName" fullname="ProjectName" runstate="Runnable" testcasecount="3404" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.270591" total="23" passed="23" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="4916" name="Tests" fullname="ProjectName.Tests" runstate="Runnable" testcasecount="3404" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.225056" total="23" passed="23" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="4917" name="EditMode" fullname="ProjectName.Tests.EditMode" runstate="Runnable" testcasecount="3213" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.175819" total="23" passed="23" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="4247" name="SpecialCreatureModuleDispatchTests" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.092823" total="23" passed="23" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="4259" name="AttackDuration_Constants_Pinned" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.AttackDuration_Constants_Pinned" methodname="AttackDuration_Constants_Pinned" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="746028414" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.018172" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4257" name="BlobScaleY_ZeroAmp_IsAlwaysNeutral" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.BlobScaleY_ZeroAmp_IsAlwaysNeutral" methodname="BlobScaleY_ZeroAmp_IsAlwaysNeutral" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="1698282277" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.000946" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4258" name="BlobXZScaleY_IsVolumePreservingInverseSqrt" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.BlobXZScaleY_IsVolumePreservingInverseSqrt" methodname="BlobXZScaleY_IsVolumePreservingInverseSqrt" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="1044343789" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.000626" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4263" name="ClamOpenAmount_CycleBoundary_IsContinuous" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.ClamOpenAmount_CycleBoundary_IsContinuous" methodname="ClamOpenAmount_CycleBoundary_IsContinuous" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="1350446705" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.000514" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4264" name="ComponentContract_AddComponent_ApplyCreatureModule_NoException" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.ComponentContract_AddComponent_ApplyCreatureModule_NoException" methodname="ComponentContract_AddComponent_ApplyCreatureModule_NoException" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="1096490434" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.019552" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4265" name="ComponentContract_TriggerLunge_NoException" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.ComponentContract_TriggerLunge_NoException" methodname="ComponentContract_TriggerLunge_NoException" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="1578104521" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.001725" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4256" name="CrawlLegPhaseDeg_EightLegs_SameSideAdjacentPhaseGap_IsOneQuarterCycle" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.CrawlLegPhaseDeg_EightLegs_SameSideAdjacentPhaseGap_IsOneQuarterCycle" methodname="CrawlLegPhaseDeg_EightLegs_SameSideAdjacentPhaseGap_IsOneQuarterCycle" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="465344164" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.000550" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4255" name="CrawlLegPhaseDeg_SixLegs_SameSideAdjacentPhaseGap_IsOneThirdCycle" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.CrawlLegPhaseDeg_SixLegs_SameSideAdjacentPhaseGap_IsOneThirdCycle" methodname="CrawlLegPhaseDeg_SixLegs_SameSideAdjacentPhaseGap_IsOneThirdCycle" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="756791174" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.000284" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4254" name="CrawlLegPhaseDeg_ZeroLegCount_ReturnsFinite_NoNaN" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.CrawlLegPhaseDeg_ZeroLegCount_ReturnsFinite_NoNaN" methodname="CrawlLegPhaseDeg_ZeroLegCount_ReturnsFinite_NoNaN" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="940056515" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.000578" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4262" name="IsStrikeMoment_TrueOnlyWithinStrikeWindow" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.IsStrikeMoment_TrueOnlyWithinStrikeWindow" methodname="IsStrikeMoment_TrueOnlyWithinStrikeWindow" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="1820562290" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.000810" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4260" name="LungeForward_BoundaryContinuity_NoJumps" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.LungeForward_BoundaryContinuity_NoJumps" methodname="LungeForward_BoundaryContinuity_NoJumps" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="387678816" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.003689" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4261" name="LungeForward_TrajectoryExtremes_Pinned" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.LungeForward_TrajectoryExtremes_Pinned" methodname="LungeForward_TrajectoryExtremes_Pinned" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="228017458" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.000625" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4269" name="LungeStrike_FiresExactlyOncePerLunge_AtStrikeWindowEntry" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.LungeStrike_FiresExactlyOncePerLunge_AtStrikeWindowEntry" methodname="LungeStrike_FiresExactlyOncePerLunge_AtStrikeWindowEntry" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="1398858019" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.002271" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4270" name="LungeStrikeHook_SourcePinned" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.LungeStrikeHook_SourcePinned" methodname="LungeStrikeHook_SourcePinned" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="1489413555" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.011235" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4252" name="Router_ClamFamily_ResolveToClam" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.Router_ClamFamily_ResolveToClam" methodname="Router_ClamFamily_ResolveToClam" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="369396070" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.001637" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4251" name="Router_FlyingFamily_ResolveToFlap" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.Router_FlyingFamily_ResolveToFlap" methodname="Router_FlyingFamily_ResolveToFlap" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="1210543246" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.000264" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4250" name="Router_SlimeFamily_ResolveToBlob" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.Router_SlimeFamily_ResolveToBlob" methodname="Router_SlimeFamily_ResolveToBlob" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="1390593963" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.000172" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4249" name="Router_SnakeFamily_ResolveToSlither" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.Router_SnakeFamily_ResolveToSlither" methodname="Router_SnakeFamily_ResolveToSlither" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="1692549324" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.000255" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4248" name="Router_SpiderFamily_ResolveToCrawl" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.Router_SpiderFamily_ResolveToCrawl" methodname="Router_SpiderFamily_ResolveToCrawl" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="693614820" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.000207" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4253" name="Router_UnregisteredIds_ResolveToNone" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.Router_UnregisteredIds_ResolveToNone" methodname="Router_UnregisteredIds_ResolveToNone" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="1872250231" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.000198" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4268" name="TriggerLunge_CooldownBoolContract_FirstTrueThenFalse" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.TriggerLunge_CooldownBoolContract_FirstTrueThenFalse" methodname="TriggerLunge_CooldownBoolContract_FirstTrueThenFalse" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="230178218" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.000641" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4266" name="TriggerLunge_CooldownContract_SourcePinned" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.TriggerLunge_CooldownContract_SourcePinned" methodname="TriggerLunge_CooldownContract_SourcePinned" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="1581829483" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.003791" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="4267" name="Update_DispatchOrder_SourcePinned" fullname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests.Update_DispatchOrder_SourcePinned" methodname="Update_DispatchOrder_SourcePinned" classname="ProjectName.Tests.EditMode.SpecialCreatureModuleDispatchTests" runstate="Runnable" seed="908959848" result="Passed" start-time="2026-12-10 14:34:59Z" end-time="2026-12-10 14:34:59Z" duration="0.001888" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[Saving results to: C:/Users/korea/AppData/LocalLow/DefaultCompany/포이즌\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

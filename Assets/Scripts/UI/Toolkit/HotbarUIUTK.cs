@@ -51,7 +51,7 @@ namespace ProjectName.UI.Toolkit
         private const float SlotGap     = 19.2f;
         private const float FigmaLeft   = 630f;     // [144차 P8-HB #14] 629.6 → 630 — QuickSlotsHUD 23:68 ax 원문 정합
         private const float FigmaTop    = 861.6f;
-        private const float FigmaWidth  = 902.4f;
+        internal const float FigmaWidth  = 902.4f;   // [618차] private→internal 개방 — HUDUTK 게이지 호스트가 핫바 좌측 엣지 상대 배치에 소비(값 무변경)
         private const float FigmaHeight = 124.8f;
 
         // [144차 P8-HB] Figma 진실색 — docs/figma_truth_144/hud__23_6.json 원문.

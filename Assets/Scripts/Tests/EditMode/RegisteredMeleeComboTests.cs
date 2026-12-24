@@ -27,8 +27,12 @@ namespace ProjectName.Tests.EditMode
             var state = System.Text.RegularExpressions.Regex.Match(controller,
                 @"(?s)m_Name: WeaponCombo\r?\n  m_Speed: 4(?:\.0)?.*?m_Motion: \{fileID: [^,]+, guid: ([0-9a-f]{32})");
             Assert.That(state.Success, Is.True, "The single WeaponCombo Animator state must bind an authored clip.");
+            // [617차] 의도보존 주석 — 이 계약은 검 5타 세그먼트화로 '정당 진화'했다: 클릭 1~2는 여전히 원본
+            // Weapon_Combo_2 클립(cf0d6240…)을 공유 분절로 재생하므로 guid 단언 자체는 무수정이며, 클릭 3~5만
+            // VARCO 신규 3클립 전용 스테이트(WeaponComboStage3/4/5)로 분리된다. 테스트 바디 재작성 금지 계약
+            // (스펙 §2) 준수 — expected 문자열만 갱신한다.
             Assert.That(state.Groups[1].Value, Is.EqualTo("cf0d62405fd723f4094948a660129696"),
-                "All Sword click-count segments must play the same Weapon_Combo_2 clip.");
+                "Clicks 1-2 keep the legacy Weapon_Combo_2 clip; clicks 3-5 play dedicated VARCO stage clips [617차].");
         }
 
         [Test]

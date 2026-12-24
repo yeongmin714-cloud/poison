@@ -436,7 +436,14 @@ namespace ProjectName.UI.Toolkit
             //   transformOrigin(0,0)+scale=k라서 스케일 후 시각 높이 = GaugeSize*k → 시각 하단이 화면 하단에서 24px 위에 고정.
             //   anchorY는 등배수 k 산출에만 사용(게이지 Y 배치에는 미사용).
             // 하단 고정 앵커는 사용자 요구(캡처 간 세로 편차 제거) — Figma 캔버스 y=855.2 좌표 규약과 의도적 차이(계획 v2 Phase 2 기록).
-            _gaugeHost.style.left = 306.4f * anchorX;
+            // [618차 A] 게이지 호스트 X = 핫바 시각 좌측 엣지 상대 배치 — [273차 D1] 핫바 화면 중앙 정렬
+            //   (HotbarUIUTK.ApplyFigmaBounds L901 산식)으로 좌측 슬롯이 (1920 기준) X 508.8에 왔는데,
+            //   기존 306.4 분율 앵커 게이지는 오른쪽 끝이 606이라 **~97px 겹침**(사용자 Play 피드백).
+            //   수리: 핫바 왼쪽 − 게이지 호스트 폭 − 간격 24px → 어느 해상도서도 겹침 0. 극협폭 클램프 8px.
+            //   스케일(k)/하단 앵커(Y) 무수정 — HudBottomAnchorTests top 계약 유지.
+            float gaugeHostWidth = (GaugeSize * 2f + GaugeGap) * k;
+            float hotbarVisualLeft = (rootSize.x - HotbarUIUTK.FigmaWidth * k) * 0.5f;
+            _gaugeHost.style.left = Mathf.Max(8f, hotbarVisualLeft - gaugeHostWidth - 24f);
             _gaugeHost.style.top = rootSize.y - GaugeSize * k - GaugeBottomMarginPx;
             // [2026-10-11 26차 arc 수리] 호스트 transform.scale 폐지 → 레이아웃 등비 확대.
             //   배경이미지 층(스택)은 스택 루트의 transform.scale이 담당(이미지는 스케일 정상),

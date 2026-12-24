@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using UnityEditor;
 using UnityEngine;
 using UnityEditor.Compilation;
@@ -32,3 +33,4 @@ public class TestCompile
         Debug.Log("Compilation requested for detailed check");
     }
 }
+#endif

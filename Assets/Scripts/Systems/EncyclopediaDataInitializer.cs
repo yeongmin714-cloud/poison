@@ -26,7 +26,9 @@ namespace ProjectName.Systems
         /// 초기 데이터베이스를 생성합니다.
         /// 기존 파일이 있으면 덮어쓰지 않습니다.
         /// </summary>
+#if UNITY_EDITOR
         [UnityEditor.MenuItem("Tools/Encyclopedia/Generate Initial Data")]
+#endif
         public static void GenerateDatabase()
         {
 #if UNITY_EDITOR

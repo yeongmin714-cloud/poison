@@ -73,11 +73,11 @@ namespace ProjectName.Tests.EditMode
                 "클립 분절 수학(플레이백 한도)은 레거시 2 고정 — 핀 테스트 0.5/1.0 한도 무플립.");
         }
 
-        // ── ② 무기별 체인 테이블 — Fist=3/Sword=5/Spear=2/Bow=0, 폴백=3 ──
+        // ── ② 무기별 체인 테이블 — Fist=3/Sword=5/Spear=5(618차 사용자 승인 창 5타 확장)/Bow=0, 폴백=3 ──
 
         [TestCase(WeaponType.Fist, 3)]
         [TestCase(WeaponType.Sword, 5)]
-        [TestCase(WeaponType.Spear, 2)]
+        [TestCase(WeaponType.Spear, 5)]   // [618차] 2→5 진화 — 창 클릭3~5 SpearComboStage3/4/5 스테이지 신설(사용자 승인)
         [TestCase(WeaponType.Bow, 0)]
         public void WeaponMeleeChainTable_MapsEachWeaponChain(WeaponType weaponType, int expectedChain)
         {

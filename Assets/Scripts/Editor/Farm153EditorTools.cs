@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using System;
 using System.IO;
 using System.Linq;
@@ -294,3 +295,4 @@ namespace ProjectName.EditorTools
         }
     }
 }
+#endif

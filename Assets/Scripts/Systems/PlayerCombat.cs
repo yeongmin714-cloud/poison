@@ -219,7 +219,7 @@ namespace ProjectName.Systems
             _lastAttackTime = Time.time;   // 쿨다운 개시 — 무기별 attackSpeed 계약 존중(지상 공격과 동일 게이트)
 
             IDamageable target = FindTargetInCursorDirection();
-            if (target == null) target = MeleeSweepFallback();
+            if (target == null) target = FindAirborneSweepTarget();   // [616차 T1.3] 공중 전용 수평 우선 스윕 — 지상 스윕은 3D 거리라 상승 고도가 사거리를 갉아먹어 빈 스윙(어젯밤 4/4 근거)
             if (target != null && target.IsAlive && !IsOwnSoldier(target))
             {
                 _currentTarget = target;
@@ -2405,6 +2405,44 @@ namespace ProjectName.Systems
                 if (dist < closestDist)
                 {
                     closestDist = dist;
+                    closest = dmg;
+                }
+            }
+            return closest;
+        }
+
+        /// <summary>
+        /// [616차 T1.3] 점프공격 공중 전용 타겟 스윕 — 수평 거리 우선 판정.
+        /// 지상 MeleeSweepFallback은 3D 거리판정이라 상승 고도(1.5~3m)가 사거리를 그대로 갉아먹어
+        /// 어젯밤 점프공격 4/4 빈 스윙(런타임 로그). 커서 레이 미스 후 수평 거리로 재판정한다.
+        /// 세로 허용 4m, 사거리 = 무기 사거리 ×1.6(최소 4m) — 점프 다이브 공격 성격에 맞춘 확장.
+        /// </summary>
+        private IDamageable FindAirborneSweepTarget()
+        {
+            float sweepRange = Mathf.Max(_currentWeapon != null ? _currentWeapon.range : 2f, 2.5f) * 1.6f;
+            Collider[] overlaps = Physics.OverlapSphere(transform.position, sweepRange, _targetLayers);
+
+            IDamageable closest = null;
+            float closestDist = Mathf.Infinity;
+            Vector3 origin = transform.position;
+            foreach (var col in overlaps)
+            {
+                IDamageable dmg = col.GetComponentInParent<IDamageable>();
+                if (dmg == null || !dmg.IsAlive) continue;
+
+                MonoBehaviour dmgBehaviour = dmg as MonoBehaviour;
+                if (dmgBehaviour == null) continue;
+                // 자기 자신(플레이어) 제외 — MeleeSweepFallback 동일 계약
+                if (dmgBehaviour.GetComponent<PlayerHealth>() != null && dmgBehaviour.transform == transform) continue;
+
+                Vector3 tp = dmgBehaviour.transform.position;
+                float verticalGap = Mathf.Abs(tp.y - origin.y);
+                if (verticalGap > 4f) continue;   // 점프 체공 상한 밖 대상 제외(상공 비행류 오인 방지)
+
+                float horizontal = new Vector2(tp.x - origin.x, tp.z - origin.z).magnitude;
+                if (horizontal < closestDist)
+                {
+                    closestDist = horizontal;
                     closest = dmg;
                 }
             }

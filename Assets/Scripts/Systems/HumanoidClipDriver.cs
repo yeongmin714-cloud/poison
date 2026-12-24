@@ -98,6 +98,45 @@ namespace ProjectName.Systems
             return Decision.Playing;
         }
 
+        /// <summary>
+        /// [617차] 세그먼트 창 일반화 판정 — 5타 체인 전용 경로. normalizedTime은 '현재 재생 스테이트 로컬' normT이고,
+        /// segmentWindowEnd는 그 스테이트 안에서 현재 세그먼트의 창 끝(스테이트 로컬)이다. 레거시 Evaluate(3인자)의
+        /// accepted/_maxClicks 산식·Hold 경계·리와인드 버그 계약(275차: 세션 시작 시 state machine 재생성,
+        /// accepted/maxClicks 일치)을 세그먼트 창으로 일반화한 것 — 레거시 Evaluate는 무수정(핀테스트 소유).
+        /// pendingFollowupStages &gt; 0 = 수용됐으나 미재생 후속 세그먼트 존재 → 만료-Exit를 억제해 큐된 스윙을 보존한다
+        /// (클릭 3~5는 이전 스윙 완료 후 순차 재생 — 0.85s 클릭 창 만료가 스윙을 중단시키지 않는다).
+        /// </summary>
+        public Decision EvaluateFor(float now, float normalizedTime, float clickWindow, float segmentWindowEnd, int pendingFollowupStages)
+        {
+            if (!_active) return Decision.Inactive;
+            DidExitBecauseFollowupWindowExpired = false;
+            bool hasPendingFollowupStages = pendingFollowupStages > 0;
+            if (!hasPendingFollowupStages && _acceptedClicks == _maxClicks && normalizedTime >= segmentWindowEnd)   // 전체 수용 시 세그먼트 창 종료 판정
+            {
+                _active = false;
+                return Decision.Exit;
+            }
+            if (!hasPendingFollowupStages && _acceptedClicks < _maxClicks + 1 && now - _lastClickTime >= clickWindow
+                && normalizedTime >= segmentWindowEnd - 0.001f)
+            {
+                _active = false;
+                DidExitBecauseFollowupWindowExpired = true;
+                return Decision.Exit;
+            }
+            if (_resumePending)
+            {
+                _resumePending = false;
+                return Decision.Resume;
+            }
+
+            if (normalizedTime >= segmentWindowEnd)
+            {
+                _holding = true;
+                return Decision.Hold;
+            }
+            return Decision.Playing;
+        }
+
         public void Reset()
         {
             _acceptedClicks = 0;
@@ -188,13 +227,13 @@ namespace ProjectName.Systems
 
         // ═════════ [275차 B3] 무기별 근접 콤보 체인 테이블 — 클릭 수용 상한 단일 소스 ═════════
         // 그립테이블(WeaponEquipManager._gripTable)/LegacySwingImpactTable 패턴 준수 — 타입 테이블 + 미등록 폴백.
-        // Fist=3(현 3타 계약 유지), Sword=5(275차 5타 확장 — MaxMeleeComboClicks 상한), Spear=2(스피어 별계 —
-        // AttackThrust 오프너+WeaponCombo 팔로업 총 2클릭 상한 보존), Bow=0(근접 콤보 미진입 — ArcheryShot 단일 경로).
+        // Fist=3(현 3타 계약 유지), Sword=5(275차 5타 확장 — MaxMeleeComboClicks 상한), Spear=5([618차] 창 5타 확장 —
+        // 클릭1~2 별계(AttackThrust 오프너+WeaponCombo 팔로업) 보존 + 클릭3~5 SpearComboStage3/4/5 스테이지), Bow=0(근접 콤보 미진입 — ArcheryShot 단일 경로).
         internal static readonly Dictionary<WeaponType, int> WeaponMeleeChainTable = new Dictionary<WeaponType, int>
         {
             { WeaponType.Fist, 3 },
             { WeaponType.Sword, 5 },
-            { WeaponType.Spear, 2 },
+            { WeaponType.Spear, 5 },   // [618차] 창 5타 — 사용자 승인 확장(클릭1~2 별계 수학 무수정 + 클릭3~5 스테이지 체인)
             { WeaponType.Bow, 0 },
         };
 
@@ -207,6 +246,102 @@ namespace ProjectName.Systems
             return WeaponMeleeChainTable.TryGetValue(weaponType, out var clicks) && clicks >= 0
                 ? clicks
                 : MeleeChainClicksFallback;
+        }
+
+        // ═════════ [617차] 검 5타 세그먼트 테이블 — 세그먼트 = (스테이트명, 스테이트 로컬 창, 임팩트) 단일 소스 ═════════
+        // LegacySwingImpactTable/WeaponMeleeChainTable 패턴 준수 — 타입 테이블 + 미등록 폴백(레거시 공유 클립 경로 유지).
+        // · 클릭 1~2 = WeaponCombo 원본 2스윙 분절 — 레거시 2클릭 수학(경계 0.5/1.0·스트라이크 (seg-1+0.32)/2)을
+        //   GetMeleeComboStrikeNormalizedTime(핀테스트 소유)으로 그대로 소비. 현행 maxClicks=5의 1/5·2/5 경계를
+        //   1/2·2/2로 회복(스윙 중간 잘림 경직 616차 확정 결함의 근원 제거 — 275차 단일 클립 5등분 폐지).
+        // · 클릭 3~5 = VARCO 신규 3클립 전용 스테이트(1클립=1클릭) — Combo5Clip617Wiring 임포터 절단으로
+        //   스윙창=[0,1] 정규화, 임팩트 NT는 probe617 실측 스윙 정점의 절단 창 로컬 값(TestOutput/wire617.log 근거행).
+        /// <summary>[617차] 단일 세그먼트 스펙 — 스테이트명 + 스테이트 로컬 normT 창[WindowStart, WindowEnd] + 스윙 정점(임팩트) normT.
+        /// 공유 스테이트 세그먼트(클릭 1~2)는 창이 스테이트 로컬 축의 절대 구간이며, 전용 스테이트(3~5)는 창이 [0,1] 전체다.</summary>
+        internal readonly struct MeleeSegmentSpec
+        {
+            public readonly string StateName;
+            public readonly float WindowStart;
+            public readonly float WindowEnd;
+            public readonly float ImpactNormT;
+
+            public MeleeSegmentSpec(string stateName, float windowStart, float windowEnd, float impactNormT)
+            {
+                StateName = stateName;
+                WindowStart = windowStart;
+                WindowEnd = windowEnd;
+                ImpactNormT = impactNormT;
+            }
+        }
+
+        internal static readonly Dictionary<WeaponType, MeleeSegmentSpec[]> WeaponMeleeSegmentTable = new Dictionary<WeaponType, MeleeSegmentSpec[]>
+        {
+            {
+                WeaponType.Sword, new[]
+                {
+                    new MeleeSegmentSpec(MeleeComboStateName, 0f, 0.5f, GetMeleeComboStrikeNormalizedTime(1)),   // 클릭1 — 레거시 스윙1 [0, 0.5]
+                    new MeleeSegmentSpec(MeleeComboStateName, 0.5f, 1f, GetMeleeComboStrikeNormalizedTime(2)),   // 클릭2 — 레거시 스윙2 [0.5, 1.0]
+                    new MeleeSegmentSpec("WeaponComboStage3", 0f, 1f, Stage3ImpactNormT),   // VARCO sword_slash(절단 1.45s)
+                    new MeleeSegmentSpec("WeaponComboStage4", 0f, 1f, Stage4ImpactNormT),   // VARCO spin_sword_attack08(절단 4.50s)
+                    new MeleeSegmentSpec("WeaponComboStage5", 0f, 1f, Stage5ImpactNormT),   // VARCO rising_sword_slash(절단 2.45s)
+                }
+            },
+        };
+
+        /// <summary>[617차→618차 P3] VARCO 3클립 스윙 정점 — probe618 실측(절단 후 클립 로컬 NT)으로 재산정.
+        /// 618차 절단 현황(probe618.log [Probe618-SUMMARY]): sword_slash len=4.717s 정점 0.78s(NT=0.164),
+        /// spin_sword_attack08 len=5.833s **첫 버스트 정점 0.63s(NT=0.107)** — 버스트 2건(스윙1 [0.00~3.95] 정점 0.63s /
+        /// 스윙2 [4.80~4.95] 정점 4.93s=NT 0.844) 중 클릭 4타의 스윙 정점은 첫 버스트 기준(지시서 §확정원인),
+        /// rising_sword_slash len=2.879s 정점 2.83s(NT=0.981). 617차 초기값(0.710/0.284/0.380)은 구절단 창 기준이라 폐기.
+        /// 근거 행: TestOutput/probe618.log L1128/L1157/L1186([SWORD] 절단 후 길이=… 창로컬 NT=…).</summary>
+        internal const float Stage3ImpactNormT = 0.164f;
+        internal const float Stage4ImpactNormT = 0.107f;
+        internal const float Stage5ImpactNormT = 0.981f;
+
+        /// <summary>[618차 P3] 세그먼트 조기 전환 그레이스 — 임팩트(스윙 정점) 통과 후 최소 대여 normT.
+        /// 판정점 = ImpactNormT + 본 그레이스. 임팩트 전 조기 전환은 금지(스윙 끊김·데미지 유실 방지 — 지시서 P3-1).</summary>
+        internal const float ComboSegmentEarlySwitchGraceNormT = 0.05f;
+
+        // ═════════ [618차 P4] 창 스테이지 체인(클릭 3~5) — 별계 겹리형(MonitorSpearSequence 소유, 검 세그먼트 기계와 결합 0) ═════════
+        /// <summary>창 전용 스테이지 스테이트명 — SpearComboStage618Wiring 배선(Player_AC)과 1:1. 단위테스트 핀 대상.</summary>
+        internal static readonly string[] SpearStageStateNames = { "SpearComboStage3", "SpearComboStage4", "SpearComboStage5" };
+
+        /// <summary>[618차 P4] 창 스테이지 임팩트 — 절단 창 로컬 NT. 절단 규격 = [정점-0.7s, 정점+0.7s] 통일
+        /// (stab12 정점 1.93s→창 [1.20,2.60], spear_attack10 정점 6.03s→창 [5.30,6.70] — probe618.log [SPEAR] 근거),
+        /// stab11은 SpearComboStage618Wiring 자체 실측(동일 ±0.7s 규격). → 전 스테이지 임팩트 NT = 0.7/1.4 = 0.50 근방.</summary>
+        internal const float SpearStageImpactNormT = 0.52f;
+
+        /// <summary>창 스테이지별 임팩트 조회 — 미정의 스테이지는 폴백(0.50).</summary>
+        internal static float GetSpearStageImpactNormT(int stage)
+        {
+            return stage >= 3 && stage <= 5 ? SpearStageImpactNormT : 0.50f;
+        }
+
+        /// <summary>현재 재생 중 애니 상태가 창 스테이지면 상태명 반환, 아니면 null — MonitorSpearSequence 분기 소비.</summary>
+        internal static string GetSpearStageStateName(AnimatorStateInfo state)
+        {
+            for (int i = 0; i < SpearStageStateNames.Length; i++)
+            {
+                if (state.IsName(SpearStageStateNames[i])) return SpearStageStateNames[i];
+            }
+            return null;
+        }
+
+        /// <summary>[617차] 활성 무기의 세그먼트 스펙 조회 — 미등록 무기(주먹/창/활)는 false → 레거시 공유 클립 경로 유지
+        /// (Fist/Spear/Bow 체인 수학 변경 금지 계약의 게이트).</summary>
+        internal static bool TryGetMeleeSegmentSpecs(WeaponType weaponType, out MeleeSegmentSpec[] specs)
+        {
+            return WeaponMeleeSegmentTable.TryGetValue(weaponType, out specs) && specs != null && specs.Length > 0;
+        }
+
+        /// <summary>[617차] 현재 스테이트 → 세그먼트 인덱스(0 기반) — 미등록 스테이트는 false(전환/인터럽트 그레이스 경로).</summary>
+        internal static bool TryFindMeleeSegmentIndexFor(MeleeSegmentSpec[] specs, AnimatorStateInfo state, out int segIdx)
+        {
+            for (int i = 0; i < specs.Length; i++)
+            {
+                if (state.IsName(specs[i].StateName)) { segIdx = i; return true; }
+            }
+            segIdx = -1;
+            return false;
         }
 
         /// <summary>[무번호 45-SPEAR-TIMEGATE] 오프너 스윙 1 정점 — [166-B] 테이블(Spear[0]=0.30) 단일 소스.
@@ -235,6 +370,9 @@ namespace ProjectName.Systems
         }
 
         private int _comboStage;          // 0=inactive, 1..MaxMeleeComboClicks(5) = current registered Animator stage — [275차 B3] 1..3 확장
+        // [617차] 실제 재생 중 세그먼트(1 기반) — 세그먼트 모니터/만료 해소가 소비. _comboStage(수용 클릭 수,
+        // 큐 적재로 재생보다 앞설 수 있음)와 분리 — '큐된 미재생 세그먼트'와 '실제 재생 중 세그먼트' 구분 단일 소스.
+        private int _comboPlayingSegment;
         private readonly bool[] _stageHitResolved = new bool[MaxMeleeComboClicks];   // [275차 B3] 3→5 확장(수용 상한과 동일 크기 — TryResolveMeleeComboHit Length 계약)
         private readonly bool[] _stageVfxResolved = new bool[MaxMeleeComboClicks];   // [168-P1] 슬래시 VFX 조기발화 1회 가드 — _stageHitResolved 미러(리셋 동기) / [275차 B3] 3→5 확장
         private bool _expiredComboRestartAvailable;
@@ -242,6 +380,12 @@ namespace ProjectName.Systems
         private int _comboAcceptedClicks;
         private MeleeComboStateMachine _meleeCombo = new MeleeComboStateMachine(MeleeComboStateMachine.LegacyDefaultMaxClicks);   // [275차 수리] 오프너 개시 시 활성 체인으로 재생성(하단) — 초기값은 레거시 2(핀 테스트 계약)
         private int _spearAcceptedClicks;
+        // [618차 P4] 스테이지 체인(클릭 3~5) 상태 — 별계 필드군(검 세그먼트 기계와 무관).
+        private int _spearCurrentStage;          // 0=미진입, 3..5=SpearComboStageN 재생 중
+        private bool _spearStageQueued;          // 스윙 중 도착 클릭 — 정점 통과 후 모니터가 전환
+        private bool _spearStageHitResolved;     // 현재 스테이지 스윙 정점 해소(스테이지당 1회)
+        private bool _spearStageVfxResolved;     // 현재 스테이지 슬래시 조기발화 가드
+        private bool _spearFollowupEnded;        // 팔로업/스테이지 클립 끝 도달 — 체인 창 만료까지 논리 시퀀스 생존 홀드
         private float _spearOpenerAcceptedTime;
         private bool _spearOpenerHitResolved;
         private bool _spearFollowupHitResolved;
@@ -1089,6 +1233,7 @@ namespace ProjectName.Systems
                 || stateName == "Attack" || stateName == "AttackBase"
                 || stateName == "AttackCombo" || stateName == "AttackCombo2" || stateName == "AttackCombo3"
                 || stateName == "AttackCombo4" || stateName == "AttackCombo5"   // [275차 B3] 4/5타 등록명 계약 확장
+                || stateName == "WeaponComboStage3" || stateName == "WeaponComboStage4" || stateName == "WeaponComboStage5"   // [617차] VARCO 3클립 전용 스테이트 — 근접 계열 HitLight 면책 동일 적용
                 || stateName == "JumpAttack";   // [275차 B4] 점프공격 — 근접 계열 HitLight 면책 동일 적용
         }
 
@@ -1104,6 +1249,8 @@ namespace ProjectName.Systems
                 || state.IsName("Attack") || state.IsName("AttackBase")
                 || state.IsName("AttackCombo") || state.IsName("AttackCombo2") || state.IsName("AttackCombo3")
                 || state.IsName("AttackCombo4") || state.IsName("AttackCombo5")   // [275차 B3] 4/5타 등록 상태 보호 확장
+                || state.IsName("WeaponComboStage3") || state.IsName("WeaponComboStage4") || state.IsName("WeaponComboStage5")   // [617차] VARCO 3클립 전용 스테이트 — HitLight 면책 동일 적용
+                || state.IsName("SpearComboStage3") || state.IsName("SpearComboStage4") || state.IsName("SpearComboStage5")   // [618차 P4] 창 스테이지 — 근접 계열 HitLight 면책 동일 적용
                 || state.IsName("JumpAttack");   // [275차 B4] 점프공격 — 근접 계열 HitLight 면책 동일 적용
         }
 
@@ -1333,6 +1480,7 @@ namespace ProjectName.Systems
                     || stInfo.IsName(MeleeComboStateName) || stInfo.IsName("AttackCombo")
                     || stInfo.IsName("AttackCombo2") || stInfo.IsName("AttackCombo3")
                     || stInfo.IsName("AttackCombo4") || stInfo.IsName("AttackCombo5")   // [275차 B3] 4/5타 등록 상태 보호(Speed 홀드)
+                    || stInfo.IsName("WeaponComboStage3") || stInfo.IsName("WeaponComboStage4") || stInfo.IsName("WeaponComboStage5")   // [617차] VARCO 3클립 전용 스테이트 보호(Speed 홀드 — Idle/Walk 인터럽트 차단)
                     || stInfo.IsName("ArcheryShot") || stInfo.IsName("JumpAttack");     // [275차 B4] 점프공격 홀드
                 if (attackStateHold)
                 {
@@ -1388,6 +1536,12 @@ namespace ProjectName.Systems
                             _spearFollowupAuthorized = true;
                             _spearFollowupHitResolved = false;
                             _attackHoldUntil = Time.time + SpearFollowupClickWindow;   // [205차 배치B-1] 팔로업(WeaponCombo×3속도 ≈1.0s) 전 구간 Speed 0 홀드
+                        }
+                        else if (ShouldAcceptSpearStageClickAtDispatch(_spearAcceptedClicks, ActiveMeleeChainClicks,
+                            acceptedInputTime, _spearOpenerAcceptedTime))
+                        {
+                            // [618차 P4] 클릭 3~5 — 전용 SpearComboStage3/4/5 스테이지 수용(617 검 세그먼트 선례의 창판).
+                            AcceptSpearStageClick();
                         }
                         else
                         {
@@ -1587,6 +1741,22 @@ namespace ProjectName.Systems
         {
             if (_spearAcceptedClicks == 0) return;
 
+            // [618차 P4] 스테이지 세그먼트(클릭 3~5) 재생 중 — 본 판정기의 스테이지 분기가 소유(617 검 세그먼트 선례의 창판).
+            string spearStageState = GetSpearStageStateName(state);
+            if (spearStageState != null)
+            {
+                MonitorSpearStageSequence(state);
+                return;
+            }
+
+            // [618차 P4] 체인 홀드 만료 정리 — 팔로업/스테이지 클립 종료 후 체인 창(1.8s)까지 클릭이 없으면
+            // 논리 시퀀스만 정리(시각은 홀드 진입 시 이미 복귀 — 무영향).
+            if (_spearFollowupEnded && IsSpearSequenceExpired(true, _spearOpenerAcceptedTime, Time.time, SpearFollowupClickWindow))
+            {
+                ResetSpearSequence();
+                return;
+            }
+
             bool isOpenerState = state.IsName(SpearOpenerStateName);
             bool isFollowupState = state.IsName(MeleeComboStateName);
             bool isOpenerExitState = state.IsName(SpearOpenerExitStateName);
@@ -1653,7 +1823,7 @@ namespace ProjectName.Systems
                 return;
             }
 
-            if (!recentlyDispatched && ShouldResetInterruptedSpearSequence(_spearAcceptedClicks > 0,
+            if (!recentlyDispatched && !_spearFollowupEnded && ShouldResetInterruptedSpearSequence(_spearAcceptedClicks > 0,
                 _spearOpenerHitResolved, _spearFollowupAuthorized, _spearFollowupStarted,
                 isOpenerState || isOpenerExitState, isFollowupState))
             {
@@ -1692,10 +1862,27 @@ namespace ProjectName.Systems
                 _combat?.ResolveComboSwingHit(2);
                 FireComboSlash(2);
                 Debug.Log($"[Spear] WeaponCombo follow-up hit resolved normT={normalizedTime:F2}");
+                // [618차 P4] 스윙 중 도착 클릭3 큐 해소 — 정점 통과 후 스테이지 3 즉시 전환(지연 스위칭의 스테이지판).
+                if (_spearAcceptedClicks >= 3 && _spearStageQueued && _spearCurrentStage < 3)
+                {
+                    EnterSpearStage(3);
+                    return;
+                }
             }
 
             if (normalizedTime >= GetMeleeComboPlaybackLimit(2))
             {
+                // [618차 P4] 팔로업 클립 종료 — 체인 클릭 3~5 대기 홀드: 시각은 즉시 복귀(기존과 동일 화면),
+                // 논리 시퀀스는 체인 창(SpearFollowupClickWindow 1.8s)까지 생존해 쿨다운(1.5s) 리듬의 클릭3를 스테이지로 이어받는다.
+                if (_spearAcceptedClicks >= 2 && !IsSpearSequenceExpired(true, _spearOpenerAcceptedTime, Time.time, SpearFollowupClickWindow))
+                {
+                    if (!_spearFollowupEnded)
+                    {
+                        _spearFollowupEnded = true;
+                        CrossFadeSequenceExit();   // [237차 P2a] 시각 복귀 전용 — 리셋은 홀드 만료 시(모니터 헤드)
+                    }
+                    return;
+                }
                 CrossFadeSequenceExit();   // [237차 P2a] 활 스탠스 인지형 복귀 — 활 장착 중 종료는 BowIdle 복귀
                 ResetSpearSequence();
             }
@@ -1736,11 +1923,117 @@ namespace ProjectName.Systems
             _spearFollowupHitResolved = false;
             _spearFollowupAuthorized = false;
             _spearFollowupStarted = false;
+            // [618차 P4] 스테이지 체인 상태 동기 정리
+            _spearCurrentStage = 0;
+            _spearStageQueued = false;
+            _spearStageHitResolved = false;
+            _spearStageVfxResolved = false;
+            _spearFollowupEnded = false;
             // [무번호 47-P1] 시퀀스 은퇴 = 스윙 종료 — 흰 아크는 스윙 중에만 존재. 45차 실측: 상태 미진입
             //   경로에서는 콤보 종료(EndCombo)·레거시 상태 탈출 OFF가 영영 발화하지 않아 트레일이 이동/패링
             //   중에도 계속 방출됐다. 은퇴 지점에서 즉시 종료+아크 세틀(만료 샘플 페이드아웃).
             SetSwingTrailEmitting(false);
             AttackArcVFX.Settle();
+        }
+
+        // ─────────────── [618차 P4] 창 스테이지 체인(클릭 3~5) — 별계 겹리형 ───────────────
+
+        /// <summary>[618차 P4] 스테이지 클릭(3~5) 수용 판정기 — 정적 단위테스트 핀 대상.
+        /// 조건: 팔로업 승인 이후(수용 클릭 ≥2) · 체인 상한(Spear=5) 미도달 · 체인 창 내
+        /// (창 = SpearFollowupClickWindow 1.8s — 클릭2 승인·만료 재시작과 동일 창, 스테이지 수용 시 갱신).</summary>
+        private static bool ShouldAcceptSpearStageClickAtDispatch(int acceptedClicks, int chainClicks,
+            float acceptedInputTime, float lastAcceptTime)
+        {
+            return acceptedClicks >= 2 && acceptedClicks < Mathf.Max(2, chainClicks)
+                && acceptedInputTime - lastAcceptTime < SpearFollowupClickWindow - 0.0001f;
+        }
+
+        /// <summary>[618차 P4] 스테이지 클릭 수용 — 수용 클릭 3→SpearComboStage3, 4→Stage4, 5→Stage5.
+        /// 직전 스윙 정점이 이미 통과됐으면 즉시 전환(조기 전환 선례), 스윙 중이면 큐 적재 후 모니터가 정점 통과 시 전환.</summary>
+        private void AcceptSpearStageClick()
+        {
+            _spearAcceptedClicks = Mathf.Min(_spearAcceptedClicks + 1, MaxMeleeComboClicks);
+            _spearOpenerAcceptedTime = Time.time;   // 스테이지 간 만료 창 갱신(클릭2 승인 선례 동일)
+            _spearFollowupEnded = false;
+            bool previousResolved = _spearAcceptedClicks == 3 ? _spearFollowupHitResolved : _spearStageHitResolved;
+            if (previousResolved)
+            {
+                EnterSpearStage(_spearAcceptedClicks);
+            }
+            else
+            {
+                _spearStageQueued = true;   // 스윙 중 클릭 — 정점 통과 후 모니터 전환(617 지연 스위칭의 스테이지판)
+                _attackHoldUntil = Mathf.Max(_attackHoldUntil, Time.time + MeleeComboClickWindow);
+            }
+            _spearStateTransitionTime = Time.time;
+            Debug.Log($"[Combo] Spear stage accepted={_spearAcceptedClicks} queued={!previousResolved} → {SpearStageStateNames[_spearAcceptedClicks - 3]}");
+        }
+
+        /// <summary>[618차 P4] 스테이지 진입 — 전용 스테이트 직행 Play(트레일은 스위칭 시점 발화 — 617 계약 동일).</summary>
+        private void EnterSpearStage(int stage)
+        {
+            if (stage < 3 || stage > MaxMeleeComboClicks || _anim == null) return;
+            _spearCurrentStage = stage;
+            _spearStageQueued = false;
+            _spearStageHitResolved = false;
+            _spearStageVfxResolved = false;
+            _spearFollowupEnded = false;
+            _anim.Play(SpearStageStateNames[stage - 3], 0, 0f);
+            FireComboTrail(stage);
+            _attackHoldUntil = Mathf.Max(_attackHoldUntil, Time.time + MeleeComboClickWindow);
+            _spearStateTransitionTime = Time.time;
+            Debug.Log($"[HumanoidClipDriver] Spear stage 진입 stage={stage} → {SpearStageStateNames[stage - 3]}");
+        }
+
+        /// <summary>[618차 P4] 스테이지 세그먼트 모니터 — MonitorSpearSequence의 클릭 3~5 전용 분기
+        /// (617 MonitorMeleeComboSegmentFor 선례의 창판: 임팩트 해소 → 조기 전환/큐 해소 → 홀드/종료).</summary>
+        private void MonitorSpearStageSequence(AnimatorStateInfo state)
+        {
+            int stage = _spearCurrentStage;
+            if (stage < 3 || stage > MaxMeleeComboClicks) return;
+
+            float impact = GetSpearStageImpactNormT(stage);
+            float normT = Mathf.Max(0f, state.normalizedTime);
+
+            // 슬래시 조기발화 — 임팩트보다 Lead 선행 1회([168-P1] 규격의 스테이지판)
+            if (!_spearStageVfxResolved && normT >= Mathf.Max(0.02f, impact - ComboSlashVfxLeadNormT))
+            {
+                _spearStageVfxResolved = true;
+                FireComboSlash(stage);
+                Debug.Log($"[Combo] spear stage slash VFX early stage={stage} normT={normT:F2}");
+            }
+
+            // 스윙 정점(임팩트) 해소 — 1회
+            if (!_spearStageHitResolved && normT >= impact)
+            {
+                _spearStageHitResolved = true;
+                _combat?.ResolveComboSwingHit(stage);
+                Debug.Log($"[Spear] stage {stage} hit resolved normT={normT:F2}");
+            }
+
+            // 체인 전환 — 큐된 다음 클릭: 정점+그레이스 통과 시 즉시(618 검 수리 선례)
+            bool queuedFollowup = _spearStageQueued || _spearAcceptedClicks > stage;
+            if (queuedFollowup && _spearStageHitResolved && normT >= Mathf.Min(1f, impact + ComboSegmentEarlySwitchGraceNormT))
+            {
+                EnterSpearStage(stage + 1);
+                return;
+            }
+
+            // 홀드/종료 — 마지막 수용 스테이지 클립 끝: 체인 창 내 홀드(시각 복귀 1회), 만료 시 논리 정리
+            if (normT >= 1f && _spearAcceptedClicks <= stage)
+            {
+                if (!IsSpearSequenceExpired(true, _spearOpenerAcceptedTime, Time.time, SpearFollowupClickWindow))
+                {
+                    if (!_spearFollowupEnded)
+                    {
+                        _spearFollowupEnded = true;
+                        CrossFadeSequenceExit();   // 시각 복귀 전용 — 논리 시퀀스는 체인 창까지 생존
+                    }
+                    return;
+                }
+                CrossFadeSequenceExit();
+                ResetSpearSequence();
+            }
         }
 
         private static bool IsSpearSequenceExpired(bool sequenceActive, float openerTime, float now, float clickWindow)
@@ -1902,6 +2195,7 @@ namespace ProjectName.Systems
                 for (int i = 0; i < _stageVfxResolved.Length; i++) _stageVfxResolved[i] = false;   // [168-P1] VFX 미러 동기 리셋
                 _comboBufferedClicks = 0;
                 _comboAcceptedClicks = 1;
+                _comboPlayingSegment = 1;   // [617차] 오프너 = 세그먼트 1 재생 개시(레거시 무기도 동일 1 — 세그먼트 미소비 경로 무해)
                 _expiredComboRestartAvailable = false;
                 _comboStartTime = now;
                 // [275차 수리] 콤보 세션 개시 시 활성 체인(무기별)으로 상태머신 재생성 —
@@ -1924,7 +2218,23 @@ namespace ProjectName.Systems
                 _comboAcceptedClicks = _meleeCombo.AcceptedClicks;
                 _comboStage = _comboAcceptedClicks;
                 _comboBufferedClicks = _comboAcceptedClicks - 1;
-                FireComboTrail(_comboAcceptedClicks);
+                // [617차] 스윙 트레일 즉시 발화는 '현재 재생 스테이트 == 수용 세그먼트 스테이트'일 때만 —
+                // 클릭 1~2(공유 WeaponCombo 스테이트)는 수용 즉시 발화(레거시 계약), 클릭 3~5(전용
+                // WeaponComboStage3/4/5)는 수용 시점엔 큐 적재만 하고 트레일은 창 완료 스위칭 시점에 발화한다
+                // (MonitorMeleeComboSegmentFor 소유). 미등록 무기(세그먼트 테이블 없음)는 레거시 즉시 발화 그대로.
+                if (TryGetMeleeSegmentSpecs(WeaponEquipManager.CurrentType, out var acceptedSpecs))
+                {
+                    var acceptedSegment = acceptedSpecs[_comboAcceptedClicks - 1];
+                    if (_anim.GetCurrentAnimatorStateInfo(0).IsName(acceptedSegment.StateName))
+                    {
+                        _comboPlayingSegment = _comboAcceptedClicks;   // 동일 스테이트 세그먼트 진전 — 클립 연속 재생(전환 없음)
+                        FireComboTrail(_comboAcceptedClicks);
+                    }
+                }
+                else
+                {
+                    FireComboTrail(_comboAcceptedClicks);   // 레거시 경로(핀테스트 계약) — 수용 즉시 발화 무수정
+                }
                 _attackHoldUntil = Mathf.Max(_attackHoldUntil, now + MeleeComboClickWindow);
                 _pendingAcceptedAttackInputs--;
                 Debug.Log($"[Combo] Weapon_Combo_2 segment {_comboAcceptedClicks}/3 accepted; resume same clip");
@@ -1934,11 +2244,22 @@ namespace ProjectName.Systems
             if (_meleeCombo.IsFollowupWindowExpired(now, MeleeComboClickWindow))
             {
                 AnimatorStateInfo previousState = _anim.GetCurrentAnimatorStateInfo(0);
-                int previousSegment = _comboAcceptedClicks;
-                if (previousSegment > 0 && TryResolveMeleeComboHitFor(previousSegment,
-                    Mathf.Max(0f, previousState.normalizedTime), _stageHitResolved, ActiveMeleeChainClicks))
+                // [617차] 만료 해소 분기 — 세그먼트 등록 무기는 실제 재생 중 세그먼트만 임팩트 해소한다
+                // (TryResolveMeleeComboSegmentFor — 큐된 미재생 세그먼트는 해소 금지; 레거시 수학의
+                // 'accepted 클릭 = 재생 중' 가정을 세그먼트 모델에서 교정). 미등록 무기는 레거시 경로 그대로.
+                if (TryGetMeleeSegmentSpecs(WeaponEquipManager.CurrentType, out var expiringSpecs))
                 {
-                    _combat?.ResolveComboSwingHit(previousSegment);   // [168-P1] 데미지만 — VFX는 모니터 조기발화 소유(이중발화 방지)
+                    if (TryResolveMeleeComboSegmentFor(previousState, expiringSpecs, out int playingSegment))
+                        _combat?.ResolveComboSwingHit(playingSegment);   // 데미지만 — VFX는 모니터 조기발화 소유
+                }
+                else
+                {
+                    int previousSegment = _comboAcceptedClicks;
+                    if (previousSegment > 0 && TryResolveMeleeComboHitFor(previousSegment,
+                        Mathf.Max(0f, previousState.normalizedTime), _stageHitResolved, ActiveMeleeChainClicks))
+                    {
+                        _combat?.ResolveComboSwingHit(previousSegment);   // [168-P1] 데미지만 — VFX는 모니터 조기발화 소유(이중발화 방지)
+                    }
                 }
                 ResetInterruptedCombo("Weapon_Combo_2 follow-up window expired before accepted click dispatch", true);
                 return AcceptPlayerMeleeComboClick();
@@ -1986,6 +2307,11 @@ namespace ProjectName.Systems
         {
             if (_anim == null || _comboStage <= 0) return;
 
+            // [617차] 검 5타 세그먼트 분기 — 세그먼트 테이블 등록 무기(현재 Sword)는 신규 세그먼트 모니터가
+            // 소유하고 레거시 공유-클립 분기로 낙하시키지 않는다(1/5·2/5 잘림 경직 근원 제거). 미등록 무기
+            // (주먹/창/활 — WeaponMeleeSegmentTable 무등록)는 false → 아래 레거시 분기 그대로(무수정).
+            if (MonitorMeleeComboSegmentFor()) return;
+
             AnimatorStateInfo state = _anim.GetCurrentAnimatorStateInfo(0);
             if (state.IsName(MeleeComboStateName))
             {
@@ -2032,9 +2358,119 @@ namespace ProjectName.Systems
                 ResetInterruptedCombo("Weapon_Combo_2 interrupted or exited");
         }
 
+        /// <summary>
+        /// [617차] 검 5타 세그먼트 모니터 — WeaponMeleeSegmentTable 등록 무기(Sword) 전용 분기.
+        /// 세그먼트 = (스테이트명, 스테이트 로컬 창[WindowStart, WindowEnd], 임팩트 ImpactNormT).
+        /// ① VFX 조기발화 — 임계값 = max(창 시작+0.02, 임팩트−0.12) (레거시 조기발화 규격의 세그먼트 창 일반화).
+        /// ② 스트라이크 해소 — 창 내 임팩트 통과 1회 → ResolveComboSwingHit(segment).
+        /// ③ 큐 스위칭 — 수용됐으나 미재생 후속 세그먼트(큐)는 [618차 P3] 조기 전환: 임팩트(스윙 정점)+그레이스 통과 시
+        ///    창 완료 대기 없이 즉시 전환(기존 창 완료 전환은 임팩트 미통과 시 폴백). 전환은 _anim.Play(nextState,0,0f) +
+        ///    FireComboTrail(next) + _attackHoldUntil 연장.
+        ///    동일 스테이트 세그먼트(1↔2)는 클립 연속 재생 — Play/트레일 없이 창만 진전(트레일은 수용 시점 소유).
+        /// ④ 홀드 — EvaluateFor Decision.Hold → Play(state,0,winEnd) 창 끝 프리즈(레거시 리와인드 홀드 동형).
+        /// ⑤ 종료 — EvaluateFor Decision.Exit → 레거시 Exit 동형(CrossFadeSequenceExit + ResetInterruptedCombo).
+        /// 미등록 무기는 false 반환 → 레거시 MonitorMeleeComboClip 분기 그대로(핀테스트 계약 무수정).
+        /// </summary>
+        private bool MonitorMeleeComboSegmentFor()
+        {
+            if (!TryGetMeleeSegmentSpecs(WeaponEquipManager.CurrentType, out var specs)) return false;
+
+            AnimatorStateInfo state = _anim.GetCurrentAnimatorStateInfo(0);
+            if (!TryFindMeleeSegmentIndexFor(specs, state, out int _))
+            {
+                // 전환/인터럽트 그레이스 — 세그먼트 스테이트 이탈(AnyState 히트 등)은 레거시와 동일 0.15s 유예 후 리셋.
+                if (Time.time - _comboStartTime > 0.15f)
+                    ResetInterruptedCombo("Weapon_Combo_2 segment states interrupted or exited");
+                return true;   // 등록 무기 — 레거시 분기 미실행
+            }
+
+            int segment = Mathf.Clamp(_comboPlayingSegment, 1, specs.Length);
+            var spec = specs[segment - 1];
+            float normT = Mathf.Max(0f, state.normalizedTime);
+            int pendingFollowupStages = _comboAcceptedClicks - segment;   // 수용됐으나 미재생 후속 세그먼트(큐 적재량)
+
+            // ① 슬래시 VFX 조기발화 — 스트라이크(임팩트)보다 Lead(0.12) 선행 1회, 세그먼트 미개시 조기발화 차단 가드.
+            if (!_stageVfxResolved[segment - 1] && normT >= Mathf.Max(spec.WindowStart + 0.02f,
+                    spec.ImpactNormT - ComboSlashVfxLeadNormT))
+            {
+                _stageVfxResolved[segment - 1] = true;
+                FireComboSlash(segment);
+                Debug.Log($"[Combo] segment slash VFX early segment={segment} state={spec.StateName} normT={normT:F2}");
+            }
+
+            // ② 스트라이크 해소 — 세그먼트 창 내 임팩트(스윙 정점) 통과 1회.
+            if (!_stageHitResolved[segment - 1] && normT >= spec.ImpactNormT)
+            {
+                _stageHitResolved[segment - 1] = true;
+                _combat?.ResolveComboSwingHit(segment);   // 데미지만 — VFX는 상단 조기발화 소유(이중발화 방지)
+                Debug.Log($"[Combo] segment strike resolved segment={segment} state={spec.StateName} normT={normT:F2}");
+            }
+
+            // ③ 큐 스위칭 — [618차 P3] 조기 전환 신설: 큐(수용됐으나 미재생 후속 세그먼트)가 있고 임팩트(스윙 정점)
+            // +그레이스를 통과했으면 창 완료(normT>=WindowEnd) 대기 없이 즉시 다음 세그먼트 전환한다(기존 전환 블록 재사용).
+            // 판정점 = min(WindowEnd, ImpactNormT + ComboSegmentEarlySwitchGraceNormT) — 임팩트 전 조기 전환은 금지(스윙 끊김
+            // 방지)이며, 임팩트가 창 끝 이후인 세그먼트(예: Stage5 NT 0.981+0.05>1.0)는 기존 창 완료 시점 전환 경로가
+            // 그대로 폴백으로 존재한다(큐 있고 임팩트 미통과인 경우 — 지시서 P3-1 계약). 지연 스위칭의 수 초 정체 제거.
+            float switchNormT = Mathf.Min(spec.WindowEnd, spec.ImpactNormT + ComboSegmentEarlySwitchGraceNormT);
+            if (pendingFollowupStages > 0 && normT >= switchNormT)
+            {
+                int next = segment + 1;   // 큐는 순차 재생 — 항상 다음 세그먼트부터
+                var nextSpec = specs[next - 1];
+                _comboPlayingSegment = next;
+                if (!state.IsName(nextSpec.StateName))   // 전용 스테이트 세그먼트 진입(3→4→5)
+                {
+                    _anim.Play(nextSpec.StateName, 0, 0f);   // 조기/창완료 전환 — m_Transitions:[] 전면 드라이버 소유
+                    FireComboTrail(next);                     // 스윙 트레일 = 스위칭 시점 발화(수용 시점 아님)
+                    _attackHoldUntil = Mathf.Max(_attackHoldUntil, Time.time + MeleeComboClickWindow);   // 신규 세그먼트 전 구간 Speed 0 홀드 연장
+                }
+                // 동일 스테이트 세그먼트(1↔2)는 클립이 창을 연속 재생 중 — Play/트레일 없이 재생 세그먼트만 진전.
+                Debug.Log($"[Combo] segment switch {segment}->{next} state={nextSpec.StateName} normT={normT:F2} " +
+                    $"mode={(normT < spec.WindowEnd ? "조기(임팩트+그레이스)" : "창 완료")}");
+                return true;
+            }
+
+            // ④⑤ 홀드/종료 — 세그먼트 창 일반화 판정(레거시 Evaluate 계약의 EvaluateFor 위임 — 머신 무수정).
+            MeleeComboStateMachine.Decision decision = _meleeCombo.EvaluateFor(
+                Time.time, normT, MeleeComboClickWindow, spec.WindowEnd, pendingFollowupStages);
+            if (decision == MeleeComboStateMachine.Decision.Hold)
+            {
+                _anim.Play(spec.StateName, 0, spec.WindowEnd);   // 창 끝 프리즈 — 레거시 Play(state,0,boundary) 홀드 동형
+            }
+            else if (decision == MeleeComboStateMachine.Decision.Exit)
+            {
+                bool expired = _meleeCombo.DidExitBecauseFollowupWindowExpired;
+                CrossFadeSequenceExit();   // [237차 P2a] 활 스탠스 인지형 복귀 — 레거시 Exit 경로와 동일 소비
+                ResetInterruptedCombo(expired
+                    ? "Weapon_Combo_2 follow-up window expired"
+                    : "Weapon_Combo_2 completed", expired);
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// [617차] 만료 분기 세그먼트 해소 — '실제 재생 중' 세그먼트만 임팩트 해소한다. 재생 중 판정은
+        /// ①재생 스테이트가 해당 세그먼트 스펙의 스테이트명과 일치하고 ②스테이트 로컬 normT가 임팩트를
+        /// 통과했을 때만. 큐됐으나 미재생 세그먼트(_comboPlayingSegment 초과분)는 절대 해소 금지 —
+        /// 레거시 TryResolveMeleeComboHitFor가 전제한 'accepted 클릭 = 재생 중' 가정의 세그먼트 모델 교정.
+        /// </summary>
+        private bool TryResolveMeleeComboSegmentFor(AnimatorStateInfo state, MeleeSegmentSpec[] specs, out int resolvedSegment)
+        {
+            resolvedSegment = 0;
+            if (specs == null || specs.Length == 0) return false;
+            int segment = Mathf.Clamp(_comboPlayingSegment, 1, specs.Length);
+            var spec = specs[segment - 1];
+            if (!state.IsName(spec.StateName)) return false;   // 재생 스테이트 불일치 — 실제 재생 중 아님(큐/전환 중)
+            if (_stageHitResolved[segment - 1]) return false;
+            if (Mathf.Max(0f, state.normalizedTime) < spec.ImpactNormT) return false;
+            _stageHitResolved[segment - 1] = true;
+            resolvedSegment = segment;
+            return true;
+        }
+
         private void ResetInterruptedCombo(string reason, bool allowExpiredRestart = false)
         {
             _comboStage = 0;
+            _comboPlayingSegment = 0;   // [617차] 재생 세그먼트 추적 동기 리셋
             _comboBufferedClicks = 0;
             _comboAcceptedClicks = 0;
             _expiredComboRestartAvailable = allowExpiredRestart;

@@ -82,6 +82,7 @@ namespace ProjectName.Systems
         //   ②공백(균일) 프레임 가드 — 균일 RT는 렌더 결함이 아니라 센서 자체 결함이므로 보고 스킵
         private static bool _renderRequestBroken;
         private static bool _blankRtLogged;
+        private static bool _batchScanSkippedLogged;   // [620차] 배치모드 스킵 1회 로그 플래그
         private const int ScanW = 320;
         private const int ScanH = 180;
         private const int MagentaClusterPixels = 24;    // 320×180의 0.04% — 실측 마젠타 덩어리는 수백 px급
@@ -362,6 +363,21 @@ namespace ProjectName.Systems
         // 직접 탐지하고, 클러스터를 덮는 렌더러를 역산해 근원을 이름으로 보고하는 최종 관문.
         private static void ScreenScan()
         {
+            // [620차] 배치모드 화면 스캔 가드 — ScreenScan의 SubmitRenderRequest는 URP 전 파이프라인 렌더를
+            // 유발하고, 배치 QA 환경에서 스키박스 큐브맵 VB 생성 시 D3D12 버퍼 생성 실패
+            // (GfxDeviceD3D12 ReportResourceCreationError → CheckDeviceStatus → 네이티브 크래시)로 에디터가
+            // 강제 종료된다(12-24 v5 MainScene 프로브 probeCmain_unity.log 실측). 네이티브 크래시라 관리형
+            // try/catch로 불가 — 사전 차단만 가능. 배치 QA 환경에서는 화면 스캔을 스킵하고, 사용자 Play
+            // 세션(비배치)은 기존 계약 유지. 커버 경로: Sweep과 UrgentScan 두 호출처 모두.
+            if (Application.isBatchMode)
+            {
+                if (!_batchScanSkippedLogged)
+                {
+                    _batchScanSkippedLogged = true;
+                    Debug.Log("[620차] 배치모드 — 화면 픽셀 스캔 스킵(SubmitRenderRequest 기기 크래시 방지)");
+                }
+                return;
+            }
             if (_screenScanDisabled) return;   // [무번호 53] 1회 실패 후 자가 차단 — 스팸 방지
             if (_scanCam == null) _scanCam = Camera.main;
             if (_scanCam == null) return;

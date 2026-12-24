@@ -196,7 +196,7 @@ namespace ProjectName.Systems
             // Store initial fog/light values for transition targets
             _targetFogDensity = _clearFogDensity;
             _previousFogDensity = GetFogDensity();
-            if (_hasDirectionalLight)
+            if (_hasDirectionalLight && _directionalLight != null) // [619차] 참조 null 가드 병행 (Unity-null 플래그 잔존 방어)
             {
                 _targetLightIntensity = _clearLightIntensity;
                 _previousLightIntensity = _directionalLight.intensity;
@@ -221,7 +221,7 @@ namespace ProjectName.Systems
                     _previousFogDensity, _targetFogDensity, _transitionProgress));
 
                 // Lerp light intensity
-                if (_hasDirectionalLight)
+                if (_hasDirectionalLight && _directionalLight != null) // [619차] 참조 null 가드 병행
                 {
                     _directionalLight.intensity = Mathf.Lerp(
                         _previousLightIntensity, _targetLightIntensity, _transitionProgress);
@@ -284,7 +284,8 @@ namespace ProjectName.Systems
 
             // Set target values
             _previousFogDensity = GetFogDensity();
-            _previousLightIntensity = _hasDirectionalLight
+            // [619차] 참조 null 가드 병행 (Unity-null 플래그 잔존 방어)
+            _previousLightIntensity = _hasDirectionalLight && _directionalLight != null
                 ? _directionalLight.intensity
                 : 0f;
 
@@ -295,7 +296,7 @@ namespace ProjectName.Systems
         private void ApplyWeatherImmediate(WeatherType weather)
         {
             SetFogDensity(GetTargetFogDensity(weather));
-            if (_hasDirectionalLight)
+            if (_hasDirectionalLight && _directionalLight != null) // [619차] 참조 null 가드 병행
                 _directionalLight.intensity = GetTargetLightIntensity(weather);
             if (_windZone != null)
                 _windZone.windMain = weather == WeatherType.StrongWind ? _windZoneStrength : 0f;
@@ -327,7 +328,8 @@ namespace ProjectName.Systems
 
             // Store previous values for smooth transition
             _previousFogDensity = GetFogDensity();
-            _previousLightIntensity = _hasDirectionalLight
+            // [619차] 참조 null 가드 병행 (Unity-null 플래그 잔존 방어 — NRE 스팸 발화점)
+            _previousLightIntensity = _hasDirectionalLight && _directionalLight != null
                 ? _directionalLight.intensity
                 : 0f;
             _previousWeather = _currentWeather;

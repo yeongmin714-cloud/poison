@@ -1931,6 +1931,20 @@ namespace ProjectName.Systems
                 ai = go.AddComponent<AnimalAI>();
             ai.SetMonsterId(monsterId);
 
+            // [616차 T1.4] 절차애니 특수형 부착 — MonsterSpawner.CreateMonster(:536~543) 분기의 Test_10
+            // 스폰 경로 누락 수리. slime는 클립 미보유 6종 절차 몬스터로 Blob 모듈(스케일 펄스 + 이동 홉,
+            // CreatureLocomotionRouter "slime")이 보행 단일 소스인데, 본 경로는 부착 분기가 없어
+            // 걷기 애니가 전혀 출력되지 않았다(런타임 로그 [AnimalAI] ⚠️ slime 근거).
+            // rabbit/wolf는 4족 절차 경로(기존 그대로) — 특수형 부착 대상 아님.
+            if (monsterId == "slime")
+            {
+                var special = go.GetComponent<ProjectName.Systems.Animation.Procedural.SpecialCreatureAnimator>();
+                if (special == null)
+                    special = go.AddComponent<ProjectName.Systems.Animation.Procedural.SpecialCreatureAnimator>();
+                special.creatureType = ProjectName.Systems.Animation.Procedural.SpecialCreatureAnimator.CreatureType.Slime;
+                special.ApplyCreatureModule("slime");
+            }
+
             if (go.GetComponent<Collider>() == null)
             {
                 var col = go.AddComponent<BoxCollider>();
