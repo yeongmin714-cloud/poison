@@ -300,14 +300,14 @@ namespace ProjectName.UI.Toolkit
                 _figSpecialSection.style.position = Position.Absolute;
                 _figSpecialSection.style.left = 0f;   // [255차 P5-STATUS] 40.8→0 — 카드 기준 좌표(LeftZone 원점=패널로컬 x24 상쇄, 진실치 x24)
                 _figSpecialSection.style.top = 708.4f;   // y는 144차 배치 유지(255차 진실원 y 미지정)
-                _figSpecialSection.style.width = Figma255.SpecialStatsWidth;   // [255차 P5-STATUS] 494.4→528 — SpecialStats 카드 진실치(내부 pad 16.8 흡수)
+                _figSpecialSection.style.width = Figma255.SpecialStatsWidth;   // [255차 P5-STATUS] 494.4→528 — SpecialStats 카드 진실치(내부 pad 14.4 흡수 — [621차] 사용자 지시 여백 통일(14.4 토큰))
                 _figSpecialSection.style.height = Figma255.SpecialStatsHeight;
-                // [255차 P5-STATUS] 84:4 SpecialStats 카드 크롬 신설 — #FFFFFF@0.012 + r9.6 + pad 16.8 (83:4 route와 "구조 동일")
+                // [255차 P5-STATUS] 84:4 SpecialStats 카드 크롬 신설 — #FFFFFF@0.012 + r9.6 + pad 14.4 ([621차] 사용자 지시 여백 통일 — 구 16.8, identity/stats pad 14.4와 일치)
                 _figSpecialSection.style.backgroundColor = new StyleColor(new Color(1f, 1f, 1f, 0.012f));
                 _figSpecialSection.style.borderTopLeftRadius = _figSpecialSection.style.borderTopRightRadius = 9.6f;
                 _figSpecialSection.style.borderBottomLeftRadius = _figSpecialSection.style.borderBottomRightRadius = 9.6f;
-                _figSpecialSection.style.paddingLeft = _figSpecialSection.style.paddingRight = 16.8f;
-                _figSpecialSection.style.paddingTop = _figSpecialSection.style.paddingBottom = 16.8f;
+                _figSpecialSection.style.paddingLeft = _figSpecialSection.style.paddingRight = 14.4f;
+                _figSpecialSection.style.paddingTop = _figSpecialSection.style.paddingBottom = 14.4f;
                 // [255차 P5-STATUS] 게이지 간격 — 헤더(17)→게이지1 10.2·게이지 간 7.2 (구 0·0 → 가독성 수리)
                 if (_figSpecialSection.childCount > 2)
                 {
@@ -687,7 +687,7 @@ namespace ProjectName.UI.Toolkit
             }
             if (special != null)
             {
-                // [144차 P1-CSP #39+#40] SpecialStatsSection 83:59 — 패널 내부 (24,724) 528×157, 카드 #FFFFFF@0.012 r9.6 pad 16.8.
+                // [144차 P1-CSP #39+#40] SpecialStatsSection 83:59 — 패널 내부 (24,724) 528×157, 카드 #FFFFFF@0.012 r9.6 pad 14.4 ([621차] 사용자 지시 여백 통일 — 구 16.8).
                 special.style.marginTop = 0f;
                 special.style.position = Position.Absolute;
                 special.style.left = 24f;
@@ -697,10 +697,10 @@ namespace ProjectName.UI.Toolkit
                 special.style.backgroundColor = new StyleColor(new Color(1f, 1f, 1f, 0.012f));
                 special.style.borderTopLeftRadius = special.style.borderTopRightRadius = 9.6f;
                 special.style.borderBottomLeftRadius = special.style.borderBottomRightRadius = 9.6f;
-                special.style.paddingLeft = special.style.paddingRight = 16.8f;
-                special.style.paddingTop = special.style.paddingBottom = 16.8f;
+                special.style.paddingLeft = special.style.paddingRight = 14.4f;
+                special.style.paddingTop = special.style.paddingBottom = 14.4f;
                 if (special.childCount > 0) special[0].style.display = DisplayStyle.None;   // 구 타이틀 숨김 유지
-                if (special.childCount > 1) special[1].style.marginTop = 10.2f;   // 헤더→게이지1 간격 (pad16.8+헤더17+10.2=44)
+                if (special.childCount > 1) special[1].style.marginTop = 10.2f;   // 헤더→게이지1 간격 (pad14.4+헤더17+10.2=41.6 — [621차] pad 14.4 통일 재계산)
                 if (special.childCount > 2) special[2].style.marginTop = 7.2f;    // 게이지 간 gap 7.2
                 var specialHeading = new VisualElement { name = "SpecialVitalsHeader" };
                 specialHeading.style.flexDirection = FlexDirection.Row;

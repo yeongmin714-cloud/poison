@@ -57,7 +57,8 @@ namespace ProjectName.Tests.EditMode
         [Test]
         public void Figma255Geometry_Derivations_CloseOnTruth()
         {
-            const float cardPad = 14.4f, panelPad = 24f, compGap = 19.2f, specialPad = 16.8f;
+            // [621차] 사용자 지시 여백 통일(14.4 토큰) — specialPad 16.8→14.4(같은 창 identity/stats pad 14.4와 일치)
+            const float cardPad = 14.4f, panelPad = 24f, compGap = 19.2f, specialPad = 14.4f;
             // Stats 카드: pad 28.8 + 내부 145.6 = 174.4
             Assert.AreEqual(StatusWindowUTK.Figma255.StatsHeight,
                 cardPad * 2f + StatusWindowUTK.Figma255.StatsInnerHeight, 0.01f);
@@ -71,8 +72,8 @@ namespace ProjectName.Tests.EditMode
             // 84:4 그리드: 행 26.1×4 = 104.4
             Assert.AreEqual(StatusWindowUTK.Figma255.CompStatsGridHeight,
                 4f * StatusWindowUTK.Figma255.CompStatsRowHeight, 0.01f);
-            // SpecialStats 내부 폭: 528 − pad 33.6 = 494.4 (Frame 494.4×17 · Gauge 494.4×36.4 진실치)
-            Assert.AreEqual(494.4f, StatusWindowUTK.Figma255.SpecialStatsWidth - specialPad * 2f, 0.01f);
+            // SpecialStats 내부 폭: 528 − pad 28.8 = 499.2 ([621차] 사용자 지시 여백 통일(14.4 토큰) — 구 pad 33.6/494.4(Frame 494.4×17 · Gauge 494.4×36.4) 대체)
+            Assert.AreEqual(499.2f, StatusWindowUTK.Figma255.SpecialStatsWidth - specialPad * 2f, 0.01f);
         }
 
         // ── ③ 가독성 — #8B949E 대비 핀(#161B22 패널 배경, WCAG AA ≥ 4.5) ───────
@@ -118,15 +119,15 @@ namespace ProjectName.Tests.EditMode
                 Assert.That(seps.Count, Is.EqualTo(3));
                 Assert.AreEqual(DisplayStyle.None, seps[0].style.display.value, "84:4 그리드 구분선 제거(행 피치 26.1 균일).");
 
-                // SpecialStats 528×157 — 카드 #FFFFFF@0.012 · pad 16.8 · 헤더 17 · 게이지 간격 10.2/7.2
+                // SpecialStats 528×157 — 카드 #FFFFFF@0.012 · pad 14.4([621차] 사용자 지시 여백 통일(14.4 토큰) — 구 16.8) · 헤더 17 · 게이지 간격 10.2/7.2
                 VisualElement special = status.Q<VisualElement>("SpecialStatsSection");
                 Assert.That(special, Is.Not.Null);
                 Assert.AreEqual(StatusWindowUTK.Figma255.SpecialStatsWidth, PinnedWidth(special), "SpecialStats 폭(구 494.4 이탈 수리)");
                 Assert.AreEqual(StatusWindowUTK.Figma255.SpecialStatsHeight, PinnedHeight(special), "SpecialStats 높이");
                 Assert.That(special.style.backgroundColor.value.a, Is.EqualTo(0.012f).Within(0.0005f), "SpecialStats 카드 필");
-                Assert.AreEqual(16.8f, special.style.paddingLeft.value.value, "SpecialStats pad");
+                Assert.AreEqual(14.4f, special.style.paddingLeft.value.value, "SpecialStats pad");
                 Assert.That(special.childCount, Is.EqualTo(4));   // [0]figHeader [1]구타이틀(숨김) [2]게이지1 [3]게이지2
-                Assert.AreEqual(17f, PinnedHeight(special[0]), "Frame 494.4×17");
+                Assert.AreEqual(17f, PinnedHeight(special[0]), "Frame 499.2×17");
                 Assert.AreEqual(10.2f, special[2].style.marginTop.value.value, "헤더→게이지1 간격(구 0 이탈 수리)");
                 Assert.AreEqual(7.2f, special[3].style.marginTop.value.value, "게이지 간 간격(구 0 이탈 수리)");
             }

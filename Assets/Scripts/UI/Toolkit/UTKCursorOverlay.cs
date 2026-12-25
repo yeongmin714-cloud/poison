@@ -10,10 +10,11 @@ namespace ProjectName.UI.Toolkit
     /// 근본 결함이 있어 폐기하고, UIRoot 직속 아이콘이 마우스 패널 좌표를 추적하는
     /// **화면 스페이스 커서**로 재설계 — 항상 정확히 마우스 위치에 보인다.
     ///
-    /// F-UI 전환 (2026-09-23): 커서 아이콘을 Figma 디자인(GitHub-dark 3dicons) 9종으로 교체.
-    ///   primary(화살촉=기본) / mine(곡괭이=채굴) / gather(잎=채집) / interact(말풍선=캐릭터 상호작용)
-    ///   / shop(돈=상점) / attack(과녁=공격) / cook(불=요리) / monster(돋보기=Ctrl+몬스터=정보)
-    ///   / door(열쇠=문). HoverTargetClassifier가 몬스터 vs 적병사 vs NPC를 구분(UTKCursorOverlay가
+    /// F-UI 전환 (2026-09-23) → [621차 v2 원작 재제작]: 3dicons 기반 9종을 **Figma 원작 플랫 벡터 10종**으로 전면 교체
+    ///   (저작권 우려 해소 — 3dicons 파생 재배열 폐기). primary(↑화살=기본) / mine(곡괭이=채굴) / wood(도끼=벌목 —
+    ///   cursor_mine 재사용 폐기, 전용 분리 [621차]) / gather(잎+열매=채집) / interact(말풍선=상호작용)
+    ///   / shop(동전+지폐=상점) / attack(과녁+화살=공격) / cook(불꽃=요리) / monster(돋보기=정보) / door(열쇠=문).
+    ///   HoverTargetClassifier가 몬스터 vs 적병사 vs NPC를 구분(UTKCursorOverlay가
     ///   Ctrl 상태와 조합해 최종 아이콘 결정). 아이콘 = Figma export 베이크 PNG(프리미티브 금지 규약).
     /// 종류는 HoverTargetClassifier 판정(250ms 폴링 — 매 프레임 레이캐스트 부하 회피).
     /// OS 커서는 CursorVisibilityController가 계속 숨김. PointerOverUI에서는 아이콘 반투명.
@@ -22,7 +23,7 @@ namespace ProjectName.UI.Toolkit
     {
         private static UTKCursorOverlay _instance;
 
-        private const float Size = 44f;
+        private const float Size = 32f;   // [621차] 44→32 — "커서가 너무 크다" 축소(원작 플랫 벡터 v2 교체 세트)
         private readonly VisualElement _icon;
         private readonly Texture2D _primary, _mine, _gather, _interact, _shop, _attack, _cook, _monster, _door, _wood;
         private HoverTargetClassifier.TargetKind _lastKind = HoverTargetClassifier.TargetKind.None;
@@ -42,7 +43,7 @@ namespace ProjectName.UI.Toolkit
             if (_instance != null) _instance.RemoveFromHierarchy();
             _instance = new UTKCursorOverlay();
             root.Add(_instance);
-            Debug.Log("[UTKCursorOverlay][F-UI] 화면 커서 오버레이 부착 — OS 커서 대체 (Figma 3dicons 9종)");
+            Debug.Log("[UTKCursorOverlay][621차 v2] 화면 커서 오버레이 부착 — OS 커서 대체 (Figma 원작 플랫 벡터 10종)");
             return _instance;
         }
 
@@ -73,12 +74,11 @@ namespace ProjectName.UI.Toolkit
             _cook     = Resources.Load<Texture2D>("UI/cursor_cook");
             _monster  = Resources.Load<Texture2D>("UI/cursor_monster");
             _door     = Resources.Load<Texture2D>("UI/cursor_door");
-            // [2026-10-11 벌목 도끼 커서 수리] HoverTargetClassifier의 Wood 판정(22차)이 오버레이에
+            // [2026-10-11 벌목 도끼 커서 수리 → [621차 전용 분리] HoverTargetClassifier의 Wood 판정(22차)이 오버레이에
             //   배선돼 있지 않았다 — 22차가 도끼 커서를 폐기된 ContextCursorSystem.BuildAxe에 붙여
             //   P22-2 대체(UTKCursorOverlay) 후 커서가 아예 안 나왔던 것이 근본 원인(테스트 15 실측).
-            //   도끼 계열 에셋 = Figma 채굴 매핑 커서(cursor_mine — 넓은 만월날 도끼) 재사용.
-            //   전용 곡괭이/도끼 분리 베이크는 후속(사용자 제공 시).
-            _wood     = Resources.Load<Texture2D>("UI/cursor_mine");
+            //   구: 도끼 계열 에셋 = 채굴 매핑 커서(cursor_mine) 재사용 → 신규: Figma 원작 전용 도끼 커서(cursor_wood).
+            _wood     = Resources.Load<Texture2D>("UI/cursor_wood");
 
             SetIcon(_primary);
 

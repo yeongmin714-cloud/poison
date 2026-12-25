@@ -37,6 +37,10 @@ namespace ProjectName.EditorTools
     ///     default state를 SpawnRise로 교체). bone_N 3종은 신규 horse/deer 클립 리타깃을 소프트 재적용한다(불가 시
     ///     제외 보고 — 기존 walk/run 유지). 게임 배선은 MonsterClipAnimator(TriggerHit/TriggerRoar)·
     ///     AnimalAI(피격 훅)·MonsterAggroSystem(포효 훅)이 담당한다.
+    ///  g) [623차 신형 리그 전환 — docs/623_GRIFFIN_CROC_VARCO_SPEC.md] RunGriffinCroc623: griffin/alligator 신형
+    ///     29본 dog+cat 이중 리그 직베이크 10 FBX를 MonsterClips/*.asset으로 추출(cat_idle_1만 loop)하고
+    ///     Brown_Griffin_AC를 신설, Swamp_Alligator_AC는 GUID 보존 갱신(Idle/Walk/Run 모션 교체+Hit/Death 추가)한다.
+    ///     4족 계약 — Attack 상태·SpawnRise 교체 없음. GLB 2종을 Resources/Models/UserProvided에 등록한다.
     /// </summary>
     public static class MonsterAnimImportBatch
     {
@@ -1161,6 +1165,216 @@ namespace ProjectName.EditorTools
             if (triggerParam != null) t.AddCondition(AnimatorConditionMode.If, 0f, triggerParam);
             if (speedParam != null) t.AddCondition(speedMode, speedThreshold, speedParam);
             RegisterGraphObject(t, ctrl);
+        }
+
+        // ================================================================
+        // [623차 — griffin·swamp_croc 신형 VARCO 리그 전환 — docs/623_GRIFFIN_CROC_VARCO_SPEC.md]
+        //   신형 29본 dog+cat 이중 리그 직베이크(horse/deer와 달리 dog/cat family 통과 실측) 10 FBX →
+        //   MonsterClips/{Monster}_{clipkey}.asset(cat_idle_1만 loop) → Brown_Griffin_AC 신설 /
+        //   Swamp_Alligator_AC GUID 보존 갱신(Idle/Walk/Run 모션 교체 + Hit/Death 상태·트리거 추가) →
+        //   Resources GLB 등록(Brown_Griffin 신규 복사 / Swamp_Alligator 덮어쓰기 교체 — 구형은 legacy/ 보존됨).
+        //   4족 계약: Attack 상태·SpawnRise 교체 없음(RunPhaseE 인간형 분기와 구분 — ExtendControllerPhaseE 4족 경로).
+        // ================================================================
+
+        // PhaseESpecs 패턴 복제(PhaseECtrlSpec 재사용) — AssetSuffix=Src 동일, 자산명은 {Monster}_{Src}.
+        // cat_walk_*.fbx 2건은 미사용(원본 보존만 — 임포트 제외).
+        static readonly PhaseECtrlSpec[] GriffinCroc623Specs =
+        {
+            new PhaseECtrlSpec
+            {
+                Monster = "Brown_Griffin", FbxPrefix = "griffin", SwapIdle = true,
+                Clips =
+                {
+                    new PhaseEClipMap { Src = "dog_walk",             AssetSuffix = "dog_walk",             Loop = false },
+                    new PhaseEClipMap { Src = "dog_gallop_left_lead", AssetSuffix = "dog_gallop_left_lead", Loop = false },
+                    new PhaseEClipMap { Src = "dog_death_front",      AssetSuffix = "dog_death_front",      Loop = false },
+                    new PhaseEClipMap { Src = "dog_hit_front",        AssetSuffix = "dog_hit_front",        Loop = false },
+                    new PhaseEClipMap { Src = "cat_idle_1",           AssetSuffix = "cat_idle_1",           Loop = true  },
+                },
+                DeathClip = "Brown_Griffin_dog_death_front", HitClip = "Brown_Griffin_dog_hit_front",
+                IdleClip = "Brown_Griffin_cat_idle_1",
+            },
+            new PhaseECtrlSpec
+            {
+                Monster = "Swamp_Alligator", FbxPrefix = "alligator", SwapIdle = true,
+                Clips =
+                {
+                    new PhaseEClipMap { Src = "dog_walk",             AssetSuffix = "dog_walk",             Loop = false },
+                    new PhaseEClipMap { Src = "dog_gallop_left_lead", AssetSuffix = "dog_gallop_left_lead", Loop = false },
+                    new PhaseEClipMap { Src = "dog_death_front",      AssetSuffix = "dog_death_front",      Loop = false },
+                    new PhaseEClipMap { Src = "dog_hit_front",        AssetSuffix = "dog_hit_front",        Loop = false },
+                    new PhaseEClipMap { Src = "cat_idle_1",           AssetSuffix = "cat_idle_1",           Loop = true  },
+                },
+                DeathClip = "Swamp_Alligator_dog_death_front", HitClip = "Swamp_Alligator_dog_hit_front",
+                IdleClip = "Swamp_Alligator_cat_idle_1",
+            },
+        };
+
+        [MenuItem("Tools/Monsters/Run Griffin Croc 623 Batch")]
+        public static void MenuRunGriffinCroc623() => RunGriffinCroc623();
+
+        /// <summary>
+        /// [623차 배치] griffin/swamp_croc 신형 리그 전환 — 클립 추출 → 컨트롤러 신설/갱신 → Resources GLB 등록.
+        /// 멱등: 기존 자산/컨트롤러를 로드해 보완(GUID 보존 — Swamp_Alligator_AC는 기존 파일 유지), 재실행 동일 결과.
+        /// batchmode: -executeMethod ProjectName.EditorTools.MonsterAnimImportBatch.RunGriffinCroc623
+        /// </summary>
+        public static void RunGriffinCroc623()
+        {
+            var sw = Time.realtimeSinceStartup;
+            Log("INFO", "===== MonsterAnimImportBatch [GriffinCroc623] 시작 =====");
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+            _extracted = new Dictionary<string, Dictionary<string, AnimationClip>>();
+            _modelPaths = new Dictionary<string, HashSet<string>>();
+
+            // 1) 검증용 GLB 모델 경로 로드 — 623차 대상 2종(신형 29본 리그)
+            foreach (var sp in GriffinCroc623Specs)
+            {
+                var glbPath = ModelsDir + "/" + sp.Monster + ".glb";
+                var go = AssetDatabase.LoadAssetAtPath<GameObject>(glbPath);
+                if (go == null) { AddError($"GLB 프리팹 로드 실패: {glbPath}"); continue; }
+                _modelPaths[sp.Monster] = CollectPaths(go.transform);
+            }
+            Log("INFO", $"GLB 모델 경로 로드 = {_modelPaths.Count}/{GriffinCroc623Specs.Length}종(623차 대상)");
+
+            // 2) 클립 추출 — 10 FBX → MonsterClips/{Monster}_{clipkey}.asset(cat_idle_1만 loop=true)
+            int extracted = 0;
+            foreach (var sp in GriffinCroc623Specs)
+                foreach (var cm in sp.Clips)
+                    if (ExtractPhaseEClip(sp.FbxPrefix, cm.Src, sp.Monster + "_" + cm.AssetSuffix, cm.Loop, sp.Monster) != null)
+                        extracted++;
+
+            // 3) 컨트롤러 — Brown_Griffin_AC 신설 + Swamp_Alligator_AC GUID 보존 갱신
+            //    (4족 계약: Attack 상태·SpawnRise 교체 없음 — ExtendControllerPhaseE 4족 경로만 활용)
+            int built = 0, extended = 0;
+
+            // 3-a) Brown_Griffin_AC — 신설(BuildControllerWithClips) 후 Hit/Death 상태+트리거 추가
+            {
+                var sp = GriffinCroc623Specs[0];
+                var walk = LoadPhaseEClipAsset(sp.Monster + "_dog_walk");
+                var run = LoadPhaseEClipAsset(sp.Monster + "_dog_gallop_left_lead");
+                if (walk == null || run == null)
+                {
+                    AddError($"[623] 컨트롤러용 클립 부재: {sp.Monster} (walk/run 추출 실패)");
+                }
+                else
+                {
+                    try
+                    {
+                        if (BuildControllerWithClips(sp.Monster, walk, run, null,
+                                CtrlDir + "/" + sp.Monster + "_AC.controller",
+                                walkKey: sp.Monster + "_dog_walk", runKey: sp.Monster + "_dog_gallop_left_lead"))
+                        {
+                            built++;
+                            if (ExtendControllerPhaseE(sp)) extended++; // Hit/Death 상태·트리거 + Idle 교체(4족 경로)
+                        }
+                    }
+                    catch (Exception e) { AddError($"[623] 컨트롤러 예외 {sp.Monster}: {e}"); }
+                }
+            }
+
+            // 3-b) Swamp_Alligator_AC — 기존 컨트롤러 GUID 보존 로드(22차 멱등 선례) 후
+            //      Idle/Walk/Run 모션을 신형 직베이크 클립으로 교체 + Hit/Death 추가.
+            //      (기존 deer 소스 리타깃 클립 상태는 교체 — 컨트롤러 파일/서브에셋은 유지, 모션만 재할당)
+            {
+                var sp = GriffinCroc623Specs[1];
+                var walk = LoadPhaseEClipAsset(sp.Monster + "_dog_walk");
+                var run = LoadPhaseEClipAsset(sp.Monster + "_dog_gallop_left_lead");
+                if (walk == null || run == null)
+                {
+                    AddError($"[623] 컨트롤러용 클립 부재: {sp.Monster} (walk/run 추출 실패)");
+                }
+                else
+                {
+                    try
+                    {
+                        var ctrlPath = CtrlDir + "/" + sp.Monster + "_AC.controller";
+                        var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(ctrlPath);
+                        if (ctrl == null)
+                        {
+                            // 방어: 부재 시 표준 신설 경로(정상 스테이징에선 기존 자산 로드 — GUID 보존)
+                            if (BuildControllerWithClips(sp.Monster, walk, run, null, ctrlPath,
+                                    walkKey: sp.Monster + "_dog_walk", runKey: sp.Monster + "_dog_gallop_left_lead"))
+                            {
+                                built++;
+                                ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(ctrlPath);
+                            }
+                        }
+                        if (ctrl == null)
+                        {
+                            AddError($"[623] 컨트롤러 로드 실패: {ctrlPath}");
+                        }
+                        else
+                        {
+                            var sm = EnsureStateMachineRegistered(ctrl);
+                            EnsureParameter(ctrl, ParamSpeed, AnimatorControllerParameterType.Float);
+                            EnsureParameter(ctrl, ParamAttack, AnimatorControllerParameterType.Trigger);
+
+                            // 기존 deer 소스 상태 교체 — Walk/Run 모션을 신형 클립으로 강제 재할당
+                            // (Idle 모션은 ExtendControllerPhaseE §3 SwapIdle이 {M}_cat_idle_1로 교체)
+                            var walkSt = EnsureState(ctrl, sm, "Walk", walk); walkSt.motion = walk;
+                            var runSt = EnsureState(ctrl, sm, "Run", run); runSt.motion = run;
+                            var idleSt = EnsureState(ctrl, sm, "Idle", walk);
+                            idleSt.speed = 0f; // 빈 pose 대용 계약 재보장(멱등 — 기존 0 유지)
+                            if (sm.defaultState == null) sm.defaultState = idleSt;
+                            EditorUtility.SetDirty(ctrl);
+
+                            if (ExtendControllerPhaseE(sp)) extended++; // Idle 교체 + Hit(모션 강제 교체)/Death 추가+트리거
+                        }
+                    }
+                    catch (Exception e) { AddError($"[623] 컨트롤러 예외 {sp.Monster}: {e}"); }
+                }
+            }
+
+            // 4) GLB 리소스 등록 — Resources/Models/UserProvided(bone_N 선례 resDir 패턴)
+            const string resDir = "Assets/Resources/Models/UserProvided";
+            if (!AssetDatabase.IsValidFolder(resDir))
+            {
+                AddError($"Resources 폴더 부재: {resDir}");
+            }
+            else
+            {
+                // Brown_Griffin — 신규 등록(부재 시에만 복사, GUID 보존 — bone_N 멱등 선례)
+                var griffinSrc = ModelsDir + "/Brown_Griffin.glb";
+                var griffinDst = resDir + "/" + VarcoPrefix + "Brown_Griffin.glb";
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(griffinSrc) == null)
+                {
+                    AddError($"[623] GLB 원본 없음: {griffinSrc}");
+                }
+                else if (!File.Exists(griffinDst))
+                {
+                    if (!AssetDatabase.CopyAsset(griffinSrc, griffinDst))
+                        AddError($"[623] Resources 복사 실패: {griffinDst}");
+                    else
+                        Log("INFO", $"Resources 등록: {griffinDst}");
+                }
+
+                // Swamp_Alligator — 신형 교체(덮어쓰기 복사 — 구형 GLB는 VARCOMonsterModels_Raw/legacy/ 보존됨).
+                // File.Copy overwrite + 재임포트로 파일 갱신 — .meta/GUID 보존(기존 참조 끊김 방지).
+                var crocSrc = ModelsDir + "/Swamp_Alligator.glb";
+                var crocDst = resDir + "/" + VarcoPrefix + "Swamp_Alligator.glb";
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(crocSrc) == null)
+                {
+                    AddError($"[623] GLB 원본 없음: {crocSrc}");
+                }
+                else
+                {
+                    File.Copy(crocSrc, crocDst, true);
+                    AssetDatabase.ImportAsset(crocDst, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+                    Log("INFO", $"Resources 교체 등록(덮어쓰기): {crocDst}");
+                }
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            Log("INFO", $"[623] 추출 클립={extracted}/{GriffinCroc623Specs.Sum(s => s.Clips.Count)} " +
+                $"컨트롤러 신설={built} 확장={extended}/2");
+            Log("INFO", $"===== MonsterAnimImportBatch [GriffinCroc623] 종료 (errors={Errors.Count}, elapsed={(Time.realtimeSinceStartup - sw):F1}s) =====");
+            foreach (var e in Errors) Debug.LogError("[MonsterAnimImportBatch] " + e);
+
+            if (Errors.Count > 0)
+                throw new Exception($"MonsterAnimImportBatch [GriffinCroc623] 실패: {Errors.Count}건 — 상세는 로그 참조");
         }
 
         static HashSet<string> CollectPaths(Transform t)

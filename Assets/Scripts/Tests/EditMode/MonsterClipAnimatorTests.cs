@@ -35,7 +35,17 @@ namespace ProjectName.Tests.EditMode
             "Baby_Wolf", "Electric_Spine_Hedgehog", "Molten_Fire_Lizard",
         };
         // [bone_N geometric 리타깃 3종] — 매핑표(RETARGET_MAP.json)로 39본 deer/horse 소스 클립을 재바인드한 종
-        static readonly string[] BoneNRetargetMonsters = { "Baby_Manticore", "Swamp_Alligator", "Fantasy_Rabbit" };
+        // [623차] Swamp_Alligator 철수 — 신형 29본 dog 직베이크로 전환(구형 bone_N 리타깃 체계 해소).
+        // bone_N 리타깃 계약은 manticore/rabbit 2종만 유지.
+        static readonly string[] BoneNRetargetMonsters = { "Baby_Manticore", "Fantasy_Rabbit" };
+
+        // [627차] Idle=walk@speed0 포즈홀더 계약 폐지 — 정식 idle 클립 키(종별 스왑 원장).
+        static string IdleClipKeyOf(string monster) => monster switch
+        {
+            "Baby_Manticore" => "horse_idle_1",
+            "Fantasy_Rabbit" => "deer_idle_1",
+            _ => throw new System.ArgumentException($"[627차] Idle 키 미정의 종: {monster}")
+        };
 
         readonly System.Collections.Generic.List<GameObject> _spawned = new System.Collections.Generic.List<GameObject>();
 
@@ -309,10 +319,10 @@ namespace ProjectName.Tests.EditMode
                 Assert.That(File.Exists(glbPath), $"[{species}] Resources GLB 미등록: {glbPath}");
             }
 
-            // (2) def.id → modelPath 매핑 단일 소스 — 16종 고정(기존 13종 + bone_N geometric 리타깃 3종)
-            //     + MonsterDatabase 실존 + 컨트롤러 정체 일치.
-            Assert.That(MonsterClipAnimator.DefIdToSpawnModelPath.Count, Is.EqualTo(16),
-                "클립 보유 def 매핑은 16종 고정(기존 13종 + bone_N 리타깃 manticore/swamp_croc/rabbit).");
+            // (2) def.id → modelPath 매핑 단일 소스 — 17종 고정(기존 13종 + bone_N geometric 리타깃 3종
+            //     + [623차] griffin — 신형 리그 dog/cat 이중 직베이크) + MonsterDatabase 실존 + 컨트롤러 정체 일치.
+            Assert.That(MonsterClipAnimator.DefIdToSpawnModelPath.Count, Is.EqualTo(17),
+                "클립 보유 def 매핑은 17종 고정(기존 13종 + bone_N 리타깃 manticore/swamp_croc/rabbit + [623차] griffin 추가 — 신형 리그 dog/cat 이중).");
             foreach (var kvp in MonsterClipAnimator.DefIdToSpawnModelPath)
             {
                 Assert.That(MonsterDatabase.Get(kvp.Key), Is.Not.Null, $"[{kvp.Key}] MonsterDatabase 미등록 def.id.");
@@ -325,9 +335,11 @@ namespace ProjectName.Tests.EditMode
                 Assert.That(LoadCtrl(hint), Is.Not.Null, $"[{kvp.Key}] Hint 컨트롤러 {hint}_AC 부재.");
             }
 
-            // (3) 클립 미보유 종은 매핑 제외 — 구형 경로·절차 애니 보호 계약.
-            Assert.That(MonsterClipAnimator.DefIdToSpawnModelPath.ContainsKey("griffin"), Is.False,
-                "griffin은 클립 미보유 — 구형 경로 유지.");
+            // (3) [623차 갱신 — 의도 보존] 기존 계약 "클립 미보유 종은 매핑 제외(구형 경로·절차 애니 보호)"는
+            //     미등록 종에 그대로 유지된다. griffin은 623차 신형 리그 전환(29본 dog+cat 이중 직베이크)으로
+            //     클립을 보유하게 되어 본 표에 등록됨 — 미보유 계약의 정상적 해소(스냅샷 갱신 선례).
+            Assert.That(MonsterClipAnimator.DefIdToSpawnModelPath.ContainsKey("griffin"), Is.True,
+                "griffin은 623차 신형 리그 전환으로 클립 보유.");
             // [bone_N 리타깃 3종] manticore/swamp_croc/rabbit은 6.13 확장으로 매핑 등록됨 —
             // 본 등록 전환 검증(기존 "미보유" 계약의 해소) + 상세 바인딩 검증은 BoneN_RetargetClips_* 테스트.
             Assert.That(MonsterClipAnimator.TryGetControllerHint("rabbit", out _), Is.True,
@@ -431,12 +443,15 @@ namespace ProjectName.Tests.EditMode
                 var run = sm.states.Select(s => s.state).FirstOrDefault(s => s.name == "Run");
                 Assert.That(idle != null && walk != null && run != null, $"[{monster}] Idle/Walk/Run 상태 부재.");
                 Assert.That(sm.defaultState, Is.EqualTo(idle), $"[{monster}] 디폴트 상태는 Idle.");
-                Assert.That(Mathf.Abs(idle.speed) < 0.0001f, $"[{monster}] Idle speed=0(빈 pose 대용) 계약.");
+                Assert.That(Mathf.Abs(idle.speed - 1f) < 0.0001f, $"[{monster}] Idle speed=1(정식 idle 재생) 계약([627차]).");
                 Assert.That(sm.states.Select(s => s.state).Any(s => s.name == "Attack"), Is.False,
                     $"[{monster}] 4족 bone_N은 Attack 상태를 두지 않는다(1단계 스펙).");
                 var walkAsset = AssetDatabase.LoadAssetAtPath<AnimationClip>(
                     $"Assets/Resources/Animation/MonsterClips/{monster}_{rt.walk_clip}.asset");
-                Assert.That(idle.motion, Is.EqualTo(walkAsset), $"[{monster}] Idle 모션=리타깃 walk 클립.");
+                var idleAsset = AssetDatabase.LoadAssetAtPath<AnimationClip>(
+                    $"Assets/Resources/Animation/MonsterClips/{monster}_{IdleClipKeyOf(monster)}.asset");
+                Assert.That(idleAsset, Is.Not.Null, $"[{monster}] 정식 idle 클립 부재: {IdleClipKeyOf(monster)}");
+                Assert.That(idle.motion, Is.EqualTo(idleAsset), $"[{monster}] Idle 모션=정식 idle 클립([627차] 포즈홀더 계약 폐지).");
                 Assert.That(walk.motion, Is.EqualTo(walkAsset), $"[{monster}] Walk 모션=리타깃 walk 클립.");
             }
 
@@ -522,13 +537,13 @@ namespace ProjectName.Tests.EditMode
         // 컨트롤러명 → 클립 자산 접두(FBX 접두와 동일 — §2 {M} 계약).
         static readonly (string monster, string fbxPrefix)[] PhaseEHumanoids =
         {
-            ("Armored_Minotaur", "ArmoredMinotaur"),
-            ("Shadow_Assassin", "ShadowAssassin"),
-            ("Spectral_Banshee", "SpectralBanshee"),
-            ("Wooden_Forest_Spirit", "WoodenForestSpirit"),
-            ("Mossy_Stone_Golem", "MossyStoneGolem"),
-            ("Wild_Troll", "WildTroll"),
-            ("Swamp_Ogre", "SwampOgre"),
+            ("Armored_Minotaur", "ArmoredMinotaur627"),   // [627차] 규약 수리 클립(GLB 내장 추출) — 전 인간형 전환
+            ("Shadow_Assassin", "Shadow_Assassin627"),
+            ("Spectral_Banshee", "Spectral_Banshee627"),
+            ("Wooden_Forest_Spirit", "Wooden_Forest_Spirit627"),
+            ("Mossy_Stone_Golem", "Mossy_Stone_Golem627"),
+            ("Wild_Troll", "Wild_Troll627"),
+            ("Swamp_Ogre", "Swamp_Ogre627"),
         };
 
         static AnimationClip LoadPhaseEClip(string assetName) =>
@@ -640,9 +655,9 @@ namespace ProjectName.Tests.EditMode
         [Test]
         public void PhaseE_QuadrupedAndIdentity_Controllers_Wired()
         {
-            // ── Baby_Boar — horse 세트: Death/Hit/Roar + Idle 교체. SpawnRise 클립 미보유 → 확장 없음(디폴트 Idle 유지).
+            // ── Baby_Boar — [627차 규약 수리 클립] Death/Hit/Roar + Idle. SpawnRise 클립 미보유 → 확장 없음(디폴트 Idle 유지).
             {
-                const string m = "Baby_Boar", p = "BabyBoar";
+                const string m = "Baby_Boar", p = "Baby_Boar627";
                 var ac = LoadCtrl(m);
                 Assert.That(ac, Is.Not.Null, $"[{m}] 컨트롤러 로드 실패");
                 var sm = ac.layers[0].stateMachine;
@@ -671,7 +686,7 @@ namespace ProjectName.Tests.EditMode
                 AssertExitToIdle(roar, m, "Roar");
             }
 
-            // ── Baby_Fawn — deer Idle/Hit 자체 + Death=BabyBoar_Death 공유(§3 39/39). Roar/SpawnRise 없음.
+            // ── Baby_Fawn — [627차] deer 규약 수리 클릭 자체 + Death=Baby_Boar627_Death(39본 템플릿 공유 유지·규약 정합). Roar/SpawnRise 없음.
             {
                 const string m = "Baby_Fawn";
                 var ac = LoadCtrl(m);
@@ -679,14 +694,14 @@ namespace ProjectName.Tests.EditMode
                 var sm = ac.layers[0].stateMachine;
                 AssertPhaseETriggerParams(ac, m, "Death", "Hit");
                 AssertNoTriggerParam(ac, m, "Roar");
-                var death = AssertPhaseEState(sm, "Death", "BabyBoar_Death", m);
-                var hit = AssertPhaseEState(sm, "Hit", "BabyFawn_Hit", m);
+                var death = AssertPhaseEState(sm, "Death", "Baby_Boar627_Death", m);
+                var hit = AssertPhaseEState(sm, "Hit", "Baby_Fawn627_Hit", m);
                 var idle = sm.states.Select(s => s.state).First(s => s.name == "Idle");
                 var walk = sm.states.Select(s => s.state).First(s => s.name == "Walk");
                 var run = sm.states.Select(s => s.state).First(s => s.name == "Run");
-                AssertLoop(idle, "BabyFawn_Idle", true, m);
-                AssertLoop(death, "BabyBoar_Death", false, m);
-                AssertLoop(hit, "BabyFawn_Hit", false, m);
+                AssertLoop(idle, "Baby_Fawn627_Idle", true, m);
+                AssertLoop(death, "Baby_Boar627_Death", false, m);
+                AssertLoop(hit, "Baby_Fawn627_Hit", false, m);
                 Assert.That(sm.defaultState, Is.EqualTo(idle), $"[{m}] 디폴트=Idle 유지");
                 Assert.That(death.transitions, Is.Empty, $"[{m}] Death는 최종 상태");
                 foreach (var src in new[] { idle, walk, run })
@@ -697,9 +712,9 @@ namespace ProjectName.Tests.EditMode
                 AssertExitToIdle(hit, m, "Hit");
             }
 
-            // ── Fiery_Baby_Salamander — dog 세트: Death/Hit + Idle 교체. Roar/SpawnRise 없음(파라미터도 없음 — no-op 계약).
+            // ── Fiery_Baby_Salamander — [627차 규약 수리 클립]: Death/Hit + Idle. Roar/SpawnRise 없음(파라미터도 없음 — no-op 계약).
             {
-                const string m = "Fiery_Baby_Salamander", p = "FieryBabySalamander";
+                const string m = "Fiery_Baby_Salamander", p = "Fiery_Baby_Salamander627";
                 var ac = LoadCtrl(m);
                 Assert.That(ac, Is.Not.Null, $"[{m}] 컨트롤러 로드 실패");
                 var sm = ac.layers[0].stateMachine;
@@ -731,14 +746,14 @@ namespace ProjectName.Tests.EditMode
                 var sm = ac.layers[0].stateMachine;
                 AssertPhaseETriggerParams(ac, m, "Death", "Hit");
                 AssertNoTriggerParam(ac, m, "Roar");
-                var death = AssertPhaseEState(sm, "Death", "FieryBabySalamander_Death", m);
-                var hit = AssertPhaseEState(sm, "Hit", "FieryBabySalamander_Hit", m);
+                var death = AssertPhaseEState(sm, "Death", "Fiery_Baby_Salamander627_Death", m);
+                var hit = AssertPhaseEState(sm, "Hit", "Fiery_Baby_Salamander627_Hit", m);
                 var idle = sm.states.Select(s => s.state).First(s => s.name == "Idle");
                 var walk = sm.states.Select(s => s.state).First(s => s.name == "Walk");
                 var run = sm.states.Select(s => s.state).First(s => s.name == "Run");
-                AssertLoop(idle, "FieryBabySalamander_Idle", true, m);
-                AssertLoop(death, "FieryBabySalamander_Death", false, m);
-                AssertLoop(hit, "FieryBabySalamander_Hit", false, m);
+                AssertLoop(idle, "Fiery_Baby_Salamander627_Idle", true, m);
+                AssertLoop(death, "Fiery_Baby_Salamander627_Death", false, m);
+                AssertLoop(hit, "Fiery_Baby_Salamander627_Hit", false, m);
                 Assert.That(sm.defaultState, Is.EqualTo(idle), $"[{m}] 디폴트=Idle 유지");
                 Assert.That(death.transitions, Is.Empty, $"[{m}] Death는 최종 상태");
                 foreach (var src in new[] { idle, walk, run })
@@ -776,8 +791,8 @@ namespace ProjectName.Tests.EditMode
                 var run = sm.states.Select(s => s.state).First(s => s.name == "Run");
                 Assert.That(sm.defaultState, Is.EqualTo(idle), "[Baby_Manticore] 디폴트=Idle 유지(bone_N 기존 계약)");
                 Assert.That(idle.motion, Is.EqualTo(
-                        AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Resources/Animation/MonsterClips/Baby_Manticore_horse_walk.asset")),
-                    "[Baby_Manticore] Idle 모션=기존 리타깃 walk 유지(§0 기존 walk/run 계약)");
+                        AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Resources/Animation/MonsterClips/Baby_Manticore_horse_idle_1.asset")),
+                    "[Baby_Manticore] Idle 모션=정식 idle 클립([627차] 포즈홀더 계약 폐지 — Death/Hit/Roar 전이 계약 유지)");
                 Assert.That(death.transitions, Is.Empty, "[Baby_Manticore] Death는 최종 상태");
                 foreach (var src in new[] { idle, walk, run })
                 {
@@ -789,18 +804,20 @@ namespace ProjectName.Tests.EditMode
                 AssertExitToIdle(roar, "Baby_Manticore", "Roar");
             }
 
-            // Swamp_Alligator/Fantasy_Rabbit(deer 소스): Hit 상태(리타깃 적용분). Idle/디폴트 기존 계약 유지.
+            // [623차] Swamp_Alligator Hit=dog_hit_front(신형 직베이크) · Fantasy_Rabbit Hit=deer_startled_left(deer 소스 유지).
+            // Idle/디폴트 기존 계약 유지.
             foreach (var m in new[] { "Swamp_Alligator", "Fantasy_Rabbit" })
             {
-                var hitClip = LoadPhaseEClip($"{m}_deer_startled_left");
+                var hitKey = m == "Swamp_Alligator" ? "dog_hit_front" : "deer_startled_left";
+                var hitClip = LoadPhaseEClip($"{m}_{hitKey}");
                 if (hitClip == null) continue; // 리타깃 제외 종 — 기존 walk/run 유지(§0 보고 대상)
                 var ac = LoadCtrl(m);
                 Assert.That(ac, Is.Not.Null, $"[{m}] 컨트롤러 로드 실패");
                 var sm = ac.layers[0].stateMachine;
                 AssertPhaseETriggerParams(ac, m, "Hit");
-                AssertNoTriggerParam(ac, m, "Roar"); // deer 세트에는 포효 클립 없음
-                var hit = AssertPhaseEState(sm, "Hit", $"{m}_deer_startled_left", m);
-                AssertLoop(hit, $"{m}_deer_startled_left", false, m);
+                AssertNoTriggerParam(ac, m, "Roar"); // 4족 dog/deer 세트에는 포효 클립 없음
+                var hit = AssertPhaseEState(sm, "Hit", $"{m}_{hitKey}", m);
+                AssertLoop(hit, $"{m}_{hitKey}", false, m);
                 var idle = sm.states.Select(s => s.state).First(s => s.name == "Idle");
                 var walk = sm.states.Select(s => s.state).First(s => s.name == "Walk");
                 var run = sm.states.Select(s => s.state).First(s => s.name == "Run");
@@ -913,6 +930,32 @@ namespace ProjectName.Tests.EditMode
             string src = System.IO.File.ReadAllText("Assets/Scripts/Systems/Animation/Procedural/SpecialCreatureAnimator.cs");
             Assert.That(src.Contains("if (Application.isPlaying) SpawnStrikeFx()"), Is.True,
                 "[615차] StrikeFx Play 전용 가드 소스 부재 — EditMode 시임 오염(126차 함정) 재발 의심.");
+        }
+
+        [Test]
+        public void GriffinCroc623_ControllerAndClipsWired()
+        {
+            // [623차] griffin/swamp_croc 신형 리그 전환 계약 — 컨트롤러 2종 + 직베이크 클립 10건 + Resources GLB.
+            foreach (var monster in new[] { "Brown_Griffin", "Swamp_Alligator" })
+            {
+                var ac = LoadCtrl(monster);
+                Assert.That(ac, Is.Not.Null, $"[{monster}] 컨트롤러 로드 실패: Animation/Controllers/{monster}_AC");
+                var speed = ac.parameters.FirstOrDefault(p => p.name == "Speed");
+                Assert.That(speed != null && speed.type == AnimatorControllerParameterType.Float,
+                    $"[{monster}] Speed(float) 파라미터 부재(클립 경로 게이트).");
+            }
+
+            foreach (var monster in new[] { "Brown_Griffin", "Swamp_Alligator" })
+            {
+                foreach (var clipKey in new[] { "dog_walk", "dog_gallop_left_lead", "dog_death_front", "dog_hit_front", "cat_idle_1" })
+                {
+                    var path = $"Assets/Resources/Animation/MonsterClips/{monster}_{clipKey}.asset";
+                    Assert.That(File.Exists(path), $"[623차] 직베이크 클립 부재: {path}");
+                }
+            }
+
+            Assert.That(File.Exists("Assets/Resources/Models/UserProvided/VARCO_Brown_Griffin.glb"),
+                "[623차] Resources GLB 미등록: VARCO_Brown_Griffin.glb");
         }
     }
 }

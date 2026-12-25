@@ -320,7 +320,9 @@ namespace ProjectName.UI.Toolkit
             _invColumn.name = "InvColumn";
             _invColumn.style.flexGrow = 1f;
             _invColumn.style.flexDirection = FlexDirection.Column;
-            _invColumn.style.marginRight = 12f;
+            // [621차] 사용자 지시 여백 통일 — 인벤/창고 2열 조합 간격도 CellGap 토큰 단일소스(임의값 12f 잔존 금지).
+            //   InvColumn은 [U8 요구] 은닉(아래 display None)이라 시각 영향 없음 — 재활성화 시 규약 유지용.
+            _invColumn.style.marginRight = InventoryClusterPanelRegions.CellGap;
             _invColumn.style.borderTopWidth = UTKTheme.GlassStrokeWidth;
             _invColumn.style.borderBottomWidth = UTKTheme.GlassStrokeWidth;
             _invColumn.style.borderLeftWidth = UTKTheme.GlassStrokeWidth;
@@ -339,8 +341,9 @@ namespace ProjectName.UI.Toolkit
             _invGrid.name = "InvGrid";
             _invGrid.style.flexDirection = FlexDirection.Row;
             _invGrid.style.flexWrap = Wrap.Wrap;
-            _invGrid.style.marginTop = 4f;
-            _invGrid.style.marginBottom = 4f;
+            // [621차] 격자 간격은 셀 마진(StyleSlot 규약 — 마지막 열/행 제외 CellGap)이 단일 소스 — 그리드 자체 여백 0.
+            _invGrid.style.marginTop = 0f;
+            _invGrid.style.marginBottom = 0f;
             _invColumn.Add(_invGrid);
 
             // [U8 요구] 창고 전용 창 — 인벤 컬럼 은닉(독립 InventoryWindowUTK가 인벤 담당)
@@ -824,12 +827,13 @@ namespace ProjectName.UI.Toolkit
             int total = slots != null ? slots.Length : 0;
 
             int rows = total > 0 ? (total + Columns - 1) / Columns : 1;
+            int totalCells = rows * Columns;   // [621차] 셀 마진 규약용 전체 셀 수 — 마지막 행 판정 소스(하드코딩 금지)
             for (int r = 0; r < rows; r++)
             {
                 for (int c = 0; c < Columns; c++)
                 {
                     int idx = r * Columns + c;
-                    _invGrid.Add(BuildInventoryCell(slots, idx, total));
+                    _invGrid.Add(BuildInventoryCell(slots, idx, total, totalCells));
                 }
             }
         }
@@ -873,13 +877,14 @@ namespace ProjectName.UI.Toolkit
                 : MaxSlots;
             int displayCapacity = Mathf.Max(FigmaVisibleSlots, dynamicCapacity);
             int rows = (displayCapacity + Columns - 1) / Columns;
+            int totalCells = rows * Columns;   // [621차] 셀 마진 규약용 전체 셀 수 — 마지막 행 판정 소스(하드코딩 금지)
             for (int r = 0; r < rows; r++)
             {
                 for (int c = 0; c < Columns; c++)
                 {
                     int idx = r * Columns + c;
                     int actual = idx < actualIdx.Count ? actualIdx[idx] : idx;
-                    _whGrid.Add(BuildWarehouseCell(items, idx, total, actual));
+                    _whGrid.Add(BuildWarehouseCell(items, idx, total, actual, totalCells));
                 }
             }
             ApplyWarehouseCellLayout();
@@ -890,11 +895,11 @@ namespace ProjectName.UI.Toolkit
         //  셀 빌드 — 좌측 인벤토리
         // =====================================================================
 
-        private VisualElement BuildInventoryCell(PlayerInventory.ItemSlot[] slots, int idx, int total)
+        private VisualElement BuildInventoryCell(PlayerInventory.ItemSlot[] slots, int idx, int total, int totalCells)
         {
             var cell = new UTKSlot();
             cell.name = "WhInvSlot_" + idx;
-            StyleSlot(cell);
+            StyleSlot(cell, idx, totalCells);   // [621차] 마진 규약 통일 — ApplyWarehouseCellLayout 규약 승계
 
             if (idx < total && slots[idx] != null && slots[idx].item != null && slots[idx].count > 0)
             {
@@ -923,11 +928,11 @@ namespace ProjectName.UI.Toolkit
         //  셀 빌드 — 우측 창고
         // =====================================================================
 
-        private VisualElement BuildWarehouseCell(List<PlayerInventory.ItemSlot> items, int idx, int total, int actualSlotIndex)
+        private VisualElement BuildWarehouseCell(List<PlayerInventory.ItemSlot> items, int idx, int total, int actualSlotIndex, int totalCells)
         {
             var cell = new UTKSlot();
             cell.name = "WhSlot_" + idx;
-            StyleSlot(cell);
+            StyleSlot(cell, idx, totalCells);   // [621차] 마진 규약 통일 — ApplyWarehouseCellLayout 규약 승계
 
             if (idx < total && items[idx] != null && items[idx].item != null && items[idx].count > 0)
             {
@@ -981,14 +986,19 @@ namespace ProjectName.UI.Toolkit
             }
         }
 
-        private void StyleSlot(UTKSlot cell)
+        // [621차] 사용자 지시 여백 통일 — 셀 생성 경로도 ApplyWarehouseCellLayout(625-628) 규약으로 통일:
+        //   marginRight = 마지막 열 제외 CellGap · marginBottom = 마지막 행 제외 CellGap.
+        //   열 수는 파일 기존 상수 Columns, 행 수는 호출부 totalCells(=rows*Columns) 소비 — 하드코딩 금지.
+        //   (창고 그리드는 직후 ApplyWarehouseCellLayout이 sx·sy 스케일 보정 마진으로 재적용 — 규약 동일이므로 무충돌.)
+        private void StyleSlot(UTKSlot cell, int index, int totalCells)
         {
             cell.style.width = InventoryClusterPanelRegions.CellSize;
             cell.style.height = InventoryClusterPanelRegions.CellSize;
+            int lastRow = totalCells > 0 ? (totalCells - 1) / Columns : -1;
             cell.style.marginTop = 0f;
-            cell.style.marginBottom = InventoryClusterPanelRegions.CellGap;
+            cell.style.marginBottom = index / Columns < lastRow ? InventoryClusterPanelRegions.CellGap : 0f;
             cell.style.marginLeft = 0f;
-            cell.style.marginRight = 0f;
+            cell.style.marginRight = index % Columns < Columns - 1 ? InventoryClusterPanelRegions.CellGap : 0f;
             StyleWarehouseSlot(cell, 1f, 1f);
         }
 
@@ -999,6 +1009,10 @@ namespace ProjectName.UI.Toolkit
             if (iconOffsetY < 0f) iconOffsetY = 21.6f * sy;
             if (iconWidth < 0f) iconWidth = 38.4f * sx;
             if (iconHeight < 0f) iconHeight = 38.4f * sy;
+            // [621차] 셀 크롬 = StatusWindowUTK 장비 셀(ApplyFigmaSlotStyle)과 값 동일 — bg #21262D@0.6 · 크롬 #30363D@0.502 1.2 · r9.6.
+            //   인라인 유지 사유: 스트로크/반경이 sx·sy 스케일 대응(WarehouseStorageFigmaParityTests 스케일 핀 0.5/0.75 단정)이며
+            //   공용 ApplyFigmaSlotStyle은 무스케일 원시값 적용이라 직결 호출 시 스케일 진실원 훼손.
+            //   ApplyDarkSlotStyle은 본 파일 사용부 없음(전수 grep 0건 — 2026-12-25 여백 통일 조사).
             cell.style.backgroundImage = new StyleBackground(StyleKeyword.None);
             cell.style.backgroundColor = new StyleColor(new Color(0.12941177f, 0.14901961f, 0.1764706f, 0.6f));
             cell.style.borderTopWidth = cell.style.borderBottomWidth = 1.2f * sy;   // [243차] 1→1.2(Figma 76:7 셀 스트로크 진실치)

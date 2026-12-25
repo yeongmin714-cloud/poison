@@ -28,6 +28,16 @@ namespace ProjectName.Tests.EditMode
         }
 
         [Test]
+        public void AttachVisuals_SingleSlot_FirstBoneOnly_624()
+        {
+            string s = ReadGvs();
+            Assert.That(s, Does.Contain("bool sidedSlot = slot == VisualSlot.Shoes || slot == VisualSlot.Gloves;"),
+                "[624차] 슬롯 부착 정책 — Shoes/Gloves만 좌우 쌍 부착");
+            Assert.That(s, Does.Contain("if (!sidedSlot) break;"),
+                "[624차] 단일 슬롯(Helmet/Armor/Weapon/Back)은 첫 성공 본 1개만 — probe622 실측 Helmet×3·Armor×3·Weapon×3·Back×2 중첩 해소");
+        }
+
+        [Test]
         public void NormalizeBodyGearScale_AvasPort_ClampAndNoOpGuards()
         {
             string s = ReadGvs();

@@ -13,8 +13,13 @@ using Debug = UnityEngine.Debug;
 // v5: v4의 Tick 지연 요청이 임포트 웨이브 후 업데이트 펌프 기아로 불발(04:09~04:34 무로그 CPU 소모 실측)
 //     → Run에서 OpenScene 직후 즉시 isPlaying=true(v1·v2 검증된 경로)로 회귀.
 //     [InitializeOnLoad]+playModeStateChanged 상태머신(도메인 리로드 생존)은 유지 — Play 종료→편집모드 복귀→Exit.
+[InitializeOnLoad]
 public static class ProbeDRun
 {
+    // v6 수리(12-24): v5 결함 — OnPlayModeChanged가 정의만 있고 구독 부재(호스트 미생성→리포트/자동종료 불가).
+    // 도메인 리로드마다 재구독 누적 방지 위해 -= 후 += 위생 패턴. 진단 로그로 구독 시점 가시화.
+    static ProbeDRun() { EditorApplication.playModeStateChanged -= OnPlayModeChanged; EditorApplication.playModeStateChanged += OnPlayModeChanged; Debug.Log("[PROBE-D] wire OK"); }
+
     const string PhaseKey = "ProbeDRunPhase";
     const string SceneKey = "ProbeDRunScene";
     internal const string ReportPath = "TestOutput/probeDrun_report.txt";

@@ -45,13 +45,15 @@ namespace ProjectName.Systems.Animation
         public const float IdleWalkThreshold = 0.05f; // 컨트롤러 Idle↔Walk 전이 임계와 동일
 
         // ── [6.13 스폰 연결] def.id → Resources 모델 경로 / 컨트롤러 힌트 (단일 소스) ──
-        // 클립 보유 17종(컨트롤러 17 = def 16종 + Armored_Banshee는 def 미배치 예비 자산)의 게임 스폰 연결표.
+        // 클립 보유 18종(컨트롤러 18 = def 17종 + Armored_Banshee는 def 미배치 예비 자산)의 게임 스폰 연결표.
+        // [623차] griffin 추가 — def 16→17종(신형 리그 dog+cat 이중 직베이크 전환).
         //  · MonsterSpawner.GetMonsterModelPath: 이 표를 우선 조회 → Resources/Models/UserProvided/{경로} 로드
         //    (구형 *_Rigged는 VARCO 원본과 골격 불일치 → 클립 종은 VARCO 원본 GLB 스폰이 필수)
         //  · MonsterSpawner.CreateMonster: TryGetControllerHint → ModelAnimatorAssigner.ControllerHint 전달
         //  · [bone_N geometric 리타깃 3종] manticore/swamp_croc/rabbit은 bone_N 스켈레톤 GLB에
         //    39본 deer/horse 소스 클립을 기하 매핑(RETARGET_MAP.json)으로 리타깃한 클립 보유 — 6.13 확장 등록.
-        //  · 클립 미보유 종(griffin 등)은 이 표에 없음 → 구형 경로 + 절차 애니 보호 유지
+        //  · 클립 미보유 종은 이 표에 없음 → 구형 경로 + 절차 애니 보호 유지
+        //    ([623차 갱신] griffin은 신형 리그 전환으로 클립 보유 — 본 표 17종에 등록됨, 구형 경로 해소)
         public const string VarcoModelPrefix = "VARCO_";
         public static readonly IReadOnlyDictionary<string, string> DefIdToSpawnModelPath = new Dictionary<string, string>
         {
@@ -72,6 +74,9 @@ namespace ProjectName.Systems.Animation
             ["manticore"]          = "VARCO_Baby_Manticore",   // 소스: horse 세트(BabyBoar FBX)
             ["swamp_croc"]         = "VARCO_Swamp_Alligator",  // 소스: deer 세트(BabyFawn FBX)
             ["rabbit"]             = "VARCO_Fantasy_Rabbit",   // 소스: deer 세트(gallop=바운딩 도약)
+            // ── [623차] 신형 리그 전환 — griffin ──
+            // 근거: 신형 29본 dog+cat 이중 리그 직베이크 — horse/deer와 달리 dog/cat family 통과 실측.
+            ["griffin"]            = "VARCO_Brown_Griffin",
         };
 
         /// <summary>def.id → 컨트롤러 힌트(모델 경로의 VARCO_ 접두 제거 종명). 클립 보유 종만 true.</summary>

@@ -30,7 +30,10 @@ namespace ProjectName.Systems
     /// <summary>
     /// Test_11_AnimationShowcase 씬 전용 셋업.
     /// 런타임 Awake에서 지형/라이트/카메라 생성 후:
-    ///  1) 몬스터 존(Z=-15): 외형 유형군 대표 6종 각 1마리 (간격 3.4m, X 중앙 정렬)
+    ///  1) VARCO 통일 존(Z=-25/-35, 9+9=18 — [625차] 두 존 통일): DefIdToSpawnModelPath 17종
+    ///     (ShowcaseClipDriver — 결정론 사이클 idle→walk→run→attack→hit→roar) + 슬라임 1종
+    ///     (클립 미보유 — ProceduralDefIdToSpawnModelPath VARCO_Cute_Green_Slime + 절차 모듈, 원행 말미 col8).
+    ///     구 절차 존(Z=-15·6종 구형 모델)은 폐지 — 최신 애니 단일 통일(사용자 지시 2026-12-25).
     ///  2) 병사 존(Z=0): 병사 FBX 3종(lv1-20 / lv20-40 / lv40-50) 각 1명 (간격 3m)
     ///  3) NPC 존(Z=15): NPC GLB 1명(영주) — 중앙
     /// 각 유닛 머리 위에 TextMesh 이름 라벨을 부착해 구분한다.
@@ -60,12 +63,22 @@ namespace ProjectName.Systems
         private const float CycleStaggerStep = 0.55f; // 마리별 출발 스태거 — i * 0.55s (첫 정지창에 가산)
 
         [Header("Layout (X spacing / Z rows)")]
-        [SerializeField] private float _monsterSpacing = 3.4f; // 6종 대형 포함 — 기존 2.2에서 확대
-        [SerializeField] private float _monsterRowZ = -15f;
+        [SerializeField] private float _monsterSpacing = 3.4f; // 통일 존 간격 — 씬 직렬화값 2.2 사용 중(622차 실측)
         [SerializeField] private float _guardSpacing = 3f;
         [SerializeField] private float _guardRowZ = 0f;
         [SerializeField] private float _npcSpacing = 2.4f;
         [SerializeField] private float _npcRowZ = 15f;
+
+        // ── [622차→625차 통일] VARCO 통일 존 (Z=-25/-35, 9+9=18) — 클립 17종 + 슬라임(원행 말미 col8). ──
+        private const float ClipRowZNear = -25f;
+        private const float ClipRowZFar = -35f;
+        private const int ClipRowCapacity = 9;      // 9+8=17 — DefIdToSpawnModelPath 17종([623차] griffin 추가) 대응.
+                                                    // [624차] 구 8+8(16슬롯) 시 17번째(wolf)가 원행 col0(미노타우로스)와
+                                                    //   동일 좌표(-7.70,-0.50,-35.00) 겹침(probe622 실측) — 용량 9 확장.
+        private const float ClipStaggerStep = 0.6f; // 마리별 스태거(클립 존 스펙값 — 절차 존 CycleStaggerStep 0.55과 독립)
+        private const float ClipIdleSeconds = 2.5f; // ShowcaseClipDriver 사이클 기본값(스펙 고정)
+        private const float ClipWalkSeconds = 4.0f;
+        private const float ClipRunSeconds = 3.0f;
 
         [Header("Guard Pose Tuning (2026-09-22)")]
         [Tooltip("lv40-50 큰 병사의 어깨 말림 보정(도). 음수=어깨 아래로. 인스펙터에서 조정 가능.")]
@@ -75,16 +88,8 @@ namespace ProjectName.Systems
         [Tooltip("머리 위 이름 라벨 표시 — 영상 촬영 시 화면 가림 방지 위해 기본 끔.")]
         [SerializeField] private bool _showLabels = false;
 
-        // ---- 몬스터 6종 (외형 유형군 대표 1마리씩 — 2026-09-22 렉 완화 + 애니 확인 목적) ----
-        private static readonly string[] MonsterIds =
-        {
-            "rabbit",       // 작은 털 4족 동물 (도약 보행 프로필)
-            "swamp_croc",   // 파충류/비늘 (척추 파동 + 저속 스트라이드)
-            "griffin",      // 조류/비행 (대형 포식자 스트라이드)
-            "slime",        // 점액/정령 (특수형 — 스케일 펄스 자율 애니)
-            "minotaur",     // 거대 인간형 (2족 보행)
-            "manticore"     // 신화 하이브리드 (대형 포식자 보행)
-        };
+        // ---- [625차 통일] 절차 존 6종 폐지 — 클립 미보유 특수형 슬라임만 유지(최신 형태=VARCO 원본+절차 모듈) ----
+        private static readonly string[] MonsterIds = { "slime" };
 
         // ---- NPC 1명 (2026-09-22 축소 — 대표 영주) ----
         private static readonly string[] NpcKeys = { "lord" };
@@ -102,6 +107,8 @@ namespace ProjectName.Systems
             SetupSkybox();
             SetupCamera();
 
+            // [625차 통일] 존 빌드 순서 계약: 클립 17종 먼저 → 슬라임(원행 말미 col8) 후속.
+            SpawnClipMonsterShowcase();
             SpawnMonsterShowcase();
             SpawnGuardShowcase();
             SpawnNpcShowcase();
@@ -114,7 +121,7 @@ namespace ProjectName.Systems
             // _targetDistance를 재유도하며 Awake 시점의 검줌 요청을 덮어썼다(QA 확인 라이프사이클 순서).
             // 카메라 줌 컴포넌트는 초기화 전 요청을 보관했다가 자체 Start에서 적용하므로
             // 여기서는 SetMonsterCloseup을 호출하지 않는다(중복 명시 SetInspectionZoom 제거).
-            Debug.Log("[TestAnimShowcase] ✅ 몬스터 6종(외형군 대표) / 병사 3모델 / NPC 1명 쇼케이스 설정 완료!");
+            Debug.Log("[TestAnimShowcase] ✅ VARCO 통일 존 18종(클립 17+슬라임 절차 1) / 병사 3모델 / NPC 1명 쇼케이스 설정 완료! [625차]");
             Debug.Log($"[TestAnimShowcase] 몬스터 확대관찰={(_inspectCloseupOnStart ? "ON(Start 적용)" : "OFF")} — F8: 몬스터 배율 전환, PageUp/PageDown: 카메라 줌, Q/E·←/→: 카메라 좌우 회전");
 
             // [2026-09-23] 런타임 진단 — 최종 매핑/컨트롤러 안정화(2프레임) 후 1회 요약 + 1초 후 본 델타 검증.
@@ -316,13 +323,16 @@ namespace ProjectName.Systems
         }
 
         // ================================================================
-        // 1) 몬스터 존 (Z=-15, 외형군 대표 6종 각 1마리) — MonsterSpawner.CreateMonster 재현
+        // 1-A) 슬라임 전용 스폰 ([625차 통일] — 클립 미보유 특수형 1종) — 통일 존 원행 말미 col8.
+        //      ⚠ CreateShowcaseMonster(절차 빌더)를 클립 보유 종에 재사용 금지(모델=VARCO·애니=절차 불일치).
         // ================================================================
 
         private void SpawnMonsterShowcase()
         {
-            int count = MonsterIds.Length;
-            float startX = -(count - 1) * _monsterSpacing * 0.5f;
+            int count = MonsterIds.Length;   // [625차] 1종(slime) — 구 절차 존 6종 폐지
+            // [625차 통일] 배치 = 통일 존 원행(Z=-35) 말미 col8 — 클립 17종(근행 9+원행 8)과 9+9 대칭.
+            // 간격/기준X는 SpawnClipMonsterShowcase와 동일 상수(ClipRowCapacity 기준) 사용.
+            float startX = -(ClipRowCapacity - 1) * _monsterSpacing * 0.5f;
 
             for (int i = 0; i < count; i++)
             {
@@ -333,9 +343,9 @@ namespace ProjectName.Systems
                     continue;
                 }
 
-                float x = startX + i * _monsterSpacing;
-                Vector3 pos = new Vector3(x, 0f, _monsterRowZ);
-                pos.y = GroundY(x, _monsterRowZ);
+                float x = startX + (ClipRowCapacity - 1) * _monsterSpacing;
+                Vector3 pos = new Vector3(x, 0f, ClipRowZFar);
+                pos.y = GroundY(x, ClipRowZFar);
 
                 GameObject go = CreateShowcaseMonster(def, pos);
                 if (go == null) continue;
@@ -453,6 +463,150 @@ namespace ProjectName.Systems
             return go;
         }
 
+        // ================================================================
+        // 1) VARCO 통일 존 (Z=-25/-35, 9+9=18 — [625차]) — 게임 스폰 경로(클립) 쇼케이스 재현.
+        //      [625차 두 존 통일(사용자 지시)] 구 절차 존(Z=-15·6종 구형 모델) 폐지 — 클립 17종+
+        //      슬라임(절차·원행 말미 col8) 단일 통일 존. 슬라임 스폰=직후 SpawnMonsterShowcase(슬라임 전용화).
+        // ================================================================
+
+        /// <summary>
+        /// [622차] VARCO 클립 존 구성 — MonsterClipAnimator.DefIdToSpawnModelPath(17종 고정 계약,
+        /// [623차] griffin 추가·표 수정 금지) 전 순회 스폰. 행 배치 결정론화를 위해 키를 ordinal 정렬해
+        /// 상위 9종 → Z=-25(근행), 나머지 8종 → Z=-35(원행)에 배치한다(간격=_monsterSpacing 동일).
+        /// 스폰 조건: MonsterDatabase 등록분(Get(id) non-null) + 컨트롤러 힌트/GLB 보유분만 —
+        /// 부재 종은 경고 1행 후 스킵하고, 전 종 스킵 시 존 자체를 생략한다(스펙 §2 ⑦).
+        /// </summary>
+        private void SpawnClipMonsterShowcase()
+        {
+            var ids = new List<string>(ProjectName.Systems.Animation.MonsterClipAnimator.DefIdToSpawnModelPath.Keys);
+            ids.Sort(System.StringComparer.Ordinal); // Dictionary 순회 순서 의존 제거 — 행 배치 결정론 고정
+
+            int spawned = 0;
+            int skipped = 0;
+            float startX = -(ClipRowCapacity - 1) * _monsterSpacing * 0.5f;
+
+            for (int i = 0; i < ids.Count; i++)
+            {
+                string defId = ids[i];
+                MonsterDef def = MonsterDatabase.Get(defId);
+                if (def == null)
+                {
+                    // 등록분(Get(id) 실패) 스킵 — def 미배치분은 여기서 자동 제외된다(스펙 §2).
+                    Debug.LogWarning($"[TestAnimShowcase] ⚠️ 클립 존 '{defId}' MonsterDef 미등록 — 스킵");
+                    skipped++;
+                    continue;
+                }
+
+                // 2줄 배치 — 정렬 순서 상위 ClipRowCapacity종 → 근행(Z=-25), 나머지 → 원행(Z=-35).
+                // (표 17종 → 9+8 — [624차] 구 8+8 시 17번째(wolf)가 원행 col0과 동일 좌표 겹침 수리)
+                int row = Mathf.Min(i / ClipRowCapacity, 1);
+                int col = i % ClipRowCapacity;
+                float z = row == 0 ? ClipRowZNear : ClipRowZFar;
+                float x = startX + col * _monsterSpacing;
+                Vector3 pos = new Vector3(x, 0f, z);
+                pos.y = GroundY(x, z);
+
+                GameObject go = CreateShowcaseClipMonster(def, pos, i * ClipStaggerStep);
+                if (go == null)
+                {
+                    skipped++;
+                    continue;
+                }
+                spawned++;
+                Log($"[TestAnimShowcase] 🎬 클립 존 {spawned}번째: {def.displayName} ({def.id}) at {pos} — 스태거 {i * ClipStaggerStep:0.0}s");
+                // [625차 통일] F8 확대관찰 대상 = 통일 존 전체(클립 종 포함).
+                _showcaseMonsters.Add(go.transform);
+                _monsterOriginalScales.Add(go.transform.localScale);
+            }
+
+            if (spawned == 0)
+            {
+                // 전 종 스킵 시도 존 자체 생략(스펙 §2 ⑦).
+                Debug.LogWarning($"[TestAnimShowcase] ⚠️ VARCO 클립 존 스폰 0종 — 존 생략 (스킵 {skipped}종)");
+                return;
+            }
+            Debug.Log($"[TestAnimShowcase] ✅ VARCO 클립 존 구성 완료: {spawned}종 스폰 / 스킵 {skipped}종 (Z={ClipRowZNear}/{ClipRowZFar}, 9+8, 간격 {_monsterSpacing:0.0}m)");
+        }
+
+        /// <summary>
+        /// [622차] 클립 존 스폰 1종 — 게임 스폰 경로(MonsterSpawner.CreateMonster 470~549행)의 쇼케이스 재현.
+        /// ① DefIdToSpawnModelPath → Resources("Models/UserProvided/{path}") GLB 로드(부재 시 null 반환 → 호출부 스킵)
+        /// ② ModelAnimatorAssigner AddComponent + ApplyControllerHint(hint) — TryGetControllerHint 성공분만
+        ///    (AddComponent Awake가 스폰명 매칭 실패로 절차 경로를 붙인 뒤 Hint 수령 → 클립 경로 재정렬 — 게임 경로 동일)
+        /// ③ AnimalAI 미부착 — Player 부재 시 AI가 Idle+속도 0으로 얼어붙고(AnimalAI.cs 503~514행)
+        ///    Speed 피드를 0으로 덮어써 walk/run 검증이 불가하므로, Speed 소유권을 ShowcaseClipDriver가 가진다.
+        /// ④ ShowcaseMonitor 미부착 — 폴백 호흡이 클립 재생을 가리지 않게 한다(관측 대상=컨트롤러 자체 재생).
+        /// ⑤ 접지 블록(절차 존 ⑤ 동일): 루트 rb kinematic+중력 off, 자식 콜라이더 제거, GroundModelToY.
+        /// ⑥ 라벨 "{displayName} · VARCO클립" — 씬 라벨 정책(_showLabels)과 동일 게이트.
+        /// ⑦ 컨트롤러 부재 종은 스킵+경고 1행 — 클립 존에 절차 애니 폴백이 섞이지 않게 한다.
+        /// </summary>
+        private GameObject CreateShowcaseClipMonster(MonsterDef def, Vector3 position, float staggerSeconds)
+        {
+            if (def == null) return null;
+
+            if (!ProjectName.Systems.Animation.MonsterClipAnimator.DefIdToSpawnModelPath.TryGetValue(def.id, out string modelPath))
+            {
+                Debug.LogWarning($"[TestAnimShowcase] ⚠️ 클립 존 '{def.id}' 스폰 매핑 부재 — 스킵");
+                return null;
+            }
+
+            // ⑦ 선검증 — 힌트 도출 실패/컨트롤러 부재 종은 절차 폴백 대신 스킵(클립 존 순수성 유지).
+            if (!ProjectName.Systems.Animation.MonsterClipAnimator.TryGetControllerHint(def.id, out string hint))
+            {
+                Debug.LogWarning($"[TestAnimShowcase] ⚠️ 클립 존 '{def.id}' 컨트롤러 힌트 도출 실패 — 스킵");
+                return null;
+            }
+            if (ProjectName.Systems.Animation.MonsterClipAnimator.ResolveController(hint) == null)
+            {
+                Debug.LogWarning($"[TestAnimShowcase] ⚠️ 클립 존 '{def.id}' 컨트롤러 {hint}_AC 미로드 — 스킵");
+                return null;
+            }
+
+            // ① GLB 로드 — 게임 스폰 경로와 동일 리소스 키(Resources/Models/UserProvided/{VARCO_*}).
+            var modelPrefab = Resources.Load<GameObject>("Models/UserProvided/" + modelPath);
+            if (modelPrefab == null)
+            {
+                Debug.LogWarning($"[TestAnimShowcase] ⚠️ 클립 존 '{def.id}' GLB 미로드: Models/UserProvided/{modelPath} — 스킵");
+                return null;
+            }
+
+            GameObject go = Instantiate(modelPrefab, position, Quaternion.identity, transform);
+            go.name = "Monster_" + def.id;
+            go.tag = "Monster";
+
+            // ② 게임 스폰 경로 재현 — Assigner Awake(절차 부착) 후 Hint 수령 → RemoveAll+클립 재설정.
+            var assigner = go.GetComponent<ProjectName.Systems.Animation.ModelAnimatorAssigner>();
+            if (assigner == null)
+                assigner = go.AddComponent<ProjectName.Systems.Animation.ModelAnimatorAssigner>();
+            assigner.ApplyControllerHint(hint);
+
+            // ③④ 클립 존 전용 드라이버만 부착 — AnimalAI/ShowcaseMonitor/ShowcaseWanderDriver 미부착.
+            //    스태거는 마리별 순차 개시용(i * 0.6s) — Configure(스펙 API)로 전달.
+            var driver = go.AddComponent<ShowcaseClipDriver>();
+            driver.SetMonsterId(def.id);
+            driver.Configure(ClipIdleSeconds, ClipWalkSeconds, ClipRunSeconds, staggerSeconds);
+
+            // ⑤ 접지 블록 — 절차 존 CreateShowcaseMonster ⑤와 동일(물리 경합 제거 → 드라이버 transform 이동이 정확히 접지 유지).
+            var rootRb = go.GetComponent<Rigidbody>();
+            if (rootRb != null)
+            {
+                rootRb.isKinematic = true;
+                rootRb.useGravity = false;
+            }
+            var modelColliders = go.GetComponentsInChildren<Collider>(true);
+            for (int c = 0; c < modelColliders.Length; c++)
+                if (modelColliders[c] != null) Destroy(modelColliders[c]);
+
+            // 접지 — 모델 bounds 최저점을 raycast 지면에 정렬
+            GroundModelToY(go, position.y);
+
+            // ⑥ 라벨 — 절차 존(흰색)과 시각 구분(하늘색).
+            if (_showLabels)
+                AttachLabel(go, $"{def.displayName} · VARCO클립", new Color(0.55f, 0.85f, 1f));
+
+            return go;
+        }
+
         /// <summary>
         /// [P-ANIM6] ShowcaseMonitor 관측 본 추출 — ProceduralBoneMap 매핑 결과에서 실제 구동 본
         /// (다리 체인 루트 L_Hip/R_Hip/L_HindHip/R_HindHip + 척추 Spine0)만 골라 Transform 배열로.
@@ -547,9 +701,19 @@ namespace ProjectName.Systems
             };
         }
 
-        /// <summary>모델 경로 맵 — MonsterSpawner.GetMonsterModelPath 641~669행 복사.</summary>
+        /// <summary>
+        /// 모델 경로 맵 — MonsterSpawner.GetMonsterModelPath 동기화([625차] 조회 순서 일치:
+        /// 클립 표 17종 → 절차 표 6종 → 레거시 *_Rigged 폴백. 기존 복사본은 표 2종 조회 누락 stale —
+        /// 구 절차 존이 구형 *_Rigged로 스폰되던 근원).
+        /// </summary>
         private static string GetMonsterModelPath(string monsterId)
         {
+            if (!string.IsNullOrEmpty(monsterId)
+                && ProjectName.Systems.Animation.MonsterClipAnimator.DefIdToSpawnModelPath.TryGetValue(monsterId, out var varcoPath))
+                return varcoPath;
+            if (!string.IsNullOrEmpty(monsterId)
+                && ProjectName.Systems.Animation.MonsterClipAnimator.TryGetProceduralSpawnModelPath(monsterId, out var varcoProcPath))
+                return varcoProcPath;
             return monsterId switch
             {
                 "rabbit" => "Rabbit_Rigged",

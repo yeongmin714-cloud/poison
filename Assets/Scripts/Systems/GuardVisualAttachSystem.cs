@@ -311,6 +311,12 @@ namespace ProjectName.Systems
             if (slot == VisualSlot.Weapon && itemId.Contains("bow"))
                 boneNames = BowBoneCandidates;
 
+            // [624차] 슬롯 부착 정책 — Shoes/Gloves만 좌우(.L/.R) 쌍 부착, 나머지 단일 슬롯은
+            //   후보 배열의 폴백 순서 의미로 첫 성공 본 1개에만 부착. 기존 무break 순회는 후보 본
+            //   전부에 중첩 Instantiate되어(probe622 실측: 병사당 Helmet×3·Armor×3·Weapon×3·Back×2)
+            //   "장비가 너무 많이 겹친다" 체감의 근원 — 단일 슬롯은 break로 중첩 해소.
+            bool sidedSlot = slot == VisualSlot.Shoes || slot == VisualSlot.Gloves;
+
             foreach (var boneName in boneNames)
             {
                 var bone = FindBoneOnTarget(body, new[] { boneName });
@@ -349,6 +355,8 @@ namespace ProjectName.Systems
                 {
                     try { SoldierSwingTrail.AttachTo(visual); } catch (System.Exception) { }
                 }
+
+                if (!sidedSlot) break;   // [624차] 단일 슬롯은 첫 성공 본 1개만 부착(좌우 쌍 슬롯만 전체 순회)
             }
         }
 
