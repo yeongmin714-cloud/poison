@@ -202,6 +202,12 @@ namespace ProjectName.Systems
                 enemyGo.transform.position = pos;
                 var enemy = enemyGo.AddComponent<AfterlifeEnemy>();
                 enemy.Configure(60f * hpScale, 12f * dmgScale, 2.6f * speedScale, level);
+                // [631차] 신규 2종 비주얼 배정 — 결정론 믹스(i%3==2 → 유령, 그 외 해골).
+                //   유령 = 무팔 부유형(GhostFloatController 절차 애니), 해골 = 클립 애니 근접형.
+                //   GLB 로드 실패 시 AfterlifeEnemy 내부 폴백으로 기존 프리미티브 무음 복귀.
+                enemy.SetVisualKind(i % 3 == 2
+                    ? AfterlifeEnemy.AfterlifeVisualKind.Ghost
+                    : AfterlifeEnemy.AfterlifeVisualKind.Skeleton);
                 _aliveEnemies.Add(enemy);
                 spawned++;
             }

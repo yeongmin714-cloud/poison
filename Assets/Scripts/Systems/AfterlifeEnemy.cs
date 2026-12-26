@@ -1,5 +1,6 @@
 using ProjectName.Core;
 using ProjectName.Core.Utils;
+using ProjectName.Systems.Animation;
 using UnityEngine;
 #pragma warning disable 0414
 
@@ -26,6 +27,15 @@ namespace ProjectName.Systems
         [Header("Visual")]
         [SerializeField] private Color _bodyColor = new Color(0.16f, 0.14f, 0.18f); // 어두운 보라빛 회색
         [SerializeField] private Color _eyeColor = new Color(1f, 0.25f, 0.2f);      // 진홍 눈빛
+
+        // ==== [631차] 신규 2종 시각 종류 — GLB 비주얼(GLB 로드 실패 시 기존 프리미티브 폴백 보존) ====
+        public enum AfterlifeVisualKind { Default, Skeleton, Ghost }
+        private AfterlifeVisualKind _visualKind = AfterlifeVisualKind.Default;
+        private Animator _clipAnimator;          // 스켈레톤 클립 애니(Animation/Controllers/Skeleton631_AC)
+        private float _lastHitTriggerAt = -10f;  // Hit 트리거 스팸 게이트(0.8s)
+        private const float HitTriggerGate = 0.8f;
+        /// <summary>웨이브 스폰 직후 시각 종류 지정 — Configure와 함께 호출(BuildVisual은 Start에서 소비).</summary>
+        public void SetVisualKind(AfterlifeVisualKind kind) { _visualKind = kind; }
 
         private float _currentHP;
         private float _lastAttackTime;
@@ -81,6 +91,9 @@ namespace ProjectName.Systems
 
         private void BuildVisual()
         {
+            // [631차] GLB 비주얼 우선 — 로드/컨트롤러 실패 시 기존 프리미티브 경로로 폴백(무음).
+            if (_visualKind == AfterlifeVisualKind.Skeleton && TryBuildSkeletonVisual()) return;
+            if (_visualKind == AfterlifeVisualKind.Ghost && TryBuildGhostVisual()) return;
             // 몸통 (캡슐)
             var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             body.transform.SetParent(transform);
@@ -110,6 +123,63 @@ namespace ProjectName.Systems
                 }
                 headRenderer.material = eyeMat;
             }
+        }
+
+        /// <summary>[631차] 해골 GLB 비주얼 + Skeleton631_AC 클립 애니. 성공=true(프리미티브 스킵).</summary>
+        private bool TryBuildSkeletonVisual()
+        {
+            var prefab = Resources.Load<GameObject>("Models/UserProvided/VARCO_Skeleton631");
+            var controller = Resources.Load<RuntimeAnimatorController>("Animation/Controllers/Skeleton631_AC");
+            if (prefab == null || controller == null) return false; // 폴백 — 프리미티브 경로
+            var visual = Instantiate(prefab, transform);
+            visual.name = "Skeleton631_Visual";
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.identity;
+            visual.transform.localScale = Vector3.one * 1.3f; // 원본 1.13m → 캡슐 적 스케일(~1.47m) 정합
+            var col = visual.GetComponentInChildren<Collider>();
+            if (col != null) UnityEngine.Object.Destroy(col); // 적 판정은 거리 기반(IDamageable) — 콜라이더 불요
+            var animator = visual.GetComponent<Animator>();
+            if (animator == null) animator = visual.AddComponent<Animator>(); // ⚠ ?? 연산자 금지 — UnityEngine.Object fake-null 함정(631차 실측)
+            animator.runtimeAnimatorController = controller;
+            animator.applyRootMotion = false; // 제자리 베이크 클립 — 루트 전진 없음
+            _clipAnimator = animator;
+            return true;
+        }
+
+        /// <summary>[631차] 유령 GLB 비주얼 + GhostFloatController 절차 부양. 성공=true.</summary>
+        private bool TryBuildGhostVisual()
+        {
+            var prefab = Resources.Load<GameObject>("Models/UserProvided/VARCO_Ghost631");
+            if (prefab == null) return false; // 폴백
+            var visual = Instantiate(prefab, transform);
+            visual.name = "Ghost631_Visual";
+            visual.transform.localPosition = new Vector3(0f, 0.35f, 0f); // 부유 베이스
+            visual.transform.localScale = Vector3.one * 1.2f;
+            var col = visual.GetComponentInChildren<Collider>();
+            if (col != null) UnityEngine.Object.Destroy(col);
+            visual.AddComponent<GhostFloatController>();
+            return true;
+        }
+
+        /// <summary>[631차] 스켈레톤 클립 애니 피드 — 이동=Speed(걷기 밴드), 텔레그래프 시작=Attack 트리거.</summary>
+        private void FeedSkeletonAnimator(bool moving, bool telegraphing)
+        {
+            if (_clipAnimator == null) return;
+            _clipAnimator.SetFloat(MonsterClipAnimator.SpeedParam, telegraphing ? 0f : (moving ? 0.3f : 0f));
+        }
+
+        /// <summary>[631차] 피격 트리거 — 0.8s 게이트(스팸 방지).</summary>
+        private void TriggerHitVisual()
+        {
+            if (_clipAnimator == null || Time.time - _lastHitTriggerAt < HitTriggerGate) return;
+            _lastHitTriggerAt = Time.time;
+            _clipAnimator.SetTrigger(MonsterClipAnimator.HitParam);
+        }
+
+        /// <summary>[631차] 사망 트리거 — 클립 재생 여지를 위해 즉시 비활성화 대신 지연.</summary>
+        private void TriggerDeathVisual()
+        {
+            if (_clipAnimator != null) _clipAnimator.SetTrigger(MonsterClipAnimator.DeathParam);
         }
 
         private void Update()
@@ -166,6 +236,9 @@ namespace ProjectName.Systems
                     BeginMeleeTelegraph();
                 }
             }
+
+            // [631차] 스켈레톤 클립 애니 피드 — 추격=걷기, 사정거리 정지=idle/공격 트리거는 별도
+            FeedSkeletonAnimator(moving: dist > _attackRange, telegraphing: _telegraphActive);
         }
 
         /// <summary>
@@ -209,6 +282,9 @@ namespace ProjectName.Systems
             _telegraphIndicator = TelegraphArcIndicator.Spawn(transform.position, _attackRange, TelegraphWindupSeconds, arcDir);   // [원복 복원] 적색 호 원본 계약 재배선 — 사용자 정정 2026-12-01
 
             _telegraphRoutine = StartCoroutine(MeleeTelegraphRoutine());
+
+            // [631차] 스켈레톤 공격 선동작 — 예고와 동시 스윙 클립
+            if (_clipAnimator != null) _clipAnimator.SetTrigger(MonsterClipAnimator.AttackParam);
         }
 
         /// <summary>예고 코루틴 — 0.5s 스케일 펄스(선동작) 후 거리 재확인 타격. 예고 중 사망 시 안전 정리. [95차 F5]</summary>
@@ -317,6 +393,7 @@ namespace ProjectName.Systems
                 if (isElite)
                     amount += amount * AfterlifeCardSystem.DeathScytheEliteBonusPercent / 100f; // 정예는 가산 피해
             }
+            TriggerHitVisual(); // [631차] 피격 반응 클립(0.8s 게이트)
             _currentHP -= amount;
             if (_currentHP <= 0f)
                 Die();
@@ -331,6 +408,7 @@ namespace ProjectName.Systems
         {
             if (_isDead) return;
             _isDead = true;
+            TriggerDeathVisual(); // [631차] 사망 클립 — 2s 디스폰 전 가라앉기 구간 재생
             if (_eliteRim != null) { FxRimOverlay.Release(_eliteRim); _eliteRim = null; }   // [무번호 29-M4-2] 사망 림 해제(누출 금지)
 
             // [95차 F5] 예고 중 사망 — 진행 중 텔레그래프 안전 정리(코루틴 정지+인디케이터 제거+스케일 복원), 무타격 보장

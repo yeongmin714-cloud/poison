@@ -1377,6 +1377,627 @@ namespace ProjectName.EditorTools
                 throw new Exception($"MonsterAnimImportBatch [GriffinCroc623] 실패: {Errors.Count}건 — 상세는 로그 참조");
         }
 
+        // ================================================================
+        // [628차 — 잔여 4종 수리: rabbit·manticore 리타깃 재수행 + croc/griffin 재베이크 회수]
+        //   docs/628_LIFT_REPAIR_SPEC.md · TestOutput/628_state.md — batchmode:
+        //   -executeMethod ProjectName.EditorTools.MonsterAnimImportBatch.Run628
+        //
+        //   A) 리타깃 2종 재수행 — 615차 e) 패턴 그대로(RETARGET_MAP.json bindings 리프본명 치환 재바인드
+        //      복제 클립), 소스만 627 규약 .asset으로 교체:
+        //        manticore ← Baby_Boar627_{Idle,Walk,Run,Hit,Roar,Death} → Baby_Manticore628_{...}.asset
+        //        rabbit    ← Baby_Fawn627_{Idle,Walk,Run,Hit}             → Fantasy_Rabbit628_{...}.asset
+        //                    Death=Baby_Boar627_Death(615차 horse계열 차용 전례와 동일 — 39본 동일 리그)
+        //      · [제자리 계약 — 615/217·원장 §4.1] 회전 커브만 기록(position/scale 미기록).
+        //        실측 근거: 627 소스의 유일 position 커브는 Root 절대위치(walk y≈0.485~0.492)이고 타겟 bone_0
+        //        바인드는 0.288 — 절대 이식 시 +0.2 부양(레거시 +0.128/+0.286 결함과 동일 메커니즘) → 미기록으로
+        //        차단. 627 소스는 Root 외 position/scale 커브가 없어 손실 없음(회전 38경로 전량 치환 대상).
+        //      · 루프 플래그 = 소스 loopTime 계승, 컨트롤러 레거시 배선 클립과 불일치 시 레거시 우선(리포트 기록).
+        //        GetAnimationClipSettings/SetAnimationClipSettings 경로만 사용(isLooping 직접읽기/대입 금지 CS0200).
+        //        실측 원장(2026-12-25): 627 소스·레거시 배선 모두 Idle만 loopTime=1, Walk/Run/Hit/Roar/Death=0.
+        //      · 치환 실패(kept=0 또는 치환 경로<10본) 시 산출 생략+레거시 보존+보고 — 빈/부분 클립 납입 금지.
+        //   B) 628 GLB 내장 클립 추출 6건 — Probe627ExtractClips 범용 패턴(LoadAllAssetsAtPath→Instantiate):
+        //        VARCOMonsterModels_Raw/SwampAlligator628/Swamp_Alligator628_{Idle,Walk,Run,Hit,Death}.glb
+        //          → MonsterClips/Swamp_Alligator628_{Idle,Walk,Run,Hit,Death}.asset
+        //        VARCOMonsterModels_Raw/BrownGriffin628/Brown_Griffin628_Run.glb
+        //          → MonsterClips/Brown_Griffin628_Run.asset
+        //      · 캐리어 GLB 삭제 금지(검증 후 부모가 삭제). 628 신규 리그 태스크 산출 GLB가 현행 623 리그와
+        //        동일 노드 구성(30노드 일치 — WSL GLB 파싱 사전검증)이라 배선 호환. 그래도 추출 클립 경로를
+        //        현행 모델 경로와 대조해 불일치 커브가 있으면 배선 스킵+보고(레거시 보존).
+        //   C) 컨트롤러 재배선 4종 — GUID 보존 갱신(g) 패턴: 기존 컨트롤러 로드 → 기존 상태 motion만 교체.
+        //      전이/파라미터/상태 구조/idle.speed 무변경(RebuildTransitions 미호출 — Death/Hit/Roar 전이 보호).
+        //        Baby_Manticore_AC 6슬롯 / Fantasy_Rabbit_AC 5슬롯 / Swamp_Alligator_AC 5슬롯 / Brown_Griffin_AC Run 1슬롯.
+        //      수정 전 4종 원본(.controller+.meta)을 TestOutput/backup628/로 복사(백업 실패 시 재배선 전체 스킵).
+        //   리포트: TestOutput/retarget628/report.txt(청크 A 도구와 동일 경로 — Run628 산출이 현행).
+        // ================================================================
+
+        const string Report628Dir = "TestOutput/retarget628";
+        const string Report628Path = "TestOutput/retarget628/report.txt";
+        const string Backup628Dir = "TestOutput/backup628";
+        // 치환 경로(애니 대상 타겟 본) 최소 수 — 미만이면 그 상태 산출 생략(청크 A '매칭부족-보존' 가드 계승).
+        // 기대치: manticore 27경로(28바인딩 중 Root는 회전 커브 부재) / rabbit 29경로(지곡 팬 fan-out 포함).
+        const int MinRetargetPaths628 = 10;
+
+        class Retarget628Spec
+        {
+            public string Monster;   // RETARGET_MAP.json targets.monster / 컨트롤러 {Monster}_AC / GLB {Monster}.glb
+            public (string state, string srcAsset)[] States; // state=컨트롤러 상태명=산출 접미, srcAsset=627 소스 자산명
+        }
+
+        // 상태→소스 매핑 = 628 원장 §3 + 청크 A 컨트롤러 열거 실측(manticore 6슬롯 / rabbit 5슬롯 — Attack 상태 없음).
+        static readonly Retarget628Spec[] Retarget628Specs =
+        {
+            new Retarget628Spec
+            {
+                Monster = "Baby_Manticore",
+                States = new[]
+                {
+                    ("Idle",  "Baby_Boar627_Idle"),
+                    ("Walk",  "Baby_Boar627_Walk"),
+                    ("Run",   "Baby_Boar627_Run"),
+                    ("Hit",   "Baby_Boar627_Hit"),
+                    ("Roar",  "Baby_Boar627_Roar"),
+                    ("Death", "Baby_Boar627_Death"),
+                },
+            },
+            new Retarget628Spec
+            {
+                Monster = "Fantasy_Rabbit",
+                States = new[]
+                {
+                    ("Idle",  "Baby_Fawn627_Idle"),
+                    ("Walk",  "Baby_Fawn627_Walk"),
+                    ("Run",   "Baby_Fawn627_Run"),
+                    ("Hit",   "Baby_Fawn627_Hit"),
+                    ("Death", "Baby_Boar627_Death"), // [615차 전례] fawn 627에 Death 없음 — horse 계열 차용(39본 동일 리그)
+                },
+            },
+        };
+
+        // B) GLB 추출 6건 — (monster, 디렉터, GLB 파일명, 상태접미). 산출 자산명 = GLB 스텐({Model}628_{State}).
+        static readonly (string monster, string dir, string glb, string state)[] GlbExtract628 =
+        {
+            ("Swamp_Alligator", "SwampAlligator628", "Swamp_Alligator628_Idle.glb",  "Idle"),
+            ("Swamp_Alligator", "SwampAlligator628", "Swamp_Alligator628_Walk.glb",  "Walk"),
+            ("Swamp_Alligator", "SwampAlligator628", "Swamp_Alligator628_Run.glb",   "Run"),
+            ("Swamp_Alligator", "SwampAlligator628", "Swamp_Alligator628_Hit.glb",   "Hit"),
+            ("Swamp_Alligator", "SwampAlligator628", "Swamp_Alligator628_Death.glb", "Death"),
+            ("Brown_Griffin",   "BrownGriffin628",   "Brown_Griffin628_Run.glb",     "Run"),
+        };
+
+        // C) 재배선 4종 — (monster, 대상 상태). 클립 공급은 실행부에서 리타깃/추출 산출로 충당.
+        static readonly (string monster, string[] states)[] Rewire628 =
+        {
+            ("Baby_Manticore",  new[] { "Idle", "Walk", "Run", "Hit", "Roar", "Death" }),
+            ("Fantasy_Rabbit",  new[] { "Idle", "Walk", "Run", "Hit", "Death" }),
+            ("Swamp_Alligator", new[] { "Idle", "Walk", "Run", "Hit", "Death" }),
+            ("Brown_Griffin",   new[] { "Run" }), // 나머지 4상태 무변경(623 배선 유지 — 원장 C항)
+        };
+
+        [MenuItem("Tools/Monsters/Run 628 Lift Repair Batch")]
+        public static void MenuRun628() => Run628();
+
+        /// <summary>
+        /// [628차 배치] A 리타깃 2종 → B GLB 추출 6건 → 컨트롤러 백업 → C 재배선 4종 → 리포트.
+        /// 멱등: 628 산출 자산은 기존 GUID 보존 갱신(BuildRetargetClip/623 선례), 컨트롤러는 모션만 교체.
+        /// 부분 실패 상태는 레거시 보존+리포트 기록(빈/부분 클립 납입 금지) — 구조적 부재만 AddError.
+        /// </summary>
+        public static void Run628()
+        {
+            var sw = Time.realtimeSinceStartup;
+            Log("INFO", "===== MonsterAnimImportBatch [Run628] 시작 =====");
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+            _extracted = new Dictionary<string, Dictionary<string, AnimationClip>>();
+            _modelPaths = new Dictionary<string, HashSet<string>>();
+
+            var report = new System.Text.StringBuilder();
+            report.AppendLine($"=== MonsterAnimImportBatch Run628 ({DateTime.Now:yyyy-MM-dd HH:mm}) — 리타깃 2종 + GLB 추출 6건 + 컨트롤러 재배선 4종 ===");
+            report.AppendLine("[설계] 치환=RETARGET_MAP.json bindings 리프본명 치환(e) 패턴, 소스만 627 .asset 교체 / 회전 커브만 기록(position·scale 미기록=제자리 — 615/217·원장 §4.1).");
+            report.AppendLine("[설계] 근거: 627 소스 유일 position 커브=Root 절대위치(실측 y≈0.49) — 타겟 bone_0 바인드(0.288) 절대 이식 시 +0.2 부양(레거시 +0.128 결함과 동일 메커니즘) → 미기록으로 차단.");
+
+            // 1) 모델 경로 로드(RunAll 패턴 — CollectPaths 재사용). 리타깃 타겟 2종 + 추출 검증용 2종.
+            foreach (var m in new[] { "Baby_Manticore", "Fantasy_Rabbit", "Swamp_Alligator", "Brown_Griffin" })
+            {
+                var glbPath = ModelsDir + "/" + m + ".glb";
+                var go = AssetDatabase.LoadAssetAtPath<GameObject>(glbPath);
+                if (go == null) { AddError($"[628] GLB 프리팹 로드 실패: {glbPath}"); continue; }
+                _modelPaths[m] = CollectPaths(go.transform);
+            }
+            Log("INFO", $"[628] 모델 경로 로드 = {_modelPaths.Count}/4종");
+
+            // 2) A) 리타깃 2종 — 결과: monster → state → 산출 클립
+            var retargeted = new Dictionary<string, Dictionary<string, AnimationClip>>();
+            try { Run628Retarget(report, retargeted); }
+            catch (Exception e)
+            {
+                AddError($"[628] 리타깃 예외: {e}");
+                report.AppendLine("[EXCEPTION] 리타깃: " + e);
+            }
+
+            // 3) B) GLB 내장 클립 추출 6건 — 결과: monster → state → 배선 가능 클립
+            var extracted628 = new Dictionary<string, Dictionary<string, AnimationClip>>();
+            try { Run628GlbExtract(report, extracted628); }
+            catch (Exception e)
+            {
+                AddError($"[628] GLB 추출 예외: {e}");
+                report.AppendLine("[EXCEPTION] GLB 추출: " + e);
+            }
+
+            // 4) 컨트롤러 백업(수정 전) → C) 재배선 4종. 백업 실패 시 재배선 전체 스킵(롤백 확보 우선).
+            bool backupOk = BackupControllers628(report);
+            int rewired = 0;
+            if (backupOk)
+            {
+                foreach (var (monster, states) in Rewire628)
+                {
+                    var clips = new Dictionary<string, AnimationClip>();
+                    if (retargeted.TryGetValue(monster, out var r))
+                        foreach (var kv in r) clips[kv.Key] = kv.Value;
+                    if (extracted628.TryGetValue(monster, out var x))
+                        foreach (var kv in x) clips[kv.Key] = kv.Value;
+                    try { if (RewireController628(monster, states, clips, report)) rewired++; }
+                    catch (Exception e) { AddError($"[628] 컨트롤러 재배선 예외 {monster}: {e}"); }
+                }
+            }
+            else
+            {
+                report.AppendLine("[CTRL] 백업 실패 — 재배선 전체 스킵(레거시 보존)");
+                Log("CTRL628", "백업 실패 — 재배선 스킵");
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            Directory.CreateDirectory(Report628Dir);
+            report.AppendLine(Errors.Count == 0 ? "DONE_RUN628" : $"FAILED_RUN628 (errors={Errors.Count})");
+            File.WriteAllText(Report628Path, report.ToString());
+
+            Log("INFO", $"[628] 리타깃 종={retargeted.Count}/2 추출={extracted628.Values.Sum(d => d.Count)}/6 " +
+                $"컨트롤러 재배선={rewired}/4 backup={(backupOk ? "OK" : "FAIL")} (errors={Errors.Count}, elapsed={(Time.realtimeSinceStartup - sw):F1}s)");
+            Log("INFO", "===== MonsterAnimImportBatch [Run628] 종료 =====");
+            foreach (var e in Errors) Debug.LogError("[MonsterAnimImportBatch] " + e);
+
+            if (Errors.Count > 0)
+                throw new Exception($"MonsterAnimImportBatch [Run628] 실패: {Errors.Count}건 — 상세는 로그 참조");
+        }
+
+        /// <summary>
+        /// A) 리타깃 2종 — e) RunBoneNRetarget의 628 변형. 소스가 FBX가 아닌 627 규약 .asset(MonsterClips)이므로
+        /// EnsureFbxClipExtracted 대신 LoadPhaseEClipAsset으로 소스를 확보하고, 치환 리베이크는 스테이징 클립에서
+        /// 시뮬레이션 후 커밋한다(실패 시 기존 자산/레거시 무손상 — '치환부족-보존').
+        /// </summary>
+        static void Run628Retarget(System.Text.StringBuilder report, Dictionary<string, Dictionary<string, AnimationClip>> result)
+        {
+            if (!File.Exists(RetargetMapPath))
+            { AddError("[628] RETARGET_MAP.json 부재: " + RetargetMapPath); return; }
+            var map = JsonUtility.FromJson<RetargetMapFile>(File.ReadAllText(RetargetMapPath));
+            if (map?.targets == null || map.targets.Count == 0)
+            { AddError("[628] RETARGET_MAP.json 파싱 실패/빈 목록"); return; }
+            Log("BONE628", $"매핑표 로드: {RetargetMapPath} targets={map.targets.Count}");
+
+            if (!AssetDatabase.IsValidFolder(CorrectedClipsDir))
+                AssetDatabase.CreateFolder("Assets/Resources/Animation", "MonsterClips");
+
+            foreach (var spec in Retarget628Specs)
+            {
+                var rt = map.targets.FirstOrDefault(t => t.monster == spec.Monster);
+                if (rt == null)
+                { AddError($"[628] 매핑표 타겟 부재: {spec.Monster}"); continue; }
+                if (!_modelPaths.TryGetValue(spec.Monster, out var modelPaths))
+                { AddError($"[628] 타겟 모델 경로 없음: {spec.Monster}"); continue; }
+
+                var leafMap = BuildLeafMap(rt, modelPaths, spec.Monster); // 기존 헬퍼 재사용(하드 모드 — target 누락은 AddError)
+                report.AppendLine($"[RETARGET] {spec.Monster} (타겟 {VarcoPrefix}{spec.Monster} bone {rt.bone_count}본, map bindings={rt.bindings.Count}) leafMap={leafMap.Count}");
+                if (leafMap.Count == 0)
+                { report.AppendLine("  유효 매핑 0 — 전 상태 보존(레거시 유지)"); continue; }
+
+                var perState = new Dictionary<string, AnimationClip>();
+                int produced = 0, preserved = 0;
+                foreach (var (state, srcAsset) in spec.States)
+                {
+                    var src = LoadPhaseEClipAsset(srcAsset); // 기존 헬퍼 — MonsterClips/{name}.asset
+                    if (src == null)
+                    {
+                        report.AppendLine($"  [{state}] 소스부재-보존: {srcAsset}.asset 미로드 — 레거시 유지");
+                        preserved++;
+                        continue;
+                    }
+                    var legacyLoop = GetLegacyLoop628(spec.Monster, state, out bool loopFallback);
+                    var srcLoop = AnimationUtility.GetAnimationClipSettings(src).loopTime;
+
+                    var clip = BuildRetargetClip628(spec.Monster, state, src, leafMap, legacyLoop,
+                        out int kept, out int dropped, out int nonRot, out int paths);
+                    if (clip == null)
+                    {
+                        report.AppendLine($"  [{state}] 소스={srcAsset}.asset kept={kept} paths={paths} → 치환부족-보존(산출 없음, 레거시 유지)");
+                        preserved++;
+                        continue;
+                    }
+                    perState[state] = clip;
+                    produced++;
+                    report.AppendLine($"  [{state}] 소스={srcAsset}.asset kept={kept} dropped={dropped} 비회전스킵={nonRot} paths={paths} " +
+                        $"loop=src({srcLoop})→legacy({legacyLoop}){(srcLoop != legacyLoop ? " (불일치→레거시 우선)" : "")}" +
+                        $"{(loopFallback ? " (레거시 배선 미확인→계약 폴백)" : "")} → {AssetDatabase.GetAssetPath(clip)}");
+                }
+                report.AppendLine($"  == [{spec.Monster}] 요약: 산출 {produced}/{spec.States.Length} 보존 {preserved} ==");
+                if (perState.Count > 0) result[spec.Monster] = perState;
+            }
+        }
+
+        /// <summary>
+        /// e) BuildRetargetClip의 628 변형 — 627 .asset 소스의 EditorCurveBinding을 leafMap으로 리프본명 치환.
+        /// [제자리 계약] 회전(m_LocalRotation*) 커브만 기록 — position/scale 등 비회전 커브는 미기록(스킵 카운트).
+        /// 실패 시 null(파일 미생성/기존 자산 무손상), 성공 시 GUID 보존 갱신 커밋.
+        /// </summary>
+        static AnimationClip BuildRetargetClip628(string monster, string state, AnimationClip src,
+            Dictionary<string, List<string>> leafMap, bool loopTime,
+            out int kept, out int dropped, out int nonRot, out int paths)
+        {
+            kept = dropped = nonRot = 0;
+            paths = 0;
+            var assetName = monster + "628_" + state;
+            var assetPath = CorrectedClipsDir + "/" + assetName + ".asset";
+
+            // 1) 스테이징 클립에 치환 시뮬레이션(커밋 전 판정 — 실패해도 기존 자산/레거시 무손상)
+            var staged = new AnimationClip();
+            var usedPaths = new HashSet<string>();
+            foreach (var b in AnimationUtility.GetCurveBindings(src))
+            {
+                if (!b.propertyName.StartsWith("m_LocalRotation", StringComparison.Ordinal))
+                { nonRot++; continue; } // 제자리 계약 — Root 절대위치 이식에 의한 부양 재발 차단(상단 실측 근거)
+                if (!leafMap.TryGetValue(LeafName(b.path), out var fulls)) { dropped++; continue; }
+                foreach (var full in fulls)
+                {
+                    var nb = b; nb.path = full;
+                    AnimationUtility.SetEditorCurve(staged, nb, AnimationUtility.GetEditorCurve(src, b));
+                    usedPaths.Add(full);
+                    kept++;
+                }
+            }
+            paths = usedPaths.Count;
+            if (kept == 0 || paths < MinRetargetPaths628)
+            {
+                UnityEngine.Object.DestroyImmediate(staged);
+                return null;
+            }
+
+            return CommitClipAsset628(assetPath, assetName, staged, loopTime);
+        }
+
+        /// <summary>
+        /// B) 628 GLB 내장 클립 추출 6건 — Probe627ExtractClips 패턴(LoadAllAssetsAtPath→Instantiate→loop 계승).
+        /// 루프=컨트롤러 레거시 배선 클립 loopTime 우선(부재 시 계약 폴백: Idle만 true).
+        /// 추출 클립 경로를 현행 모델 리그 경로와 대조 — 불일치 커브가 있으면 배선 스킵+보고(레거시 보존).
+        /// </summary>
+        static void Run628GlbExtract(System.Text.StringBuilder report, Dictionary<string, Dictionary<string, AnimationClip>> result)
+        {
+            if (!AssetDatabase.IsValidFolder(CorrectedClipsDir))
+                AssetDatabase.CreateFolder("Assets/Resources/Animation", "MonsterClips");
+
+            foreach (var (monster, dir, glb, state) in GlbExtract628)
+            {
+                var glbPath = ModelsDir + "/" + dir + "/" + glb;
+                if (!File.Exists(glbPath)) { AddError($"[628] 캐리어 GLB 부재: {glbPath}"); continue; }
+                var srcClips = AssetDatabase.LoadAllAssetsAtPath(glbPath).OfType<AnimationClip>().ToList();
+                if (srcClips.Count == 0) { AddError($"[628] GLB 내장 클립 0건: {glbPath}"); continue; }
+                var src = srcClips[0];
+
+                var assetName = Path.GetFileNameWithoutExtension(glb); // {Model}628_{State}
+                var assetPath = CorrectedClipsDir + "/" + assetName + ".asset";
+                var staged = UnityEngine.Object.Instantiate(src);
+                staged.name = assetName;
+
+                var legacyLoop = GetLegacyLoop628(monster, state, out bool loopFallback);
+                var srcLoop = AnimationUtility.GetAnimationClipSettings(staged).loopTime;
+
+                // 경로 호환 검사 — 현행 인게임 모델 리그와 불일치 커브가 있으면 배선 스킵(자산은 진단용으로 남김)
+                int mismatch = 0;
+                var mismatchSamples = new List<string>();
+                bool modelKnown = _modelPaths.TryGetValue(monster, out var modelPaths);
+                if (modelKnown)
+                {
+                    foreach (var b in AnimationUtility.GetCurveBindings(staged))
+                    {
+                        if (b.path == "" || modelPaths.Contains(b.path)) continue;
+                        if (mismatchSamples.Count < 5) mismatchSamples.Add(b.path);
+                        mismatch++;
+                    }
+                }
+
+                var clip = CommitClipAsset628(assetPath, assetName, staged, legacyLoop);
+                bool wire = modelKnown && mismatch == 0;
+                if (wire)
+                {
+                    if (!result.TryGetValue(monster, out var perState)) result[monster] = perState = new Dictionary<string, AnimationClip>();
+                    perState[state] = clip;
+                }
+                report.AppendLine($"[EXTRACT] {glb} → {assetName}.asset len={clip.length:F2}s bindings={AnimationUtility.GetCurveBindings(clip).Length} " +
+                    $"경로불일치={(modelKnown ? mismatch.ToString() : "모델미로드")} loop=src({srcLoop})→legacy({legacyLoop})" +
+                    $"{(srcLoop != legacyLoop ? " (불일치→레거시 우선)" : "")}{(loopFallback ? " (레거시 배선 미확인→계약 폴백)" : "")} " +
+                    $"배선={(wire ? "O" : "X(레거시 유지)")}" +
+                    (mismatchSamples.Count > 0 ? " 불일치샘플=[" + string.Join(", ", mismatchSamples) + "]" : ""));
+                Log("EXTRACT628", $"{assetName}.asset len={clip.length:F2}s bindings={AnimationUtility.GetCurveBindings(clip).Length} mismatch={mismatch} wire={wire}");
+            }
+        }
+
+        /// <summary>
+        /// 커밋 공용 — 스테이징 클립을 assetPath에 반영(기존 자산 GUID 보존 갱신 / 부재 시 신규 생성).
+        /// BuildRetargetClip/ExtractPhaseEClip의 기존-자산-갱신 분기를 통합. 루프는 최종 타겟에 적용.
+        /// </summary>
+        static AnimationClip CommitClipAsset628(string assetPath, string assetName, AnimationClip staged, bool loopTime)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<AnimationClip>(assetPath);
+            if (existing == null)
+            {
+                staged.name = assetName;
+                ApplyLoopSetting(staged, loopTime); // 기존 헬퍼 재사용
+                AssetDatabase.CreateAsset(staged, assetPath);
+                return staged;
+            }
+            // 재실행 멱등 — 기존 곡선 전량 제거 후 스테이징 내용으로 교체(에셋/GUID 유지)
+            foreach (var b in AnimationUtility.GetCurveBindings(existing))
+                AnimationUtility.SetEditorCurve(existing, b, null);
+            foreach (var b in AnimationUtility.GetObjectReferenceCurveBindings(existing))
+                AnimationUtility.SetObjectReferenceCurve(existing, b, null);
+            foreach (var b in AnimationUtility.GetCurveBindings(staged))
+                AnimationUtility.SetEditorCurve(existing, b, AnimationUtility.GetEditorCurve(staged, b));
+            foreach (var b in AnimationUtility.GetObjectReferenceCurveBindings(staged))
+                AnimationUtility.SetObjectReferenceCurve(existing, b, AnimationUtility.GetObjectReferenceCurve(staged, b));
+            existing.name = assetName;
+            ApplyLoopSetting(existing, loopTime);
+            EditorUtility.SetDirty(existing);
+            UnityEngine.Object.DestroyImmediate(staged); // 스테이징 폐기
+            return existing;
+        }
+
+        /// <summary>
+        /// 레거시 루프 판정 — 컨트롤러 현재 배선 클립의 AnimationClipSettings.loopTime(627/628 원장 계약).
+        /// 배선 미확인(컨트롤러/상태/모션 부재) 시 계약 폴백: Idle만 true(PhaseE 'Idle만 루프' 계약).
+        /// </summary>
+        static bool GetLegacyLoop628(string monster, string state, out bool fallback)
+        {
+            fallback = false;
+            var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(CtrlDir + "/" + monster + "_AC.controller");
+            AnimatorState st = null;
+            if (ctrl != null && ctrl.layers.Length > 0)
+            {
+                var sm = ctrl.layers[0].stateMachine;
+                if (sm != null) st = FindState(sm, state);
+            }
+            var legacy = st != null ? st.motion as AnimationClip : null;
+            if (legacy == null)
+            {
+                fallback = true;
+                return state == "Idle";
+            }
+            return AnimationUtility.GetAnimationClipSettings(legacy).loopTime; // isLooping 직접읽기 대신 settings 경로
+        }
+
+        /// <summary>수정 전 컨트롤러 원본 백업(.controller+.meta) — 실패 시 false(재배선 전체 스킵).</summary>
+        static bool BackupControllers628(System.Text.StringBuilder report)
+        {
+            try
+            {
+                Directory.CreateDirectory(Backup628Dir);
+                int n = 0;
+                foreach (var (monster, _) in Rewire628)
+                {
+                    var srcPath = CtrlDir + "/" + monster + "_AC.controller";
+                    if (!File.Exists(srcPath)) { report.AppendLine($"[BACKUP] 원본 부재: {srcPath}"); continue; }
+                    File.Copy(srcPath, Backup628Dir + "/" + monster + "_AC.controller", true);
+                    var meta = srcPath + ".meta";
+                    if (File.Exists(meta)) File.Copy(meta, Backup628Dir + "/" + monster + "_AC.controller.meta", true);
+                    n++;
+                }
+                report.AppendLine($"[BACKUP] TestOutput/backup628/ 컨트롤러 {n}/{Rewire628.Length}종 복사 완료(수정 전 원본 — 롤백 확보)");
+                Log("CTRL628", $"백업 완료: {Backup628Dir} ({n}종)");
+                return n == Rewire628.Length;
+            }
+            catch (Exception e)
+            {
+                AddError($"[628] 백업 실패: {e}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// C) 컨트롤러 재배선 — g) 623차 GUID 보존 갱신 패턴의 최소판: 기존 컨트롤러 로드 → 기존 상태 motion만 교체.
+        /// 전이/파라미터/상태 구조/idle.speed 무변경. 산출 없는 상태는 레거시 보존+보고(부분 재배선 허용).
+        /// </summary>
+        static bool RewireController628(string monster, string[] states, Dictionary<string, AnimationClip> clips, System.Text.StringBuilder report)
+        {
+            var ctrlPath = CtrlDir + "/" + monster + "_AC.controller";
+            var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(ctrlPath);
+            if (ctrl == null) { AddError($"[628] 컨트롤러 부재: {ctrlPath}"); report.AppendLine($"[CTRL] {monster}_AC 컨트롤러 부재 — 스킵"); return false; }
+            if (ctrl.layers.Length == 0) { AddError($"[628] 레이어 부재: {monster}_AC"); report.AppendLine($"[CTRL] {monster}_AC 레이어 부재 — 스킵"); return false; }
+            var sm = EnsureStateMachineRegistered(ctrl); // 기존 g) 패턴 — 등록 상태 재보장(멱등 no-op)
+
+            var wired = new List<string>();
+            var skipped = new List<string>();
+            foreach (var state in states)
+            {
+                if (!clips.TryGetValue(state, out var clip) || clip == null)
+                { skipped.Add($"{state}(산출없음→레거시유지)"); continue; }
+                var st = FindState(sm, state);
+                if (st == null)
+                { AddError($"[628] 재배선 대상 상태 부재: {monster}_AC/{state}"); skipped.Add($"{state}(상태부재)"); continue; }
+                var legacy = st.motion as AnimationClip;
+                st.motion = clip; // 모션만 교체 — 전이/파라미터/speed 무변경
+                wired.Add($"{state}: {(legacy != null ? legacy.name : "-")} → {clip.name}");
+            }
+            EditorUtility.SetDirty(ctrl);
+            report.AppendLine($"[CTRL] {monster}_AC 재배선 {wired.Count}/{states.Length}슬롯: {(wired.Count > 0 ? string.Join(", ", wired) : "변경 없음")}" +
+                (skipped.Count > 0 ? " | 스킵: " + string.Join(", ", skipped) : ""));
+            Log("CTRL628", $"[{monster}_AC] 재배선 {wired.Count}/{states.Length} — {string.Join(", ", wired)}");
+            return wired.Count > 0;
+        }
+
+        // ================================================================
+        // [629차] 교차 차용 3종+wolf idle·salamander run root-Y 수리 배치 (스펙: docs/629_QUADRUPED_ROOTLEVEL_FIX_SPEC.md)
+        //   -executeMethod ProjectName.EditorTools.MonsterAnimImportBatch.Run629
+        //   1) 복제: 소스 Fiery_Baby_Salamander627_* 전커브 복제 → {Model}629_{State}.asset (자기 소유 — 차용 아님).
+        //      회전 커브 전량 계승(627 Play 검증 정합), 루프 플래그=소스 계승(Idle=True/나머지=False — 628 실측 원장).
+        //      소스 원본 클립은 절대 무변경(공유 자산).
+        //   2) 컨트롤러 재배선 4종: Idle/Walk/Run 슬롯 motion만(salamander는 Run만) — 전이/파라미터/idle.speed=0 무변경.
+        //   3) root-Y 시프트는 별도 배치 Probe628RootLevelFix.Run629가 담당(628 2단계 구조 계승 — 자가측정 원장).
+        //   리포트: TestOutput/retarget629/report.txt · 종료 시 EditorApplication.Exit 필수(Run628 hang 전첨 방지).
+        // ================================================================
+
+        const string Report629Path = "TestOutput/retarget629/report.txt";
+        const string Backup629Dir = "TestOutput/backup629";
+
+        class Copy629Spec
+        {
+            public string Monster;                            // 컨트롤러 {Monster}_AC / 산출 클립 {Monster}629_{State}
+            public (string state, string srcAsset)[] States;  // srcAsset = MonsterClips 내 627 소스 자산명
+        }
+
+        // 상태→소스 매핑 = 629 스펙 §2. wolf는 idle만(+0.310 — walk +0.038/run +0.008은 게이트 내 유지).
+        static readonly Copy629Spec[] Copy629Specs =
+        {
+            new Copy629Spec
+            {
+                Monster = "Baby_Wolf",
+                States = new[] { ("Idle", "Fiery_Baby_Salamander627_Idle") },
+            },
+            new Copy629Spec
+            {
+                Monster = "Electric_Spine_Hedgehog",
+                States = new[] { ("Idle", "Fiery_Baby_Salamander627_Idle"), ("Walk", "Fiery_Baby_Salamander627_Walk"), ("Run", "Fiery_Baby_Salamander627_Run") },
+            },
+            new Copy629Spec
+            {
+                Monster = "Molten_Fire_Lizard",
+                States = new[] { ("Idle", "Fiery_Baby_Salamander627_Idle"), ("Walk", "Fiery_Baby_Salamander627_Walk"), ("Run", "Fiery_Baby_Salamander627_Run") },
+            },
+            new Copy629Spec
+            {
+                Monster = "Fiery_Baby_Salamander",
+                States = new[] { ("Run", "Fiery_Baby_Salamander627_Run") }, // 본인 run 매몰(-0.063)만 — idle/walk는 자기 627 원본 유지
+            },
+        };
+
+        // 재배선 4종 — (monster, 대상 상태). 클립 공급은 복제 산출로 충당(산출 없는 상태=레거시 유지).
+        static readonly (string monster, string[] states)[] Rewire629 =
+        {
+            ("Baby_Wolf",               new[] { "Idle" }),
+            ("Electric_Spine_Hedgehog", new[] { "Idle", "Walk", "Run" }),
+            ("Molten_Fire_Lizard",      new[] { "Idle", "Walk", "Run" }),
+            ("Fiery_Baby_Salamander",   new[] { "Run" }),
+        };
+
+        [MenuItem("Tools/Monsters/Run 629 Borrowed RootY Batch")]
+        public static void MenuRun629() => Run629();
+
+        /// <summary>
+        /// [629차 배치] 복제 8건 → 컨트롤러 백업 → 재배선 4종 → 리포트 → Exit.
+        /// 멱등: CommitClipAsset628 재사용(기존 GUID 유지 교체), 컨트롤러는 motion만 교체(RewireController628 재사용).
+        /// </summary>
+        public static void Run629()
+        {
+            var sw = Time.realtimeSinceStartup;
+            Log("INFO", "===== MonsterAnimImportBatch [Run629] 시작 =====");
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+
+            var report = new System.Text.StringBuilder();
+            report.AppendLine($"=== MonsterAnimImportBatch Run629 ({DateTime.Now:yyyy-MM-dd HH:mm}) — 복제 8건 + 컨트롤러 재배선 4종 ===");
+            report.AppendLine("[설계] 소스=Fiery_Baby_Salamander627_* 전커브 복제(회전 정합 — 627 Play 검증), root-Y만 Probe628RootLevelFix.Run629가 자가측정 시프트. 소스 원본 무변경.");
+
+            var produced = new Dictionary<string, Dictionary<string, AnimationClip>>(); // monster → state → clip
+            int copied = 0;
+            foreach (var spec in Copy629Specs)
+            {
+                var byState = new Dictionary<string, AnimationClip>();
+                foreach (var (state, srcAsset) in spec.States)
+                {
+                    try
+                    {
+                        var srcPath = CorrectedClipsDir + "/" + srcAsset + ".asset";
+                        var src = AssetDatabase.LoadAssetAtPath<AnimationClip>(srcPath);
+                        if (src == null)
+                        {
+                            AddError($"[629] 소스 클립 미로드: {srcPath}");
+                            report.AppendLine($"[COPY] {spec.Monster}/{state} 소스 미로드 — 스킵");
+                            continue;
+                        }
+                        var assetName = spec.Monster + "629_" + state;
+                        var assetPath = CorrectedClipsDir + "/" + assetName + ".asset";
+                        bool loopTime = AnimationUtility.GetAnimationClipSettings(src).loopTime; // 소스 계승(628 원장: Idle만 True)
+                        var staged = UnityEngine.Object.Instantiate(src);
+                        var clip = CommitClipAsset628(assetPath, assetName, staged, loopTime);
+                        byState[state] = clip;
+                        copied++;
+                        report.AppendLine($"[COPY] {assetName} ← {srcAsset} loop={loopTime} (len={clip.length:F2}s)");
+                    }
+                    catch (Exception e)
+                    {
+                        AddError($"[629] 복제 실패 {spec.Monster}/{state}: {e}");
+                        report.AppendLine($"[COPY-EXCEPTION] {spec.Monster}/{state}: {e}");
+                    }
+                }
+                produced[spec.Monster] = byState;
+            }
+
+            // 컨트롤러 백업 → 재배선(628 패턴 재사용)
+            bool backupOk = BackupControllers629(report);
+            int rewired = 0;
+            if (backupOk)
+            {
+                foreach (var (monster, states) in Rewire629)
+                {
+                    if (!produced.TryGetValue(monster, out var clips) || clips.Count == 0) continue;
+                    try { if (RewireController628(monster, states, clips, report)) rewired++; }
+                    catch (Exception e) { AddError($"[629] 재배선 실패 {monster}: {e}"); report.AppendLine($"[CTRL-EXCEPTION] {monster}: {e}"); }
+                }
+            }
+            else
+            {
+                report.AppendLine("[CTRL] 백업 실패 — 재배선 전체 스킵(레거시 보존)");
+                Log("CTRL629", "백업 실패 — 재배선 스킵");
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            Directory.CreateDirectory("TestOutput/retarget629");
+            report.AppendLine(Errors.Count == 0 ? "DONE_RUN629" : $"FAILED_RUN629 (errors={Errors.Count})");
+            File.WriteAllText(Report629Path, report.ToString());
+
+            Log("INFO", $"[629] 복제={copied}/8 재배선={rewired}/4 backup={(backupOk ? "OK" : "FAIL")} (errors={Errors.Count}, elapsed={(Time.realtimeSinceStartup - sw):F1}s)");
+            Log("INFO", "===== MonsterAnimImportBatch [Run629] 종료 =====");
+            foreach (var e in Errors) Debug.LogError("[MonsterAnimImportBatch] " + e);
+
+            EditorApplication.Exit(Errors.Count == 0 ? 0 : 1); // [628차 hang 전첨 방지] 반드시 명시 종료
+        }
+
+        /// <summary>수정 전 컨트롤러 원본 백업(.controller+.meta) — 628 패턴의 629판. 실패 시 false(재배선 전체 스킵).</summary>
+        static bool BackupControllers629(System.Text.StringBuilder report)
+        {
+            try
+            {
+                Directory.CreateDirectory(Backup629Dir);
+                int n = 0;
+                foreach (var (monster, _) in Rewire629)
+                {
+                    var srcPath = CtrlDir + "/" + monster + "_AC.controller";
+                    if (!File.Exists(srcPath)) { report.AppendLine($"[BACKUP] 원본 부재: {srcPath}"); continue; }
+                    File.Copy(srcPath, Backup629Dir + "/" + monster + "_AC.controller", true);
+                    var meta = srcPath + ".meta";
+                    if (File.Exists(meta)) File.Copy(meta, Backup629Dir + "/" + monster + "_AC.controller.meta", true);
+                    n++;
+                }
+                report.AppendLine($"[BACKUP] TestOutput/backup629/ 컨트롤러 {n}/{Rewire629.Length}종 복사 완료(수정 전 원본 — 롤백 확보)");
+                Log("CTRL629", $"백업 완료: {Backup629Dir} ({n}종)");
+                return n == Rewire629.Length;
+            }
+            catch (Exception e)
+            {
+                AddError($"[629] 백업 실패: {e}");
+                return false;
+            }
+        }
+
         static HashSet<string> CollectPaths(Transform t)
         {
             var set = new HashSet<string>();

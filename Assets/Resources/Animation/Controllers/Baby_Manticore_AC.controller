@@ -21,7 +21,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 7400000, guid: 28c7b26ef09e69840bb96a3fa12568bb, type: 2}
+  m_Motion: {fileID: 7400000, guid: 9118ecd8d15a0d441a01752642fd0ff1, type: 2}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -70,7 +70,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 7400000, guid: d3ce882c51c99b7488286e2cafb3ff4f, type: 2}
+  m_Motion: {fileID: 7400000, guid: 2b3a0874725f9a942843e8f5ffc05527, type: 2}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -121,7 +121,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 7400000, guid: 36c10f907bf59b641a09c93bb272bb02, type: 2}
+  m_Motion: {fileID: 7400000, guid: fc6dca6ee0584334f95d41d24bd092df, type: 2}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -392,7 +392,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 7400000, guid: 6afe6f4ae21ff024d810525fc0548dce, type: 2}
+  m_Motion: {fileID: 7400000, guid: d50b47279262d424e88f58795fbec28c, type: 2}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -422,7 +422,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 7400000, guid: 1387c15285b01b34483427c27d4156ae, type: 2}
+  m_Motion: {fileID: 7400000, guid: 8cf243408d5a2c14898dc5399452dda6, type: 2}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -502,7 +502,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 7400000, guid: feaa70d1acc9e7b41bbf83d16ffc200a, type: 2}
+  m_Motion: {fileID: 7400000, guid: b587d6c2e903b0d43b65803ee5054fd9, type: 2}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 

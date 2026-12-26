@@ -16,22 +16,24 @@ using ProjectName.Systems.Animation;
 public static class Probe626ClipPoseAudit
 {
     // [626차] 컨트롤러 실배선 클립 원장(컨트롤러 YAML guid 역조회 결과 — 2026-12-25 실측).
+    // [628차] manticore/rabbit 전 상태·swamp_croc 전 상태·griffin run → 628 규약 클립 갱신(Run628 컨트롤러 재배선 동기).
+    // [629차] 교차 차용 3종 idle/walk/run(salamander는 run만)·wolf idle → 629 자기소유 클립 갱신(Run629 재배선 동기).
     // 형식: defId → (상태, 에셋경로). FBX는 LoadAllAssetsAtPath로 내장 Take를 회수한다.
     static readonly Dictionary<string, (string state, string path)[]> Wired =
         new Dictionary<string, (string, string)[]>
     {
         ["wolf"]                = new[] {
-                                          ("idle", "Assets/Resources/Animation/MonsterClips/Fiery_Baby_Salamander627_Idle.asset"),
+                                          ("idle", "Assets/Resources/Animation/MonsterClips/Baby_Wolf629_Idle.asset"),
                                           ("walk", "Assets/Resources/Animation/MonsterClips/Fiery_Baby_Salamander627_Walk.asset"),
                                           ("run",  "Assets/Resources/Animation/MonsterClips/Fiery_Baby_Salamander627_Run.asset") },
         ["electric_porcupine"]                = new[] {
-                                          ("idle", "Assets/Resources/Animation/MonsterClips/Fiery_Baby_Salamander627_Idle.asset"),
-                                          ("walk", "Assets/Resources/Animation/MonsterClips/Fiery_Baby_Salamander627_Walk.asset"),
-                                          ("run",  "Assets/Resources/Animation/MonsterClips/Fiery_Baby_Salamander627_Run.asset") },
+                                          ("idle", "Assets/Resources/Animation/MonsterClips/Electric_Spine_Hedgehog629_Idle.asset"),
+                                          ("walk", "Assets/Resources/Animation/MonsterClips/Electric_Spine_Hedgehog629_Walk.asset"),
+                                          ("run",  "Assets/Resources/Animation/MonsterClips/Electric_Spine_Hedgehog629_Run.asset") },
         ["fire_lizard"]                = new[] {
-                                          ("idle", "Assets/Resources/Animation/MonsterClips/Fiery_Baby_Salamander627_Idle.asset"),
-                                          ("walk", "Assets/Resources/Animation/MonsterClips/Fiery_Baby_Salamander627_Walk.asset"),
-                                          ("run",  "Assets/Resources/Animation/MonsterClips/Fiery_Baby_Salamander627_Run.asset") },
+                                          ("idle", "Assets/Resources/Animation/MonsterClips/Molten_Fire_Lizard629_Idle.asset"),
+                                          ("walk", "Assets/Resources/Animation/MonsterClips/Molten_Fire_Lizard629_Walk.asset"),
+                                          ("run",  "Assets/Resources/Animation/MonsterClips/Molten_Fire_Lizard629_Run.asset") },
         ["boar"]                = new[] {
                                           ("idle", "Assets/Resources/Animation/MonsterClips/Baby_Boar627_Idle.asset"),
                                           ("walk", "Assets/Resources/Animation/MonsterClips/Baby_Boar627_Walk.asset"),
@@ -40,12 +42,12 @@ public static class Probe626ClipPoseAudit
                                           ("idle", "Assets/Resources/Animation/MonsterClips/Baby_Fawn627_Idle.asset"),
                                           ("walk", "Assets/Resources/Animation/MonsterClips/Baby_Fawn627_Walk.asset"),
                                           ("run",  "Assets/Resources/Animation/MonsterClips/Baby_Fawn627_Run.asset") },
-        ["manticore"]          = new[] { ("idle", "Assets/Resources/Animation/MonsterClips/Baby_Manticore_horse_walk.asset"),
-                                          ("walk", "Assets/Resources/Animation/MonsterClips/Baby_Manticore_horse_walk.asset"),
-                                          ("run",  "Assets/Resources/Animation/MonsterClips/Baby_Manticore_horse_gallop_left_lead.asset") },
-        ["rabbit"]             = new[] { ("idle", "Assets/Resources/Animation/MonsterClips/Fantasy_Rabbit_deer_walk.asset"),
-                                          ("walk", "Assets/Resources/Animation/MonsterClips/Fantasy_Rabbit_deer_walk.asset"),
-                                          ("run",  "Assets/Resources/Animation/MonsterClips/Fantasy_Rabbit_deer_gallop_left_lead.asset") },
+        ["manticore"]          = new[] { ("idle", "Assets/Resources/Animation/MonsterClips/Baby_Manticore628_Idle.asset"),
+                                          ("walk", "Assets/Resources/Animation/MonsterClips/Baby_Manticore628_Walk.asset"),
+                                          ("run",  "Assets/Resources/Animation/MonsterClips/Baby_Manticore628_Run.asset") },
+        ["rabbit"]             = new[] { ("idle", "Assets/Resources/Animation/MonsterClips/Fantasy_Rabbit628_Idle.asset"),
+                                          ("walk", "Assets/Resources/Animation/MonsterClips/Fantasy_Rabbit628_Walk.asset"),
+                                          ("run",  "Assets/Resources/Animation/MonsterClips/Fantasy_Rabbit628_Run.asset") },
         ["banshee"]                = new[] {
                                           ("idle", "Assets/Resources/Animation/MonsterClips/Spectral_Banshee627_Idle.asset"),
                                           ("walk", "Assets/Resources/Animation/MonsterClips/Spectral_Banshee627_Walk.asset"),
@@ -75,13 +77,13 @@ public static class Probe626ClipPoseAudit
                                           ("run",  "Assets/Resources/Animation/MonsterClips/Wooden_Forest_Spirit627_Run.asset") },
         ["salamander"]         = new[] { ("idle", "Assets/Resources/Animation/MonsterClips/Fiery_Baby_Salamander627_Idle.asset"),
                                           ("walk", "Assets/Resources/Animation/MonsterClips/Fiery_Baby_Salamander627_Walk.asset"),
-                                          ("run",  "Assets/Resources/Animation/MonsterClips/Fiery_Baby_Salamander627_Run.asset") },
+                                          ("run",  "Assets/Resources/Animation/MonsterClips/Fiery_Baby_Salamander629_Run.asset") },
         ["griffin"]            = new[] { ("idle", "Assets/Resources/Animation/MonsterClips/Brown_Griffin_cat_idle_1.asset"),
                                           ("walk", "Assets/Resources/Animation/MonsterClips/Brown_Griffin_dog_walk.asset"),
-                                          ("run",  "Assets/Resources/Animation/MonsterClips/Brown_Griffin_dog_gallop_left_lead.asset") },
-        ["swamp_croc"]         = new[] { ("idle", "Assets/Resources/Animation/MonsterClips/Swamp_Alligator_cat_idle_1.asset"),
-                                          ("walk", "Assets/Resources/Animation/MonsterClips/Swamp_Alligator_dog_walk.asset"),
-                                          ("run",  "Assets/Resources/Animation/MonsterClips/Swamp_Alligator_dog_gallop_left_lead.asset") },
+                                          ("run",  "Assets/Resources/Animation/MonsterClips/Brown_Griffin628_Run.asset") },
+        ["swamp_croc"]         = new[] { ("idle", "Assets/Resources/Animation/MonsterClips/Swamp_Alligator628_Idle.asset"),
+                                          ("walk", "Assets/Resources/Animation/MonsterClips/Swamp_Alligator628_Walk.asset"),
+                                          ("run",  "Assets/Resources/Animation/MonsterClips/Swamp_Alligator628_Run.asset") },
     };
 
     const string ReportPath = "TestOutput/probe626_report.txt";

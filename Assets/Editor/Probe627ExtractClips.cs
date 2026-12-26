@@ -30,6 +30,48 @@ public static class Probe627ExtractClips
     const string ReportPath = "TestOutput/probe627_extract_report.txt";
     const string OutDir = "Assets/Resources/Animation/MonsterClips";
 
+    // [630차] 단다 4족 cat 보행 소스 클립 추출 — Assets/VARCOMonsterModels_Raw/Cat630/*.glb → MonsterClips/{스텐}.asset
+    // batchmode: -executeMethod Probe627ExtractClips.Run630 (EditorApplication.Exit 포함 — hang 전첨 방지)
+    public static void Run630()
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"=== Probe630 cat 클립 추출 ({System.DateTime.Now:HH:mm:ss}) ===");
+        Directory.CreateDirectory(OutDir);
+        string dir = RawRoot + "/Cat630";
+        int n = 0;
+        foreach (var glb in Directory.GetFiles(dir, "*.glb"))
+        {
+            var clips = AssetDatabase.LoadAllAssetsAtPath(glb).OfType<AnimationClip>().ToList();
+            if (clips.Count == 0) { sb.AppendLine($"[미로드] {glb}"); continue; }
+            var src = clips[0];
+            string state = System.IO.Path.GetFileNameWithoutExtension(glb); // Cat630_Walk
+            string outPath = OutDir + "/" + state + ".asset";
+            var clone = Object.Instantiate(src);
+            clone.name = state;
+            // 루프 플래그: Walk/Run=1회성(false) — 627 원장 계약(Idle만 true)
+            bool loop = state.EndsWith("_Idle");
+            var settings = AnimationUtility.GetAnimationClipSettings(clone);
+            settings.loopTime = loop;
+            AnimationUtility.SetAnimationClipSettings(clone, settings);
+            AssetDatabase.CreateAsset(clone, outPath);
+            n++;
+            var bindings = AnimationUtility.GetCurveBindings(clone);
+            float yMin = float.MaxValue, yMax = float.MinValue;
+            foreach (var b in bindings)
+            {
+                if (b.propertyName != "m_LocalPosition.y") continue;
+                var c = AnimationUtility.GetEditorCurve(clone, b);
+                if (c == null || c.keys.Length == 0) continue;
+                foreach (var k in c.keys) { if (k.value < yMin) yMin = k.value; if (k.value > yMax) yMax = k.value; }
+            }
+            sb.AppendLine($"[추출] {state}.asset len={clone.length:F2}s bindings={bindings.Length} rootY={(yMin == float.MaxValue ? "-" : yMin.ToString("F3") + "~" + yMax.ToString("F3"))} loop={loop}");
+        }
+        sb.AppendLine(n > 0 ? $"DONE_PROBE630 ({n}건)" : "FAILED_PROBE630 (0건)");
+        System.IO.File.WriteAllText("TestOutput/probe630_extract_report.txt", sb.ToString());
+        Debug.Log("[PROBE-630] 추출 완료 " + n + "건");
+        EditorApplication.Exit(n > 0 ? 0 : 1);
+    }
+
     public static void Run()
     {
         var sb = new System.Text.StringBuilder();
